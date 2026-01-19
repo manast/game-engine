@@ -56,6 +56,37 @@ void retro_vga_set_display_start(uint16_t offset)
     _enable();
 }
 
+void retro_vga_set_scroll(uint16_t start_addr, uint8_t pel_pan)
+{
+    /*
+     * Atomically set both start address and pixel pan during VBLANK.
+     * The VGA latches start address at start of each scanline, so we must
+     * update both bytes while the beam is in horizontal or vertical retrace.
+     * 
+     * We write: high byte, wait for hblank, low byte, then pel pan.
+     */
+    _disable();
+    
+    /* Write high byte first */
+    outp(VGA_CRTC_INDEX, 0x0C);
+    outp(VGA_CRTC_DATA, (uint8_t)(start_addr >> 8));
+    
+    /* Wait for horizontal retrace to ensure safe window */
+    while ((inp(VGA_INPUT_STATUS_1) & 0x01) != 0) { } /* Wait until not in hblank */
+    while ((inp(VGA_INPUT_STATUS_1) & 0x01) == 0) { } /* Wait until in hblank */
+    
+    /* Now write low byte during hblank */
+    outp(VGA_CRTC_INDEX, 0x0D);
+    outp(VGA_CRTC_DATA, (uint8_t)(start_addr & 0xFF));
+    
+    /* Set pixel pan (Attribute Controller index 0x13) */
+    inp(VGA_INPUT_STATUS_1);  /* Reset flip-flop */
+    outp(0x03C0, 0x13 | 0x20);
+    outp(0x03C0, pel_pan & 0x07);
+    
+    _enable();
+}
+
 void retro_vga_set_pixel_pan(uint8_t pixels)
 {
     /* Horizontal Pixel Panning Register (Attribute Controller index 0x13) */

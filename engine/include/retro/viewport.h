@@ -1,0 +1,67 @@
+/*
+ * viewport.h - Viewport abstraction for scroll engine
+ * 
+ * The viewport represents the visible window into the world.
+ * It has a position (scroll_x, scroll_y) and fixed dimensions.
+ */
+
+#ifndef RETRO_VIEWPORT_H
+#define RETRO_VIEWPORT_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * Viewport structure - represents the visible window
+ */
+typedef struct {
+    int16_t x;          /* World X coordinate of viewport left edge */
+    int16_t y;          /* World Y coordinate of viewport top edge */
+    uint16_t width;     /* Viewport width in pixels (typically 320) */
+    uint16_t height;    /* Viewport height in pixels (typically 200) */
+} retro_viewport_t;
+
+/*
+ * Rectangle for intersection tests
+ */
+typedef struct {
+    int16_t x;
+    int16_t y;
+    uint16_t width;
+    uint16_t height;
+} retro_rect_t;
+
+/*
+ * Initialize viewport with position and dimensions
+ */
+void retro_viewport_init(retro_viewport_t *vp, 
+                         int16_t x, int16_t y,
+                         uint16_t width, uint16_t height);
+
+/*
+ * Set viewport position (scroll)
+ */
+void retro_viewport_set_position(retro_viewport_t *vp, int16_t x, int16_t y);
+
+/*
+ * Check if a rectangle intersects the viewport
+ * Returns 1 if any part of rect is visible, 0 otherwise
+ */
+int retro_viewport_intersects(const retro_viewport_t *vp, const retro_rect_t *rect);
+
+/*
+ * Convert world coordinates to screen coordinates
+ * Returns 1 if the point is on screen, 0 otherwise
+ */
+int retro_viewport_world_to_screen(const retro_viewport_t *vp,
+                                   int16_t world_x, int16_t world_y,
+                                   int16_t *screen_x, int16_t *screen_y);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* RETRO_VIEWPORT_H */
