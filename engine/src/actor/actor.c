@@ -9,6 +9,8 @@ void retro_actor_init(retro_actor_t *actor,
                       uint8_t width, uint8_t height,
                       uint16_t sprite_index)
 {
+    uint8_t i;
+    
     actor->world_x = x;
     actor->world_y = y;
     actor->prev_world_x = x;
@@ -20,10 +22,27 @@ void retro_actor_init(retro_actor_t *actor,
     actor->coord_mode = ACTOR_COORD_WORLD;  /* Default: world coordinates */
     actor->state = ACTOR_HIDDEN;
     actor->was_visible = 0;
-    actor->vram_addr = 0;
+    
+    /* Initialize per-page state */
+    for (i = 0; i < ACTOR_NUM_PAGES; i++) {
+        actor->vram_addr[i] = 0;
+        actor->scratch_addr[i] = 0;
+        actor->bg_saved[i] = 0;
+    }
+    
     actor->x_offset = 0;
     actor->sprite_index = sprite_index;
     actor->flip_h = 0;  /* Default: no horizontal flip */
+    
+    /* Initialize tilt animation state */
+    actor->tilt.tilt_target = 0;
+    actor->tilt.tilt_visual = 0;
+    actor->tilt.frame_timer = 0;
+    actor->tilt.step_delay = 3;  /* Default: 3 frames between steps */
+    
+    /* No animation by default */
+    actor->anim = 0;  /* NULL */
+    
     actor->active = 1;
 }
 
@@ -309,4 +328,85 @@ void retro_actor_set_flip_h(retro_actor_t *actor, uint8_t flip_h)
 uint8_t retro_actor_get_flip_h(const retro_actor_t *actor)
 {
     return actor->flip_h;
+}
+
+/* ============================================================================
+ * TILT ANIMATION
+ * ============================================================================ */
+
+void retro_actor_tilt_init(retro_actor_tilt_t *tilt, uint8_t step_delay)
+{
+    tilt->tilt_target = 0;
+    tilt->tilt_visual = 0;
+    tilt->frame_timer = 0;
+    tilt->step_delay = step_delay;
+}
+
+void retro_actor_tilt_update(retro_actor_tilt_t *tilt)
+{
+    /* Count down frame timer */
+    if (tilt->frame_timer > 0) {
+        tilt->frame_timer--;
+        return;
+    }
+    
+    /* Time to step toward target */
+    if (tilt->tilt_visual < tilt->tilt_target) {
+        tilt->tilt_visual++;
+        tilt->frame_timer = tilt->step_delay;
+    } else if (tilt->tilt_visual > tilt->tilt_target) {
+        tilt->tilt_visual--;
+        tilt->frame_timer = tilt->step_delay;
+    }
+    /* If visual == target, nothing to do */
+}
+
+void retro_actor_tilt_set_target(retro_actor_tilt_t *tilt, int8_t direction, int8_t magnitude)
+{
+    tilt->tilt_target = direction * magnitude;
+}
+
+/* ============================================================================
+ * SPRITE ANIMATION
+ * ============================================================================ */
+
+void retro_actor_set_animation(retro_actor_t *actor, retro_anim_player_t *anim)
+{
+    actor->anim = anim;
+    
+    /* If attaching an animation, sync sprite_index to current frame */
+    if (anim) {
+        actor->sprite_index = retro_anim_player_get_frame(anim);
+    }
+}
+
+int retro_actor_update_animation(retro_actor_t *actor)
+{
+    if (!actor->anim) {
+        return 0;  /* No animation attached */
+    }
+    
+    /* Update the animation player */
+    retro_anim_player_update(actor->anim);
+    
+    /* Check if frame changed and update sprite_index */
+    if (retro_anim_player_frame_changed(actor->anim)) {
+        actor->sprite_index = retro_anim_player_get_frame(actor->anim);
+        return 1;
+    }
+    
+    return 0;
+}
+
+uint16_t retro_actor_get_sprite_frame(const retro_actor_t *actor)
+{
+    if (actor->anim) {
+        return retro_anim_player_get_frame(actor->anim);
+    }
+    return actor->sprite_index;
+}
+
+int retro_actor_has_animation(const retro_actor_t *actor)
+{
+    return actor->anim != 0;
 }

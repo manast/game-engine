@@ -14,19 +14,7 @@
 #include <string.h>
 #include "retro/modex_scroll.h"
 #include "retro/modex_blit.h"
-
-/* ============================================================================
- * VGA REGISTER CONSTANTS
- * ============================================================================ */
-
-#define VGA_SEQ_INDEX       0x3C4
-#define VGA_SEQ_DATA        0x3C5
-#define VGA_GC_INDEX        0x3CE
-#define VGA_GC_DATA         0x3CF
-#define VGA_CRTC_INDEX      0x3D4
-#define VGA_CRTC_DATA       0x3D5
-#define VGA_INPUT_STATUS    0x3DA
-#define VGA_AC_INDEX        0x3C0
+#include "retro/vga.h"
 
 /* ============================================================================
  * CONSTANTS
@@ -114,11 +102,11 @@ static void modex_init_vga(uint16_t stride)
     outp(VGA_SEQ_DATA, 0x06);
     
     /* Set GC mode for 256-color */
-    outp(VGA_GC_INDEX, 0x05);
-    outp(VGA_GC_DATA, 0x40);
+    outp(VGA_GRAPH_INDEX, 0x05);
+    outp(VGA_GRAPH_DATA, 0x40);
     
-    outp(VGA_GC_INDEX, 0x06);
-    outp(VGA_GC_DATA, 0x05);
+    outp(VGA_GRAPH_INDEX, 0x06);
+    outp(VGA_GRAPH_DATA, 0x05);
     
     /* Disable doubleword mode and enable byte mode */
     outp(VGA_CRTC_INDEX, 0x14);
@@ -145,17 +133,17 @@ static void modex_init_vga(uint16_t stride)
 void retro_modex_wait_vblank(void)
 {
     /* Wait for end of retrace */
-    while (inp(VGA_INPUT_STATUS) & 0x08);
+    while (inp(VGA_INPUT_STATUS_1) & 0x08);
     /* Wait for start of retrace */
-    while (!(inp(VGA_INPUT_STATUS) & 0x08));
+    while (!(inp(VGA_INPUT_STATUS_1) & 0x08));
 }
 
 void retro_modex_wait_display(void)
 {
     /* Wait for start of retrace */
-    while (!(inp(VGA_INPUT_STATUS) & 0x08));
+    while (!(inp(VGA_INPUT_STATUS_1) & 0x08));
     /* Wait for end of retrace (display begins) */
-    while (inp(VGA_INPUT_STATUS) & 0x08);
+    while (inp(VGA_INPUT_STATUS_1) & 0x08);
 }
 
 /* ============================================================================
@@ -168,22 +156,7 @@ void retro_modex_wait_display(void)
  */
 static void set_scroll_hardware(uint16_t start_addr, uint8_t pel_pan)
 {
-    _disable();
-    
-    /* Set CRTC Start Address (high and low bytes) */
-    outp(VGA_CRTC_INDEX, 0x0C);
-    outp(VGA_CRTC_DATA, start_addr >> 8);
-    outp(VGA_CRTC_INDEX, 0x0D);
-    outp(VGA_CRTC_DATA, start_addr & 0xFF);
-    
-    /* Reset AC flip-flop */
-    inp(VGA_INPUT_STATUS);
-    
-    /* Set Horizontal Pel Panning (index 0x13, keep palette enabled) */
-    outp(VGA_AC_INDEX, 0x13 | 0x20);
-    outp(VGA_AC_INDEX, (pel_pan & 0x03) << 1);
-    
-    _enable();
+    retro_vga_set_scroll_modex(start_addr, pel_pan);
 }
 
 /* ============================================================================

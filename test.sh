@@ -4,7 +4,7 @@
 #
 # Usage: ./test.sh [test_name]
 #   No args: run all tests
-#   test_name: run specific test (camera, collision, actor, vram_assets)
+#   test_name: run specific test (camera, collision, actor, vram_assets, gus)
 #
 
 set -e
@@ -29,6 +29,7 @@ run_test() {
     local name="$1"
     local sources="$2"
     local extra_flags="${3:-}"
+    local run_args="${4:-}"
     
     echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
     echo -e "${YELLOW}Building: ${name}${NC}"
@@ -38,7 +39,7 @@ run_test() {
         echo -e "${GREEN}Build successful${NC}"
         echo ""
         
-        if "$BUILD_DIR/$name"; then
+        if "$BUILD_DIR/$name" $run_args; then
             echo -e "${GREEN}✓ ${name} passed${NC}"
             ((TOTAL_PASSED++))
         else
@@ -65,9 +66,20 @@ run_collision_test() {
         "tests/test_collision.c engine/src/collision/collision.c"
 }
 
+run_fast_collide_test() {
+    run_test "test_fast_collide" \
+        "tests/test_fast_collide.c engine/src/collision/fast_collide.c"
+}
+
+run_shmup_collide_test() {
+    run_test "test_shmup_collide" \
+        "tests/test_shmup_collide.c engine/src/collision/shmup_collide.c engine/src/collision/fast_collide.c" \
+        "-D__far="
+}
+
 run_actor_test() {
     run_test "test_actor" \
-        "tests/test_actor_visibility.c engine/src/actor/actor.c engine/src/viewport/viewport.c"
+        "tests/test_actor_visibility.c engine/src/actor/actor.c engine/src/viewport/viewport.c engine/src/animation/animation.c"
 }
 
 run_vram_assets_test() {
@@ -78,7 +90,7 @@ run_vram_assets_test() {
 
 run_composite_actor_test() {
     run_test "test_composite_actor" \
-        "tests/test_composite_actor.c engine/src/composite/composite_actor.c engine/src/viewport/viewport.c" \
+        "tests/test_composite_actor.c engine/src/composite/composite_actor.c engine/src/viewport/viewport.c engine/src/vram/vram_cache.c" \
         "-DTEST_HOST"
 }
 
@@ -94,6 +106,64 @@ run_path_test() {
         "-DTEST_HOST"
 }
 
+run_powerup_test() {
+    run_test "test_powerup" \
+        "tests/test_powerup.c engine/src/entity/powerup.c"
+}
+
+run_spawn_path_test() {
+    run_test "test_spawn_path" \
+        "tests/test_spawn_path.c engine/src/path/path.c" \
+        "-DTEST_HOST"
+}
+
+run_palette_bank_test() {
+    run_test "test_palette_bank" \
+        "tests/test_palette_bank.c engine/src/palette/palette.c" \
+        "-DHOST_BUILD"
+}
+
+run_vram_cache_test() {
+    run_test "test_vram_cache" \
+        "tests/test_vram_cache.c engine/src/vram/vram_cache.c"
+}
+
+run_modex_tile_animation_test() {
+    run_test "test_modex_tile_animation" \
+        "tests/test_modex_tile_animation.c engine/src/modex/modex_tile_animation.c"
+}
+
+run_modex_band_scroller_test() {
+    run_test "test_modex_band_scroller" \
+        "tests/test_modex_band_scroller.c engine/src/modex/modex_band_scroller.c" \
+        "-D__far="
+}
+
+run_render_pipeline_test() {
+    run_test "test_render_pipeline" \
+        "tests/test_render_pipeline.c"
+}
+
+run_a2m_loader_test() {
+    run_test "test_a2m_loader" \
+        "tests/test_a2m_loader.c engine/src/audio/a2m_loader.c engine/src/audio/apack.c engine/src/audio/lzh.c" \
+        "-DTEST_HOST"
+}
+
+run_gus_test() {
+    run_test "test_gus" \
+        "tests/test_gus.c engine/src/audio/gus.c" \
+        "-D__far= -std=c89 -pedantic -Wall -Wextra -Werror"
+}
+
+run_mod_player_test() {
+    python3 tools/generate_mod_test.py build/bin/ASSETS/MODTEST.MOD
+    run_test "test_mod_player" \
+    "tests/test_mod_player.c engine/src/audio/gus.c" \
+        "-D__far=" \
+        "build/bin/ASSETS/MODTEST.MOD"
+}
+
 # Main
 echo ""
 echo "╔══════════════════════════════════════════════════════════╗"
@@ -105,11 +175,23 @@ if [ $# -eq 0 ]; then
     # Run all tests
     run_camera_test
     run_collision_test
+    run_fast_collide_test
+    run_shmup_collide_test
     run_actor_test
     run_vram_assets_test
     run_composite_actor_test
     run_spawn_test
     run_path_test
+    run_powerup_test
+    run_spawn_path_test
+    run_palette_bank_test
+    run_vram_cache_test
+    run_modex_tile_animation_test
+    run_modex_band_scroller_test
+    run_render_pipeline_test
+    run_a2m_loader_test
+    run_gus_test
+    run_mod_player_test
 else
     # Run specific test
     case "$1" in
@@ -118,6 +200,12 @@ else
             ;;
         collision)
             run_collision_test
+            ;;
+        fast_collide|fast)
+            run_fast_collide_test
+            ;;
+        shmup_collide|shmup)
+            run_shmup_collide_test
             ;;
         actor)
             run_actor_test
@@ -134,9 +222,39 @@ else
         path)
             run_path_test
             ;;
+        powerup|power_up)
+            run_powerup_test
+            ;;
+        spawn_path)
+            run_spawn_path_test
+            ;;
+        palette|palette_bank)
+            run_palette_bank_test
+            ;;
+        vram_cache)
+            run_vram_cache_test
+            ;;
+        modex_tile_animation|tile_animation)
+            run_modex_tile_animation_test
+            ;;
+        modex_band_scroller|band_scroller|bands)
+            run_modex_band_scroller_test
+            ;;
+        render_pipeline|pipeline)
+            run_render_pipeline_test
+            ;;
+        a2m|a2m_loader)
+            run_a2m_loader_test
+            ;;
+        gus)
+            run_gus_test
+            ;;
+        mod|mod_player)
+            run_mod_player_test
+            ;;
         *)
             echo -e "${RED}Unknown test: $1${NC}"
-            echo "Available tests: camera, collision, actor, vram_assets, composite, spawn, path"
+            echo "Available tests: camera, collision, fast_collide, shmup_collide, actor, vram_assets, composite, spawn, path, powerup, palette, vram_cache, tile_animation, band_scroller, render_pipeline, a2m, gus, mod"
             exit 1
             ;;
     esac

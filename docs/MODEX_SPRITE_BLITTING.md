@@ -290,7 +290,7 @@ modex_convert_sprite_16x16(interleaved, linear_sprite, 16, 16, 0);
 ```c
 /* Upload sprite to cache slot 5 */
 uint16_t cache_offset = MODEX_SPRITE_CACHE_BASE + (5 * 320);
-modex_upload_sprite_16x16(cache_offset, linear_sprite, 16, 16, 0);
+modex_upload_sprite_16x16(cache_offset, linear_sprite, 0);
 ```
 
 ## VGA Register Details

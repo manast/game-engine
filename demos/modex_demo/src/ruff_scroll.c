@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "retro/modex_sprite_blit.h"
+#include "retro/vga.h"
 #include "retro/keyboard.h"
 #include "retro/viewport.h"
 #include "retro/actor.h"
@@ -34,13 +35,9 @@
  */
 static uint8_t g_sprite_align_4px = 1;  /* Start in aligned mode */
 
-/* VGA Ports */
-#define VGA_SEQ_INDEX     0x3C4
-#define VGA_SEQ_DATA      0x3C5
+/* VGA Ports (aliases not in retro/vga.h) */
 #define VGA_GC_INDEX      0x3CE
 #define VGA_GC_DATA       0x3CF
-#define VGA_CRTC_INDEX    0x3D4
-#define VGA_CRTC_DATA     0x3D5
 
 /* Screen constants */
 #define SCREEN_WIDTH     320
@@ -557,18 +554,7 @@ static int g_scroll_x_debug = 0;
 
 static void set_scroll(uint16_t start_addr, uint8_t pel_pan)
 {
-    /* Write start address high byte */
-    outp(VGA_CRTC_INDEX, 0x0C);
-    outp(VGA_CRTC_DATA, start_addr >> 8);
-    
-    /* Write start address low byte */
-    outp(VGA_CRTC_INDEX, 0x0D);
-    outp(VGA_CRTC_DATA, start_addr & 0xFF);
-    
-    /* Mode X pel pan: AC index 0x13 with bit 5 set (0x20) to keep palette enabled */
-    inp(0x3DA);                 /* Reset AC flip-flop */
-    outp(0x3C0, 0x33);          /* 0x13 | 0x20 */
-    outp(0x3C0, pel_pan & 0x03);
+    retro_vga_set_scroll_modex(start_addr, pel_pan);
     
     g_last_start_addr = start_addr;
     g_last_pel_pan = pel_pan & 0x03;

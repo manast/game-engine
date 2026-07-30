@@ -6,12 +6,30 @@
  * - Hardware scroll via CRTC Start Address and Pel Pan
  * - Tile streaming (load tiles on-demand as player scrolls)
  * - Mirror region for glitch-free wrapping
+ * - Page-flip support (dual-page tile streaming)
  */
 
 #ifndef RETRO_MODEX_TILEMAP_H
 #define RETRO_MODEX_TILEMAP_H
 
 #include <stdint.h>
+
+/* Forward declaration - avoids circular include with pageflip.h */
+struct retro_pageflip_s;
+
+#define RETRO_MODEX_MAX_TILE_ANIMATIONS 16
+#define RETRO_MODEX_TILE_SOURCE_INVALID 0xFFFFu
+
+typedef struct {
+    uint16_t strip_base;
+    uint16_t frame_stride;
+    uint8_t tile_index;
+    uint8_t frame_count;
+    uint8_t current_frame;
+    uint8_t ticks_per_frame;
+    uint8_t tick;
+    int8_t frame_step;
+} retro_modex_tile_animation_t;
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,11 +54,13 @@ typedef struct {
     /* VRAM locations */
     uint16_t tile_cache_addr;   /* Where tiles are cached in VRAM */
     uint16_t tile_stride;       /* Bytes per cached tile (64 for 16x16) */
+    const uint16_t *tile_offsets; /* Optional logical tile -> VRAM source table */
     
     /* Buffer geometry */
     uint8_t buffer_tiles_x;     /* Tiles in horizontal buffer (21 for mirrored) */
     uint16_t primary_bytes;     /* Bytes in primary region (84 for 21 tiles, 256 for wide stride) */
     uint16_t buffer_pixel_rows; /* Pixel rows in vertical buffer (232 for vertical mode) */
+    uint16_t vram_row_offset;   /* First VRAM row of scroll buffer (for split screen HUD) */
     
     /* Map data pointer */
     const uint8_t *map_data;    /* 2D array: map_data[row * map_width + col] */
@@ -59,9 +79,11 @@ typedef struct {
     uint16_t screen_stride;
     uint16_t tile_cache_addr;
     uint16_t tile_stride;
+    const uint16_t *tile_offsets;
     uint8_t buffer_tiles_x;
     uint16_t primary_bytes;
     uint16_t buffer_pixel_rows;  /* Pixel rows in vertical buffer */
+    uint16_t vram_row_offset;    /* First VRAM row of scroll buffer (for split screen HUD) */
     const uint8_t *map_data;
     
     /* Current scroll position (world coordinates) */
@@ -72,11 +94,24 @@ typedef struct {
     int16_t prev_scroll_x;
     int16_t prev_scroll_y;
     
-    /* Tile streaming trackers */
+    /* Tile streaming trackers (single-page mode) */
     int16_t prev_tile_x;        /* Left edge tile index */
     int16_t prev_right_tile;    /* Right edge tile index */
     int16_t prev_tile_y;        /* Top edge tile index */
     int16_t prev_bottom_tile;   /* Bottom edge tile index */
+    
+    /* Per-page tile streaming trackers (pageflip mode) */
+    int16_t prev_tile_x_page[2];
+    int16_t prev_right_tile_page[2];
+    int16_t prev_tile_y_page[2];
+    int16_t prev_bottom_tile_page[2];
+    
+    /* Per-page scroll tracking (pageflip mode) */
+    int16_t prev_scroll_x_page[2];
+    int16_t prev_scroll_y_page[2];
+    
+    /* Per-page tiles_streamed flag */
+    uint8_t tiles_streamed_page[2];
     
     /* Maximum scroll values */
     int16_t max_scroll_x;
@@ -85,9 +120,21 @@ typedef struct {
     /* Pre-computed hardware scroll values (set during update) */
     uint16_t hw_start_addr;
     uint8_t hw_pel_pan;
+
+    /* Sprite sub-scroll (for fractional vertical scroll stability) */
+    int8_t sprite_subscroll_y;
     
     /* Flag: were tiles streamed this frame? */
     uint8_t tiles_streamed;
+
+    /* VRAM-resident animated tile strips */
+    retro_modex_tile_animation_t
+        tile_animations[RETRO_MODEX_MAX_TILE_ANIMATIONS];
+    uint8_t tile_animation_lookup[256]; /* 0=static, otherwise slot+1 */
+    uint8_t tile_animation_count;
+    uint16_t animation_generation;
+    uint16_t animation_page_generation[2];
+    uint16_t animation_dirty_page[2];
 } retro_modex_tilemap_t;
 
 /*
@@ -106,6 +153,67 @@ void retro_modex_tilemap_upload_tile(retro_modex_tilemap_t *tm,
                                       const uint8_t tile_data[16][16]);
 
 /*
+ * Upload an opaque tile whose indices belong to a custom palette bank.
+ * palette_offset is added to every pixel, including index 0.
+ */
+void retro_modex_tilemap_upload_tile_palette(retro_modex_tilemap_t *tm,
+                                              uint8_t tile_index,
+                                              const uint8_t tile_data[16][16],
+                                              uint8_t palette_offset);
+
+/*
+ * Upload a tile to an explicit allocator-provided VRAM offset.
+ * These variants are useful for non-contiguous tilesets and animation strips.
+ */
+void retro_modex_tilemap_upload_tile_vram(retro_modex_tilemap_t *tm,
+                                           uint16_t vram_offset,
+                                           const uint8_t tile_data[16][16]);
+
+void retro_modex_tilemap_upload_tile_vram_palette(
+    retro_modex_tilemap_t *tm,
+    uint16_t vram_offset,
+    const uint8_t tile_data[16][16],
+    uint8_t palette_offset);
+
+/*
+ * Register one-scanline phases for a logical tile. Consecutive phases begin
+ * one screen stride apart. A vertically duplicated 16x16 tile therefore
+ * provides 16 one-pixel scrolling phases in 32 rows.
+ */
+int16_t retro_modex_tilemap_add_tile_animation(
+    retro_modex_tilemap_t *tm,
+    uint8_t tile_index,
+    uint16_t strip_base,
+    uint8_t frame_count,
+    uint8_t ticks_per_frame,
+    uint8_t initial_frame,
+    int8_t frame_step);
+
+/*
+ * Register arbitrary full-tile frames in an allocator-owned VRAM strip.
+ * frame_stride is the byte distance between frame starts. For interleaved
+ * 16x16 frames, use 4 for side-by-side frames or 16 * screen_stride for
+ * vertically stacked frames. Returns the animation slot, or -1 if invalid.
+ */
+int16_t retro_modex_tilemap_add_tile_animation_strided(
+    retro_modex_tilemap_t *tm,
+    uint8_t tile_index,
+    uint16_t strip_base,
+    uint8_t frame_count,
+    uint16_t frame_stride,
+    uint8_t ticks_per_frame,
+    uint8_t initial_frame,
+    int8_t frame_step);
+
+/* Return the active frame's VRAM source, or TILE_SOURCE_INVALID if static. */
+uint16_t retro_modex_tilemap_get_tile_animation_source(
+    const retro_modex_tilemap_t *tm,
+    uint8_t tile_index);
+
+/* Advance all tile animations once per game frame. */
+void retro_modex_tilemap_update_animations(retro_modex_tilemap_t *tm);
+
+/*
  * Draw the initial visible area
  * Call this once after uploading tiles, before starting the game loop
  */
@@ -117,6 +225,20 @@ void retro_modex_tilemap_draw_initial(retro_modex_tilemap_t *tm);
  */
 void retro_modex_tilemap_set_scroll(retro_modex_tilemap_t *tm,
                                      int16_t scroll_x, int16_t scroll_y);
+
+/*
+ * Set scroll position in 8.8 fixed point (fractional scroll support)
+ * Also updates sprite sub-scroll phase for stable sprite rendering.
+ */
+void retro_modex_tilemap_set_scroll_fixed(retro_modex_tilemap_t *tm,
+                                           int32_t scroll_x_fp, int32_t scroll_y_fp);
+
+/*
+ * Set sprite sub-scroll offset (pixels)
+ * Use for fractional vertical scroll (e.g. 0.5 px/frame) to keep sprites stable.
+ */
+void retro_modex_tilemap_set_sprite_subscroll(retro_modex_tilemap_t *tm,
+                                               int8_t subscroll_y);
 
 /*
  * Get current scroll position
@@ -182,6 +304,15 @@ uint16_t retro_modex_tilemap_calc_sprite_vram(const retro_modex_tilemap_t *tm,
                                                uint8_t *x_offset);
 
 /*
+ * Calculate VRAM addresses for a 32x32 sprite composed of four 16x16 quads.
+ * Uses world coordinates and returns per-quad x offsets for unaligned blitters.
+ */
+void retro_modex_tilemap_calc_sprite_vram_quads(const retro_modex_tilemap_t *tm,
+                                                int16_t world_x, int16_t world_y,
+                                                uint16_t vram_out[4],
+                                                uint8_t x_offset_out[4]);
+
+/*
  * Calculate VRAM address for a sprite at SCREEN position.
  * 
  * The sprite stays at the same screen position regardless of scroll.
@@ -222,6 +353,92 @@ uint8_t retro_modex_tilemap_tiles_streamed(const retro_modex_tilemap_t *tm);
  * detection of when sprites need redrawing due to tile updates.
  */
 void retro_modex_tilemap_commit_frame(retro_modex_tilemap_t *tm);
+
+/*============================================================================
+ * PAGE-FLIP AWARE API
+ * 
+ * These functions handle dual-page tile streaming for page-flip rendering.
+ * Each page maintains independent tile edge trackers, so tiles are correctly
+ * streamed to whichever page is being rendered.
+ * 
+ * Usage pattern:
+ *   int page = retro_pageflip_get_draw_page(&pf);
+ *   retro_modex_tilemap_set_scroll(tm, scroll_x, scroll_y);
+ *   retro_modex_tilemap_stream_tiles_page(tm, page, &pf);
+ *   // ... render sprites ...
+ *   retro_pageflip_flip(&pf, scroll_x, scroll_y);
+ *   retro_modex_tilemap_commit_frame_page(tm, page);
+ *============================================================================*/
+
+/*
+ * Draw the initial visible area on a specific page.
+ * 
+ * Call once per page during setup to fill both pages with tile data.
+ * The page column offset is obtained from the pageflip context.
+ * 
+ * @param tm        Tilemap state
+ * @param page      Page index (0 or 1)
+ * @param pf        Pageflip context (provides page column offset)
+ */
+void retro_modex_tilemap_draw_initial_page(retro_modex_tilemap_t *tm,
+                                            int page,
+                                            const struct retro_pageflip_s *pf);
+
+/*
+ * Stream new tiles for a specific page based on scroll position change.
+ * 
+ * Uses per-page tile edge trackers to detect which tiles need drawing.
+ * Tiles are written to the correct page column offset.
+ * 
+ * @param tm        Tilemap state
+ * @param page      Page index (0 or 1) 
+ * @param pf        Pageflip context (provides page column and scroll tracking)
+ */
+void retro_modex_tilemap_stream_tiles_page(retro_modex_tilemap_t *tm,
+                                            int page,
+                                            struct retro_pageflip_s *pf);
+
+/*
+ * No-mode page streaming for a frame-level Write Mode 1 session.
+ * PRE-CONDITION: Write Mode 1 and all four planes are already enabled.
+ * Intended for wide-stride interleaved tile caches.
+ */
+void retro_modex_tilemap_stream_tiles_page_no_mode(
+    retro_modex_tilemap_t *tm,
+    int page,
+    struct retro_pageflip_s *pf);
+
+/*
+ * Redraw visible animated cells changed since this page was last rendered.
+ * PRE-CONDITION: Write Mode 1 and all four planes are already enabled.
+ * Returns the number of copied tiles.
+ */
+uint16_t retro_modex_tilemap_redraw_animated_page_no_mode(
+    retro_modex_tilemap_t *tm,
+    int page,
+    const struct retro_pageflip_s *pf);
+
+/*
+ * Commit per-page frame state.
+ * 
+ * Call at end of frame to save current scroll for this page's
+ * next tile streaming pass (2 frames later).
+ * 
+ * @param tm        Tilemap state
+ * @param page      Page index (0 or 1)
+ */
+void retro_modex_tilemap_commit_frame_page(retro_modex_tilemap_t *tm,
+                                            int page);
+
+/*
+ * Check if tiles were streamed this frame on a specific page.
+ * 
+ * @param tm        Tilemap state
+ * @param page      Page index (0 or 1)
+ * @return          1 if tiles were streamed, 0 otherwise
+ */
+uint8_t retro_modex_tilemap_tiles_streamed_page(const retro_modex_tilemap_t *tm,
+                                                 int page);
 
 #ifdef __cplusplus
 }

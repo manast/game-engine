@@ -11,6 +11,8 @@ For detailed architecture documentation, see:
 | [docs/MODEX_SPRITE_BLITTING.md](docs/MODEX_SPRITE_BLITTING.md) | Sprite rendering modes (aligned vs precise) |
 | [docs/SPRITE_CACHE_ARCHITECTURE.md](docs/SPRITE_CACHE_ARCHITECTURE.md) | Plane 0 sprite cache for 4× capacity |
 | [docs/SPRITE_BATCH.md](docs/SPRITE_BATCH.md) | Batch sprite renderer for 10× fewer VGA switches |
+| [docs/PARALLAX_DEMO.md](docs/PARALLAX_DEMO.md) | Hybrid page-flipped/split-screen parallax demo and frame order |
+| [docs/MODEX_BAND_SCROLLER.md](docs/MODEX_BAND_SCROLLER.md) | Configurable 1-4 band split-screen scroller API |
 | [docs/MODEX_CACHE_SYSTEM.md](docs/MODEX_CACHE_SYSTEM.md) | Sprite cache manager with automatic spacing |
 | [docs/VRAM_ASSETS.md](docs/VRAM_ASSETS.md) | VRAM asset manager with sheets, level integration |
 | [docs/PALETTE_SYSTEM.md](docs/PALETTE_SYSTEM.md) | Palette cycling, fade, and flash effects |
@@ -20,6 +22,10 @@ For detailed architecture documentation, see:
 | [docs/LEVEL_SYSTEM.md](docs/LEVEL_SYSTEM.md) | Level goals, completion conditions, progression |
 | [docs/PATH_SYSTEM.md](docs/PATH_SYSTEM.md) | Keyframe-based path movement for enemies |
 | [docs/SPAWN_SYSTEM.md](docs/SPAWN_SYSTEM.md) | Trigger-based enemy spawning for scrollers |
+| [docs/RENDER_PIPELINE.md](docs/RENDER_PIPELINE.md) | Page-flip render pipeline with layer sorting |
+| [docs/AUDIO_SYSTEM.md](docs/AUDIO_SYSTEM.md) | Dual-output audio: RAD music + MOD SFX |
+| [docs/RAD_PLAYER.md](docs/RAD_PLAYER.md) | RAD FM music player (OPL2/OPL3) |
+| [docs/MOD_PLAYER.md](docs/MOD_PLAYER.md) | MOD player, SB driver, SFX engine |
 
 ## Core Design Principles
 
@@ -63,37 +69,162 @@ while (running) {
 - Apply scroll outside VBLANK - causes horizontal tearing
 - Use `kbhit()/getch()` - causes input lag and can't detect multiple keys
 
-### NO Double Buffering / NO Page Flipping - EVER
+### Rendering Architecture Is Per Demo
 
-**THIS ENGINE DOES NOT USE DOUBLE BUFFERING OR PAGE FLIPPING.**
+The engine supports both single-page raster-beam rendering and dual-page page
+flipping. Choose explicitly from the owning demo's VRAM layout and frame
+contract; neither mode is an engine-wide prohibition.
 
-This is a fundamental design decision. Do not use `retro_modex_flip()` or any page-based rendering. Instead, we race the raster beam:
+- Single-page demos wait for VBlank and process visible work top-to-bottom before
+    the raster reaches it. This saves VRAM but imposes real scanline deadlines.
+- Page-flipped demos render into a hidden page and present it when complete.
+    See `engine/include/retro/pageflip.h`, `engine/src/pageflip/pageflip.c`, and
+    `demos/modex_demo/src/demo_1942.c`.
+- The default stride-256 page-flip layout uses two 88-byte-wide pages and a cache
+    region. Demos may define a custom layout; do not assume page offsets from a
+    single-page 320x200 memory map.
+- Page flipping protects presentation from incomplete frames. It does not excuse
+    slow sprite code: retain plane-major batching, minimized VGA register changes,
+    and measured ASM hot paths in either architecture.
 
-1. Wait for VBLANK start
-2. Restore sprite backgrounds (top-to-bottom, by Y coordinate)
-3. Save new backgrounds (top-to-bottom)
-4. Draw sprites (top-to-bottom)
-5. Complete before the beam catches up
+Do not migrate a demo between rendering modes without recalculating page, cache,
+scratch, Line Compare, tile-streaming, and per-page sprite-state ownership.
 
-**Why no double buffering:**
-- Saves ~16KB VRAM (no second page needed)
-- More VRAM available for sprite/tile cache
-- Reduces memory bandwidth
-- Authentic retro technique used on Amiga, Atari ST, etc.
-- Simpler mental model: what you draw is what you see
+### PARALLAX DEMO - Verified Resolution and Guardrails
 
-**VRAM Layout for 320x200 Mode X (single page):**
-```
-0x0000 - 0x3E7F: Visible screen (16000 bytes)
-0x3E80 - 0x7CFF: Available for sprite/tile cache
-0x7D00 - 0xFFFF: Additional cache space (~33KB total cache)
-```
+**Reference implementation:** `demos/modex_demo/src/parallax_demo.c`
 
-**DO NOT:**
-- Use `retro_modex_flip()` or `retro_modex_flip_nosync()`
-- Draw to a "back buffer" and swap
-- Use PAGE1 offset (0x3E80) as a drawing target
-- Use any engine functions that assume double buffering
+This section records the July 2026 investigation into cloud/runner flicker and
+vertical stripes, including the measured cause and accepted optimized path.
+
+#### Architecture - Verified
+
+- The demo uses a **hybrid page-flipped architecture**: the upper playfield
+    alternates complete hidden/display pages, while the lower split remains at
+    fixed VRAM offset zero because Line Compare restarts display addressing.
+- VGA Line Compare splits the display at row 136:
+    - Rows 0-135: two 168-byte-stride mirrored hardware tilemap pages.
+    - Rows 136-183: four 8/8/16/16-line software-shifted foreground bands,
+        with display addressing restarted at VRAM offset 0.
+    - Rows 184-199: a fixed two-line HUD for lives, time, powerups, and points.
+- The hardware world, including sparse baked cloud tiles, moves 2 px per camera
+    step. Seven cloud sprites use independent fixed-point rates, and the split
+    bands average 4/6/8/10 px per camera step.
+- The runner and floor belong to the upper hardware-scrolled world. Do not move
+    them into the split buffer.
+- Mountains belong only to the distant 2-pixel hardware layer. The lower bands
+    are meadow, rolling vegetation, trees, and close grass in depth order.
+- The sky gradient, sparse two-tile cloud silhouettes, and 128x48 mountain
+    sheet are generated as static textured tiles. Do not replace them with
+    per-scanline copper updates; they intentionally add no frame CPU work.
+- Seven live cloud instances use five profiles from 12x16 through 64x16. Four
+    pre-shifted subpixel phases keep their pieces on the aligned RAM ASM path.
+- Relevant VRAM ownership is non-overlapping:
+    - `0x0000-0x1F7F`: four lower parallax bands.
+    - `0x1F80-0x29FF`: fixed 16-row HUD.
+    - `0x2A00-0x887F`: upper playfield page A.
+    - `0x8880-0xE6FF`: upper playfield page B.
+    - `0xE700-0xF17F`: 42 packed tile slots.
+    - `0xF180-0xF67F`: four runner frames.
+    - `0xF680-0xF71F`: two per-page runner background slots.
+    - `0xF720-0xFF9F`: packed per-page cloud background slots.
+    - Cloud phase pixels are plane-major in RAM; they no longer consume VRAM
+        cache space.
+- Page bases are `0x0000` and `0x5E80`, with the common 64-row (`0x2A00`)
+    tilemap offset added by address calculations.
+- The CRTC page-flip X must wrap at 336 pixels, matching the 21-tile mirrored
+    circular buffer. World X remains unwrapped for tile streaming.
+
+#### Required Hybrid Frame Order
+
+After input, physics, camera, and address calculations:
+
+1. Select the hidden upper page.
+2. Restore the runner, then clouds in reverse draw order on that page.
+3. Stream newly exposed tilemap data to the hidden page.
+4. Save and draw all seven cloud groups in depth order.
+5. Save and draw the runner near Y=112.
+6. Commit the hidden page's tile and sprite state.
+7. Queue its CRTC start, wait one VBlank for the latch, set Pel Pan, and swap
+    page ownership.
+8. Shift and edge-stream the fixed lower bands during that same retrace.
+
+For each cloud group, the required lifecycle is:
+
+1. Restore every previously drawn piece.
+2. Save every new piece background.
+3. Only after all saves are complete, draw every visible aligned phase piece.
+4. Commit all new addresses and drawn flags.
+
+Saving all five backgrounds before drawing any piece prevents adjacent pieces
+from capturing each other. Each upper page requires independent addresses,
+drawn flags, and scratch storage. Restore sprites in reverse draw order so a
+later sprite's saved background cannot reintroduce an earlier sprite.
+
+#### Sprite Artifact - Measured and Resolved
+
+- Isolated cache uploads and `modex_sprite_blit_fast()` draws at offsets 0-3
+    were pixel-exact. The vertical planar silhouettes came from the raster
+    observing incomplete sprite work, not malformed cloud data.
+- The original precise cloud group cost about 16,226 PIT ticks (13.60 ms), too
+    slow for the upper cloud's 70 Hz single-page deadline.
+- Four pre-shifted aligned phases reduced it to 6,170 ticks (5.17 ms) and the
+    user visually confirmed that result.
+- Plane-major RAM batching plus the contiguous 80x16 Write Mode 1 background
+    primitive reduced the final maximum to 5,820 ticks (4.88 ms): about 64.1%
+    faster than the precise path and 5.7% faster than aligned VRAM pieces.
+- VBlank-to-upper-cloud maximum fell from about 19.09 ms to 10.35 ms on tile
+    stream frames and from 16.19 ms to 7.47 ms on non-stream frames.
+
+#### Causes Already Disproved or Narrowed
+
+- Cloud source generation is intentional and produces a continuous 64x16 mask;
+    the vertical spikes are not part of the generated silhouette.
+- A DOS VRAM verifier reported zero mismatches for all four 320-byte cloud cache
+    uploads.
+- The same verifier reported zero output mismatches from
+    `modex_sprite_blit_fast()` at X offsets 0, 1, 2, and 3 in an isolated draw.
+- Cache spacing, mask polarity, X-offset calculations, and the screen-coordinate
+    VRAM helper were checked during that verification.
+- Tile and parallax Write Mode 1 routines restore GC Mode to Mode X Write Mode 0
+    (`0x40`) before returning.
+- Cloud cache and scratch ranges do not overlap the tile cache, runner assets, or
+    the visible scroll buffers.
+- `modex_sprite_blit_plane()` previously had local-stack corruption; that stack
+    frame was repaired. Do not undo its local allocation/cleanup while optimizing.
+- The precise blitter should not be rewritten solely from the screenshot: its
+    isolated pixel output is exact. First test the live predecessor state and beam
+    deadline.
+
+#### Optimization Guardrails
+
+- Keep cloud phases plane-major in RAM and convert once during asset generation.
+- Keep partially visible left-edge cloud pieces alive by remapping their visible
+    pixels into the mirrored row's 16-pixel horizontal slack tile.
+- Keep `modex_batch_draw_color0_ram_clipped()` as the draw path: it selects four
+    destination planes total for all visible parts and has an unrolled aligned
+    16-row path.
+- Keep split `modex_restore_bg_80x16()` and `modex_save_bg_80x16()` operations
+    around hidden-page tile streaming. Keep the descriptor batch fallback for
+    clipped/wrapped spans.
+- Do not extend compiled sprites across large-model data segments without first
+    redesigning code-buffer allocation. A four-phase 80x16 executable-data probe
+    crossed a 64 KB segment boundary and trapped on interrupt 6 in DOSBox-X; it
+    was removed.
+- `retro_vga_flip_to_page()` must program the CRTC start before waiting for the
+    retrace that latches it. A wait-program-wait sequence consumes two refreshes,
+    makes scrolling visibly step, and delays fixed-band updates past VBlank.
+- Page flipping does not replace the ASM optimizations; preserve them so hidden
+    pages normally complete within one refresh.
+- Do not move the runner/floor into the lower split buffer.
+- Do not page-offset the lower bands; Line Compare always restarts them at zero.
+- Keep lower-band shifting immediately after the flip returns at VBlank.
+- Configure lower bands with `retro_modex_band_scroller_init()`. Call
+    `retro_modex_band_scroller_prepare()` before VBlank and exactly one
+    `retro_modex_band_scroller_apply()` immediately after the flip returns.
+    Preserve its one shift batch plus one edge-stream batch.
+- Do not remove the meadow correction or duplicate mountains in the 4-pixel
+    foreground band.
 
 ### VGA Hardware Write Modes
 
@@ -354,14 +485,16 @@ When drawing a new tile column (during horizontal scrolling):
 void mirror_column(uint8_t buf_col, uint16_t start_vram_row) {
     uint16_t primary_offset = start_vram_row * LOGICAL_STRIDE + (buf_col * 2);
     uint16_t mirror_offset = primary_offset + 42;  /* +42 bytes to mirror region */
-    
+    uint16_t row;
+    volatile uint8_t dummy;
+
     /* Enable Write Mode 1 for fast VRAM-to-VRAM copy */
     outp(0x3CE, 0x05); outp(0x3CF, 0x01);
     outp(0x3C4, 0x02); outp(0x3C5, 0x0F);
-    
-    for (uint16_t row = 0; row < 224; row++) {
+
+    for (row = 0; row < 224; row++) {
         /* Copy 2 bytes (one tile column width) */
-        volatile uint8_t dummy = vram[primary_offset];
+        dummy = vram[primary_offset];
         vram[mirror_offset] = dummy;
         dummy = vram[primary_offset + 1];
         vram[mirror_offset + 1] = dummy;
@@ -595,170 +728,53 @@ if (map_width <= 24 && map_height > 48) {
 - Map width > 24 AND map height > 47 → **INCOMPATIBLE**
 - Error message: "Tilemap dimensions incompatible with VGA architecture. Use width ≤ 24 OR height ≤ 47."
 
-## Scroll Mode Configuration API
+## Scroll API Boundaries
 
-### Overview
+### Mode X (256 colors)
 
-The tilemap API provides **explicit mode configuration** with trade-off flexibility. Users specify their priorities and the engine calculates optimal VRAM layout.
+For common single-page layouts, use `retro_game_init()` or
+`retro_game_init_default()` from `retro/game.h`. The returned
+`retro_game_state_t` describes the selected stride and cache regions.
 
-### Configuration Structures
-
-```c
-/* Scroll mode selection */
-typedef enum {
-    RETRO_SCROLL_HORIZONTAL,   /* Unlimited horizontal, limited vertical */
-    RETRO_SCROLL_VERTICAL      /* Unlimited vertical, limited horizontal */
-} retro_scroll_mode_t;
-
-/* Horizontal mode: cache size options (affects vertical capacity) */
-typedef enum {
-    RETRO_HCACHE_1KB  = 0xFC00,  /* 8 tiles,   max 47 tile rows */
-    RETRO_HCACHE_2KB  = 0xF800,  /* 16 tiles,  max 46 tile rows */
-    RETRO_HCACHE_4KB  = 0xF000,  /* 32 tiles,  max 44 tile rows */
-    RETRO_HCACHE_8KB  = 0xE000,  /* 64 tiles,  max 41 tile rows */
-    RETRO_HCACHE_16KB = 0xC000,  /* 128 tiles, max 34 tile rows */
-    RETRO_HCACHE_32KB = 0x8000   /* 256 tiles, max 22 tile rows */
-} retro_hcache_size_t;
-
-/* Vertical mode: horizontal slack options (affects cache capacity) */
-typedef enum {
-    RETRO_VSLACK_2_TILES = 48,  /* ±32px,  ~83 tiles cache */
-    RETRO_VSLACK_3_TILES = 52,  /* ±48px,  ~124 tiles cache */
-    RETRO_VSLACK_4_TILES = 56,  /* ±64px,  ~166 tiles cache */
-    RETRO_VSLACK_5_TILES = 60,  /* ±80px,  ~207 tiles cache */
-    RETRO_VSLACK_6_TILES = 64,  /* ±96px,  ~249 tiles cache */
-    RETRO_VSLACK_10_TILES = 80  /* ±160px, ~416 tiles cache */
-} retro_vslack_size_t;
-
-/* Tilemap configuration */
-typedef struct {
-    retro_scroll_mode_t mode;
-    
-    union {
-        /* For RETRO_SCROLL_HORIZONTAL */
-        struct {
-            retro_hcache_size_t cache_size;
-        } horizontal;
-        
-        /* For RETRO_SCROLL_VERTICAL */
-        struct {
-            retro_vslack_size_t horizontal_slack;
-        } vertical;
-    };
-    
-    /* Map dimensions (tiles) */
-    uint16_t map_width;
-    uint16_t map_height;
-    
-    /* Tile data */
-    const uint8_t *tile_data;
-    const uint8_t *map_data;
-} retro_tilemap_config_t;
-
-/* Computed layout information (returned after init) */
-typedef struct {
-    uint16_t stride;           /* Bytes per scanline */
-    uint16_t cache_base;       /* VRAM offset where cache starts */
-    uint16_t cache_capacity;   /* Number of tiles that fit in cache */
-    uint16_t max_map_height;   /* Maximum map height for this config */
-    int16_t  max_scroll_x;     /* Max horizontal scroll (pixels) */
-    int16_t  min_scroll_x;     /* Min horizontal scroll (pixels) */
-} retro_tilemap_layout_t;
-```
-
-### API Functions
+For a custom or page-aware layout, initialize the owning stride with
+`retro_modex_init_ex()`, zero and fill a `retro_modex_tilemap_config_t`, then
+call `retro_modex_tilemap_init()`. The game owns every cache, scratch, split,
+and page address in this model.
 
 ```c
-/**
- * Initialize tilemap with explicit mode configuration.
- * 
- * @param config  User-specified configuration
- * @param layout  Output: computed VRAM layout information
- * @return        Error code (0 = success)
- */
-retro_error_t retro_tilemap_init(
-    const retro_tilemap_config_t *config,
-    retro_tilemap_layout_t *layout
-);
+retro_modex_tilemap_t tilemap;
+retro_modex_tilemap_config_t config;
 
-/**
- * Query available configurations before committing.
- * Returns what's possible given the constraints.
- */
-retro_error_t retro_tilemap_query_layout(
-    retro_scroll_mode_t mode,
-    uint16_t param,           /* cache_base for horizontal, stride for vertical */
-    retro_tilemap_layout_t *layout
-);
+memset(&config, 0, sizeof(config));
+config.map_width = map_width;
+config.map_height = map_height;
+config.tile_size = 16;
+config.screen_width = 320;
+config.screen_height = 200;
+config.screen_stride = 168;
+config.tile_cache_addr = 0xF800;
+config.tile_stride = 64;
+config.buffer_tiles_x = 21;
+config.primary_bytes = 84;
+config.map_data = map_data;
 
-/**
- * Validate configuration without initializing.
- */
-retro_error_t retro_tilemap_validate(
-    const retro_tilemap_config_t *config,
-    const char **error_message
-);
+retro_modex_tilemap_init(&tilemap, &config);
 ```
 
-### Usage Examples
+`retro/modex_scroll.h` also exposes a layout-query API, but its current
+implementation accepts only `RETRO_MODEX_SCROLL_HORIZONTAL`. Do not use it to
+initialize the production stride-256 vertical layout.
 
-#### Example 1: Platformer (Horizontal, 4KB Cache)
+### Mode 0Dh (16 colors)
 
-```c
-retro_tilemap_config_t config = {
-    .mode = RETRO_SCROLL_HORIZONTAL,
-    .horizontal.cache_size = RETRO_HCACHE_4KB,
-    .map_width = 256,     /* Unlimited horizontal */
-    .map_height = 44,     /* Max for 4KB cache */
-    .tile_data = my_tiles,
-    .map_data = my_map
-};
+`retro/tilemap.h` is a separate legacy 16-color subsystem. Its public
+lifecycle is `retro_tilemap_validate()`, `retro_tilemap_create()`,
+`retro_tilemap_update()`, `retro_tilemap_apply_scroll()`, and
+`retro_tilemap_destroy()`. Never pass its 42/80-byte strides or asset formats
+to Mode X APIs.
 
-retro_tilemap_layout_t layout;
-retro_tilemap_init(&config, &layout);
-
-/* layout.stride = 84 */
-/* layout.cache_base = 0xF000 */
-/* layout.cache_capacity = 32 tiles */
-/* layout.max_map_height = 44 */
-```
-
-#### Example 2: Shmup (Vertical, ±4 Tiles Dodge Room)
-
-```c
-retro_tilemap_config_t config = {
-    .mode = RETRO_SCROLL_VERTICAL,
-    .vertical.horizontal_slack = RETRO_VSLACK_4_TILES,
-    .map_width = 24,      /* Fits in scroll area */
-    .map_height = 1000,   /* Unlimited vertical! */
-    .tile_data = my_tiles,
-    .map_data = my_map
-};
-
-retro_tilemap_layout_t layout;
-retro_tilemap_init(&config, &layout);
-
-/* layout.stride = 56 */
-/* layout.cache_base = N/A (interleaved) */
-/* layout.cache_capacity = 166 tiles */
-/* layout.max_scroll_x = +64 pixels */
-/* layout.min_scroll_x = -64 pixels */
-```
-
-#### Example 3: Query Before Commit
-
-```c
-/* What can I get with 8KB cache? */
-retro_tilemap_layout_t layout;
-retro_tilemap_query_layout(RETRO_SCROLL_HORIZONTAL, RETRO_HCACHE_8KB, &layout);
-printf("Max height: %d tiles\n", layout.max_map_height);  /* 41 */
-printf("Cache: %d tiles\n", layout.cache_capacity);       /* 64 */
-
-/* What can I get with ±5 tile horizontal slack? */
-retro_tilemap_query_layout(RETRO_SCROLL_VERTICAL, RETRO_VSLACK_5_TILES, &layout);
-printf("Scroll range: %d to %d\n", layout.min_scroll_x, layout.max_scroll_x);
-printf("Cache: %d tiles\n", layout.cache_capacity);       /* 207 */
-```
+See `docs/MODE_X_SCROLLING.md` and `docs/DUAL_SCROLLING_SUMMARY.md` for the
+current Mode X layouts and frame order.
 
 ## VRAM-as-Cache Architecture
 
@@ -848,6 +864,8 @@ mov     es, ax
 
 **Cache Streaming Example:**
 ```c
+int i;
+
 /* Initial level tiles (0-127) */
 retro_tilemap_upload_tile(tilemap, 0, grass_tile);
 retro_tilemap_upload_tile(tilemap, 1, water_tile);
@@ -855,14 +873,14 @@ retro_tilemap_upload_tile(tilemap, 1, water_tile);
 
 /* Boss encounter: swap in boss tiles (128-203) */
 if (trigger_boss_battle) {
-    for (int i = 128; i < 204; i++) {
+    for (i = 128; i < 204; i++) {
         retro_tilemap_upload_tile(tilemap, i, boss_tiles[i - 128]);
     }
 }
 
 /* Underground zone: replace surface tiles */
 if (enter_cave) {
-    for (int i = 32; i < 96; i++) {
+    for (i = 32; i < 96; i++) {
         retro_tilemap_upload_tile(tilemap, i, cave_tiles[i - 32]);
     }
 }
@@ -1071,13 +1089,16 @@ if (err != RETRO_TILEMAP_OK) {
 assert(retro_tilemap_get_mode(tilemap) == RETRO_SCROLL_MODE_VERTICAL);
 assert(retro_tilemap_get_stride(tilemap) == 80);  /* 80-byte stride */
 
+int16_t horizontal_wobble;
+int i;
+
 /* Game loop */
 while (running) {
     /* Auto-scroll upward */
     scroll_y += 2;  /* 2 pixels per frame */
     
     /* Horizontal scrolling limited to ~32 pixels for dodging */
-    int16_t horizontal_wobble = sin(frame_count) * 16;
+    horizontal_wobble = sin(frame_count) * 16;
     
     retro_tilemap_set_scroll(tilemap, horizontal_wobble, scroll_y);
     retro_tilemap_update(tilemap);
@@ -1085,7 +1106,7 @@ while (running) {
     /* Dynamic tile loading example */
     if (reached_boss_trigger) {
         /* Load boss-specific tiles (indices 180-203) */
-        for (int i = 180; i < 204; i++) {
+        for (i = 180; i < 204; i++) {
             retro_tilemap_upload_tile(tilemap, i, boss_tileset[i - 180]);
         }
         spawn_boss();
@@ -1210,7 +1231,7 @@ Location: `engine/asm/sprite/fast_blit.asm`
 - **retro_vram_masked_blit_16x16**: VRAM→VRAM with transparency (cache sprites)
 - **retro_vram_opaque_blit_16x16**: VRAM→VRAM opaque (fast tiles)
 - **retro_vram_tile_copy_16x16**: Write Mode 1 copy (fastest, all planes)
-- **retro_vram_save/restore_16x16**: Background save/restore
+- **retro_vram_save_16x16 / retro_vram_restore_16x16**: Background save/restore
 - 16x16 sprites, 4 planes, fully unrolled (16 rows)
 - Uses VGA Bit Mask register for hardware transparency
 - Far pointer support for large memory model
@@ -1296,8 +1317,43 @@ The project uses Open Watcom C compiler for DOS 16-bit targets. The toolchain is
 
 ### Palette Animation Files
 
-- `engine/src/palette/palette.c` - Palette animation implementation
-- `engine/include/retro/palette.h` - Palette cycling, fade, flash API
+- `engine/src/palette/palette.c` - Palette animation, file-based loading implementation
+- `engine/include/retro/palette.h` - Palette cycling, fade, flash, file loading API
+
+### File Loader Files
+
+- `engine/src/file/file_loader.c` - Binary asset file loading (tiles, maps, palettes)
+- `engine/include/retro/file_loader.h` - File loading API with auto-size detection
+
+## Loading Palettes from Disk
+
+The recommended pattern for loading palettes from asset files:
+
+```c
+#include <retro/palette.h>
+
+/* Initialize palette system with a work buffer */
+uint8_t work_palette[768];
+retro_palette_t pal;
+retro_palette_bank_t tiles_bank, player_bank;
+
+memset(work_palette, 0, sizeof(work_palette));
+retro_palette_init(&pal, work_palette);
+
+/* Load palettes with automatic bank allocation */
+retro_palette_load_file(&pal, "TILES.PAL",  0,  &tiles_bank);   /* Colors 0-15 */
+retro_palette_load_file(&pal, "PLAYER.PAL", 16, &player_bank);  /* Colors 16-31 */
+
+/* Upload to VGA hardware */
+retro_palette_upload(&pal);
+```
+
+**Key points:**
+- `retro_palette_load_file()` auto-detects color count from file size
+- Returns number of colors loaded (0 on error)
+- Palette files are raw binary: 3 bytes per color (R, G, B), 6-bit VGA values
+- Maximum 256 colors (768 bytes)
+- Color 0 should typically be black (transparent)
 
 ## Sprite Rendering with Scrolling Tilemaps
 
@@ -1697,3 +1753,99 @@ retro_camera_shake(&camera, 8, 15, SHAKE_TYPE_DECAY);
 | `CAMERA_MODE_MANUAL` | Full manual control |
 | `CAMERA_MODE_PLATFORMER` | Smooth X, Y only follows when grounded |
 | `CAMERA_MODE_SHMUP` | Auto-scroll + constrained secondary axis |
+
+## Input System
+
+### Quick Reference
+
+Low-level keyboard handler with direct INT 9h access for responsive, simultaneous key detection:
+
+- **Simultaneous keys**: Detect multiple keys pressed at once (diagonal movement)
+- **Edge detection**: `key_pressed()` for single-action triggers (fire, jump)
+- **No BIOS dependency**: Instant response, no key repeat delays
+- **Auto-managed**: Initialized by `retro_game_init()`, shutdown by `retro_game_shutdown()`
+
+### Files
+
+| File | Description |
+|------|-------------|
+| `engine/include/retro/keyboard.h` | Full API with scan code definitions |
+| `engine/src/keyboard/keyboard.c` | INT 9h handler implementation |
+
+### Minimal Example
+
+```c
+#include <retro/game.h>
+#include <retro/keyboard.h>
+
+retro_game_state_t state;
+
+/* Game init handles keyboard setup */
+retro_game_init_default(RETRO_GAME_SCROLL_VERTICAL, &state);
+
+/* Game loop */
+while (running) {
+    retro_keyboard_update();  /* Call once per frame FIRST */
+
+    /* Exit on ESC */
+    if (retro_key_down(KEY_ESC)) {
+        running = 0;
+    }
+
+    /* Movement - simultaneous keys work! */
+    if (retro_key_down(KEY_LEFT))  player_x -= SPEED;
+    if (retro_key_down(KEY_RIGHT)) player_x += SPEED;
+    if (retro_key_down(KEY_UP))    player_y -= SPEED;
+    if (retro_key_down(KEY_DOWN))  player_y += SPEED;
+
+    /* Fire - only triggers once per press */
+    if (retro_key_pressed(KEY_SPACE)) {
+        spawn_bullet();
+    }
+
+    /* ... rest of game loop ... */
+}
+
+/* Game shutdown handles keyboard cleanup */
+retro_game_shutdown();
+```
+
+### Key Functions
+
+| Function | Purpose |
+|----------|---------|
+| `retro_keyboard_update()` | Poll keyboard state - call once per frame |
+| `retro_key_down(scancode)` | Check if key is currently held |
+| `retro_key_pressed(scancode)` | Check if key was just pressed this frame |
+| `retro_key_released(scancode)` | Check if key was just released this frame |
+| `retro_keyboard_clear()` | Clear all key states (after transitions) |
+| `retro_keyboard_any_key()` | Check if any key is pressed |
+
+### Common Scan Codes
+
+| Code | Key | Code | Key |
+|------|-----|------|-----|
+| `KEY_ESC` | Escape | `KEY_SPACE` | Space bar |
+| `KEY_UP` | Up arrow | `KEY_DOWN` | Down arrow |
+| `KEY_LEFT` | Left arrow | `KEY_RIGHT` | Right arrow |
+| `KEY_W` | W | `KEY_S` | S |
+| `KEY_A` | A | `KEY_D` | D |
+| `KEY_ENTER` | Enter | `KEY_TAB` | Tab |
+| `KEY_F1`-`KEY_F12` | Function keys | `KEY_1`-`KEY_0` | Number row |
+
+### Game Aliases
+
+```c
+#define KEY_FIRE   KEY_SPACE
+#define KEY_JUMP   KEY_SPACE
+#define KEY_PAUSE  KEY_P
+#define KEY_QUIT   KEY_ESC
+```
+
+### Important Notes
+
+1. **Always call `retro_keyboard_update()` first** in your game loop
+2. **Use `retro_key_down()` for continuous actions** (movement, holding fire)
+3. **Use `retro_key_pressed()` for single triggers** (menu select, jump start)
+4. **Don't use `kbhit()/getch()`** - they cause input lag and block
+5. **Keyboard is auto-initialized** by `retro_game_init()` - don't call `retro_keyboard_init()` manually

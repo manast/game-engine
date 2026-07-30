@@ -20,7 +20,7 @@
  *       if (retro_key_pressed(KEY_SPACE)) {
  *           // Fire! (only triggers once per press)
  *       }
- *       if (retro_key_down(KEY_ESCAPE)) {
+ *       if (retro_key_down(KEY_ESC)) {
  *           break;
  *       }
  *   }

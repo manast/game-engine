@@ -51,3 +51,25 @@ int retro_viewport_world_to_screen(const retro_viewport_t *vp,
     return (*screen_x >= 0 && *screen_x < vp->width &&
             *screen_y >= 0 && *screen_y < vp->height);
 }
+
+int retro_viewport_is_visible_screen(const retro_viewport_t *vp,
+                                     int16_t screen_x, int16_t screen_y,
+                                     uint16_t width, uint16_t height)
+{
+    /* Sprite is visible if any part overlaps the screen (0,0 to width,height) */
+    
+    /* Fully off left edge */
+    if (screen_x + (int16_t)width <= 0) return 0;
+    
+    /* Fully off right edge */
+    if (screen_x >= (int16_t)vp->width) return 0;
+    
+    /* Fully off top edge */
+    if (screen_y + (int16_t)height <= 0) return 0;
+    
+    /* Fully off bottom edge */
+    if (screen_y >= (int16_t)vp->height) return 0;
+    
+    /* At least partially visible */
+    return 1;
+}

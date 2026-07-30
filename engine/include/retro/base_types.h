@@ -20,12 +20,16 @@
     typedef signed long int32_t;
     typedef unsigned long uintptr_t;
     typedef signed long intptr_t;
-    typedef unsigned char bool;
-    #ifndef true
-        #define true 1
-    #endif
-    #ifndef false
-        #define false 0
+    /* Only define bool if not already defined (e.g., by stdbool.h) */
+    #ifndef __bool_true_false_are_defined
+        typedef unsigned char bool;
+        #ifndef true
+            #define true 1
+        #endif
+        #ifndef false
+            #define false 0
+        #endif
+        #define __bool_true_false_are_defined 1
     #endif
 #endif
 

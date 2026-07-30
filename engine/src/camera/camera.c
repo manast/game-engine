@@ -58,6 +58,33 @@ static int8_t sign_i16(int16_t val)
     return 0;
 }
 
+/* Extract integer part from 8.8 fixed point (handles negatives correctly) */
+static int16_t fixed88_to_int(int16_t fp)
+{
+    /* For positive: simply >> 8 */
+    /* For negative: floor division (round toward -infinity) */
+    if (fp >= 0) {
+        return fp >> 8;
+    } else {
+        /* Convert to positive magnitude to avoid truncation errors */
+        int32_t mag = -(int32_t)fp;  /* e.g. fp=-256 -> mag=256 */
+        /* Floor: (-1.0) -> -1, (-1.1) -> -2. Adding 255 keeps fractions in range */
+        return (int16_t)(-((mag + 255) >> 8));
+    }
+}
+
+/* Extract fractional part from 8.8 fixed point (always 0-255) */
+static int16_t fixed88_frac(int16_t fp)
+{
+    if (fp >= 0) {
+        return fp & 0xFF;
+    } else {
+        /* For negative: wrap fractional part to positive */
+        int16_t frac = fp & 0xFF;
+        return frac ? (256 - frac) : 0;
+    }
+}
+
 /* Simple sine approximation for shake (returns -256 to +256) */
 /* Uses a 256-entry quarter-wave lookup, linearly approximated */
 static int16_t sine_approx(uint16_t angle)
@@ -265,6 +292,33 @@ void retro_camera_set_shmup(retro_camera_t *cam,
     /* Initialize base position from current camera */
     cam->shmup_base_x = cam->target_cam_x + (cam->width >> 1);
     cam->shmup_base_y = cam->target_cam_y + (cam->height >> 1);
+}
+
+void retro_camera_get_shmup_scroll_fixed(const retro_camera_t *cam,
+                                         int32_t *out_x_fp,
+                                         int32_t *out_y_fp)
+{
+    int32_t x_fp = ((int32_t)cam->x) << 8;
+    int32_t y_fp = ((int32_t)cam->y) << 8;
+
+    if (cam->mode == CAMERA_MODE_SHMUP) {
+        if (cam->shmup.scroll_vertical) {
+            y_fp = ((int32_t)cam->shmup_base_y << 8)
+                + (int32_t)cam->auto_accum_y
+                - ((int32_t)(cam->height >> 1) << 8);
+        } else {
+            x_fp = ((int32_t)cam->shmup_base_x << 8)
+                + (int32_t)cam->auto_accum_x
+                - ((int32_t)(cam->width >> 1) << 8);
+        }
+    }
+
+    if (out_x_fp) {
+        *out_x_fp = x_fp;
+    }
+    if (out_y_fp) {
+        *out_y_fp = y_fp;
+    }
 }
 
 void retro_camera_calc_shmup_start(const retro_camera_t *cam,
@@ -707,13 +761,18 @@ void retro_camera_update(retro_camera_t *cam)
             cam->auto_accum_x += cam->auto_vx;
             cam->auto_accum_y += cam->auto_vy;
             
-            /* Extract integer part */
-            desired_x = cam->target_cam_x + (cam->auto_accum_x >> 8);
-            desired_y = cam->target_cam_y + (cam->auto_accum_y >> 8);
-            
-            /* Keep only fractional part in accumulator */
-            cam->auto_accum_x &= 0xFF;
-            cam->auto_accum_y &= 0xFF;
+            /* Extract integer part and update position (handles negatives) */
+            {
+                int16_t dx = fixed88_to_int(cam->auto_accum_x);
+                int16_t dy = fixed88_to_int(cam->auto_accum_y);
+                
+                desired_x = cam->target_cam_x + dx;
+                desired_y = cam->target_cam_y + dy;
+                
+                /* Keep only fractional part in accumulator */
+                cam->auto_accum_x -= dx << 8;
+                cam->auto_accum_y -= dy << 8;
+            }
             
             /* Update base position for next frame */
             cam->target_cam_x = desired_x;
@@ -751,11 +810,13 @@ void retro_camera_update(retro_camera_t *cam)
                 int16_t center_x;
                 int16_t target_offset_x;
                 int16_t clamped_offset_x;
+                int16_t dy;
                 
-                /* Y: auto-scroll */
+                /* Y: auto-scroll (handles negative speed for upward scroll) */
                 cam->auto_accum_y += cam->shmup.scroll_speed;
-                cam->shmup_base_y += (cam->auto_accum_y >> 8);
-                cam->auto_accum_y &= 0xFF;
+                dy = fixed88_to_int(cam->auto_accum_y);
+                cam->shmup_base_y += dy;
+                cam->auto_accum_y -= dy << 8;  /* Keep fractional part */
                 desired_y = cam->shmup_base_y - (cam->height >> 1);
                 
                 /* X: follow target within horizontal_slack of center */
@@ -780,11 +841,13 @@ void retro_camera_update(retro_camera_t *cam)
                 int16_t center_y;
                 int16_t target_offset_y;
                 int16_t clamped_offset_y;
+                int16_t dx;
                 
-                /* X: auto-scroll */
+                /* X: auto-scroll (handles negative speed for leftward scroll) */
                 cam->auto_accum_x += cam->shmup.scroll_speed;
-                cam->shmup_base_x += (cam->auto_accum_x >> 8);
-                cam->auto_accum_x &= 0xFF;
+                dx = fixed88_to_int(cam->auto_accum_x);
+                cam->shmup_base_x += dx;
+                cam->auto_accum_x -= dx << 8;  /* Keep fractional part */
                 desired_x = cam->shmup_base_x - (cam->width >> 1);
                 
                 /* Y: follow target within vertical_slack of center */

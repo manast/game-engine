@@ -60,6 +60,21 @@ int retro_viewport_world_to_screen(const retro_viewport_t *vp,
                                    int16_t world_x, int16_t world_y,
                                    int16_t *screen_x, int16_t *screen_y);
 
+/*
+ * Check if a sprite at screen coordinates is visible (any part on screen).
+ * This is for sprites that are already in screen-space (not world coordinates).
+ * 
+ * @param vp        Viewport (uses width/height for screen bounds)
+ * @param screen_x  Screen X coordinate of sprite
+ * @param screen_y  Screen Y coordinate of sprite
+ * @param width     Sprite width in pixels
+ * @param height    Sprite height in pixels
+ * @return          1 if any part visible, 0 if fully off-screen
+ */
+int retro_viewport_is_visible_screen(const retro_viewport_t *vp,
+                                     int16_t screen_x, int16_t screen_y,
+                                     uint16_t width, uint16_t height);
+
 #ifdef __cplusplus
 }
 #endif

@@ -32,34 +32,13 @@
 #include "retro/camera.h"
 #include "retro/actor.h"
 #include "retro/projectile.h"
+#include "retro/bullet_pattern.h"
 #include "retro/vram_assets.h"
 #include "retro/composite_actor.h"
 #include "retro/path.h"
 #include "retro/spawn.h"
 #include "retro/sprite_batch.h"
-
-/*============================================================================
- * SINE LOOKUP TABLE (256 entries, -128 to +127 range)
- * One full period = 256 entries, allows cos via index+64
- *============================================================================*/
-static const int8_t sin_table_8[256] = {
-    0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45,
-    48, 51, 54, 57, 59, 62, 65, 67, 70, 73, 75, 78, 80, 82, 85, 87,
-    89, 91, 94, 96, 98, 100, 102, 103, 105, 107, 108, 110, 112, 113, 114, 116,
-    117, 118, 119, 120, 121, 122, 123, 123, 124, 125, 125, 126, 126, 126, 127, 127,
-    127, 127, 127, 126, 126, 126, 125, 125, 124, 123, 123, 122, 121, 120, 119, 118,
-    117, 116, 114, 113, 112, 110, 108, 107, 105, 103, 102, 100, 98, 96, 94, 91,
-    89, 87, 85, 82, 80, 78, 75, 73, 70, 67, 65, 62, 59, 57, 54, 51,
-    48, 45, 42, 39, 36, 33, 30, 27, 24, 21, 18, 15, 12, 9, 6, 3,
-    0, -3, -6, -9, -12, -15, -18, -21, -24, -27, -30, -33, -36, -39, -42, -45,
-    -48, -51, -54, -57, -59, -62, -65, -67, -70, -73, -75, -78, -80, -82, -85, -87,
-    -89, -91, -94, -96, -98, -100, -102, -103, -105, -107, -108, -110, -112, -113, -114, -116,
-    -117, -118, -119, -120, -121, -122, -123, -123, -124, -125, -125, -126, -126, -126, -127, -127,
-    -127, -127, -127, -126, -126, -126, -125, -125, -124, -123, -123, -122, -121, -120, -119, -118,
-    -117, -116, -114, -113, -112, -110, -108, -107, -105, -103, -102, -100, -98, -96, -94, -91,
-    -89, -87, -85, -82, -80, -78, -75, -73, -70, -67, -65, -62, -59, -57, -54, -51,
-    -48, -45, -42, -39, -36, -33, -30, -27, -24, -21, -18, -15, -12, -9, -6, -3
-};
+#include "retro/collision.h"
 
 /* ASM blitter for direct testing */
 #pragma aux modex_blit_tile parm caller [] modify [ax bx cx dx si di es ds]
@@ -203,15 +182,49 @@ static int8_t g_thrust_dir = 0;
 #define BULLET_SPREAD    4       /* Horizontal offset between dual shots */
 
 /*============================================================================
+ * VIEWPORT CULLING - Simple rectangle check in WORLD coordinates
+ * 
+ * Viewport is a rectangle at (cam_x, cam_y) with size 320x200.
+ * Sprite is visible if its world position is inside the viewport.
+ *============================================================================*/
+static int viewport_is_visible(int16_t world_x, int16_t world_y,
+                               int16_t cam_x, int16_t cam_y,
+                               uint16_t sprite_w, uint16_t sprite_h) {
+    /* Viewport bounds in world coordinates */
+    int16_t vp_left = cam_x;
+    int16_t vp_top = cam_y;
+    int16_t vp_right = cam_x + SCREEN_WIDTH - sprite_w;
+    int16_t vp_bottom = cam_y + SCREEN_HEIGHT - sprite_h;
+    
+    /* Sprite visible if fully inside viewport */
+    return (world_x >= vp_left && world_x <= vp_right &&
+            world_y >= vp_top && world_y <= vp_bottom);
+}
+
+/* Same check but with margin - for deactivation */
+static int viewport_is_within_margin(int16_t world_x, int16_t world_y,
+                                     int16_t cam_x, int16_t cam_y,
+                                     uint16_t sprite_w, uint16_t sprite_h,
+                                     int16_t margin) {
+    int16_t vp_left = cam_x - margin;
+    int16_t vp_top = cam_y - margin;
+    int16_t vp_right = cam_x + SCREEN_WIDTH - sprite_w + margin;
+    int16_t vp_bottom = cam_y + SCREEN_HEIGHT - sprite_h + margin;
+    
+    return (world_x >= vp_left && world_x <= vp_right &&
+            world_y >= vp_top && world_y <= vp_bottom);
+}
+
+/*============================================================================
  * GLOBAL STATE
  *============================================================================*/
 static uint8_t __far *g_vram = (uint8_t __far *)0xA0000000L;
 static retro_modex_tilemap_t g_tilemap;
 static retro_camera_t g_camera;
 static retro_viewport_t g_viewport;
-static retro_actor_t g_player_actor;
-static retro_actor_t g_exhaust_actor;       /* Rear exhaust (main thrust) */
-static retro_actor_t g_front_exhaust_actor; /* Front exhaust (reverse thrust) */
+
+/* Player uses composite_actor - groups ship body and exhaust effects */
+static retro_composite_actor_t g_player;
 
 /* VRAM asset manager */
 static vram_assets_t g_assets;
@@ -226,6 +239,9 @@ static uint8_t g_exhaust_anim_tick = 0;
 /* Bullet system state */
 static retro_projectile_pool_t g_bullet_pool;
 static uint8_t g_fire_cooldown = 0;
+
+/* DEBUG: Flash background on hit */
+static uint8_t g_debug_flash = 0;
 
 /*============================================================================
  * PALETTE - Cinematic Space Theme (256 colors)
@@ -861,6 +877,68 @@ static const uint8_t g_sprite_boss_arm[16][16] = {
 };
 
 /*============================================================================
+ * PLAYER COMPOSITE ACTOR DEFINITIONS (Static/ROM)
+ * 
+ * The player ship is a composite of:
+ *   Part 0: Ship body (center sprite or tilt sprite based on movement)
+ *   Part 1: Rear exhaust (main thrust - red/yellow flame)
+ *   Part 2: Front exhaust (reverse thrust - blue flame)
+ * 
+ * Benefits of composite over separate actors:
+ *   - Single position update moves all parts
+ *   - Bounding box for collision detection
+ *   - Part enable/disable for exhaust visibility
+ *   - Cleaner code with less manual synchronization
+ *============================================================================*/
+
+/* Player part indices */
+#define PLAYER_PART_BODY          0
+#define PLAYER_PART_REAR_EXHAUST  1
+#define PLAYER_PART_FRONT_EXHAUST 2
+
+/* Player ship part definitions */
+static const retro_part_def_t g_player_parts[] = {
+    /* Part 0: Ship body - center of composite */
+    { 
+        .offset_x = 0, .offset_y = 0,
+        .size = VRAM_SIZE_16x16,
+        .frame_count = 1,       /* Single frame - tilt/center switched via sprite_cache */
+        .anim_speed = 0,        /* No auto-animation, controlled by code */
+        .flags = 0,
+        .z_order = 10           /* Middle layer */
+    },
+    /* Part 1: Rear exhaust - below ship (main thrust) */
+    {
+        .offset_x = 0, .offset_y = 16,
+        .size = VRAM_SIZE_16x16,
+        .frame_count = 2,       /* 2-frame animation */
+        .anim_speed = 4,        /* Animate every 4 ticks */
+        .flags = PART_FLAG_OPTIONAL | PART_FLAG_ANIM_LOOP | PART_FLAG_BEHIND,
+        .z_order = 5            /* Behind ship */
+    },
+    /* Part 2: Front exhaust - above ship (reverse thrust) */
+    {
+        .offset_x = 0, .offset_y = -16,
+        .size = VRAM_SIZE_16x16,
+        .frame_count = 1,       /* Single frame for now */
+        .anim_speed = 4,
+        .flags = PART_FLAG_OPTIONAL | PART_FLAG_ANIM_LOOP | PART_FLAG_BEHIND,
+        .z_order = 5            /* Behind ship */
+    }
+};
+
+/* Player composite definition */
+static const retro_composite_def_t g_player_def = {
+    .name = "player_ship",
+    .parts = g_player_parts,
+    .part_count = 3,
+    .bounding_width = 16,       /* Collision box = body size */
+    .bounding_height = 16,
+    .origin_x = 8,              /* Center of 16x16 body */
+    .origin_y = 8
+};
+
+/*============================================================================
  * BOSS COMPOSITE ACTOR DEFINITIONS (Static/ROM)
  *============================================================================*/
 
@@ -1061,32 +1139,57 @@ static const uint8_t g_sprite_explosion[4][16][16] = {
 };
 
 /*============================================================================
- * ENEMY PATH DEFINITION - Curved entry from top-right
- * Enemy enters, sweeps across screen, then exits
+ * ENEMY PATH DEFINITION - Deltas from spawn point
+ * Coordinates are RELATIVE to spawn position (0,0 = spawn location)
+ * Enemy sweeps left, then right, then down
  * Times are in frames (60fps)
  *============================================================================*/
 static const retro_path_keyframe_t g_enemy_path_keyframes[] = {
-    /* Start off-screen top-right */
-    { 280, -20, 0 },
-    /* Curve to center-top */
-    { 160, 40, 90 },
-    /* Sweep to left side */
-    { 60, 80, 180 },
-    /* Curve back to center-right */
-    { 200, 100, 270 },
-    /* Move down and exit bottom */
-    { 240, 220, 360 }
+    /* Start at spawn point */
+    { 0, 0, 0 },
+    /* Move left and down */
+    { -120, 60, 90 },
+    /* Sweep to right side */
+    { 100, 100, 180 },
+    /* Curve back left */
+    { -40, 120, 270 },
+    /* Exit down */
+    { 0, 240, 360 }
 };
 #define NUM_ENEMY_PATH_KEYFRAMES (sizeof(g_enemy_path_keyframes) / sizeof(g_enemy_path_keyframes[0]))
 
-/* Extended enemy struct - adds rendering fields to spawn system's slot */
+/* Enemy spawn definition - where and when enemy appears in the level */
 typedef struct {
-    retro_enemy_state_t state;  /* From spawn.h: INACTIVE, SPAWNING, ACTIVE, DYING, EXITING */
-    int16_t world_x;            /* World X position */
-    int16_t world_y;            /* World Y position */
+    int16_t trigger_world_y;    /* Camera Y that triggers spawn (scroll reaches here) */
+    int16_t spawn_world_x;      /* World X where enemy spawns */
+    int16_t spawn_world_y;      /* World Y where enemy spawns (above trigger for entry) */
+} enemy_spawn_def_t;
+
+/* Level enemy spawn data - in a real game this would be level data.
+ * Camera scrolls UP (Y decreases), so trigger_y < spawn_y.
+ * Spawn enemy when camera.y <= trigger_world_y. */
+static const enemy_spawn_def_t g_enemy_spawn_def = {
+    .trigger_world_y = 1300,    /* Trigger when camera reaches Y=1300 */
+    .spawn_world_x = 160,       /* Center of screen */
+    .spawn_world_y = 1280       /* 20 pixels above trigger (enters from top) */
+};
+
+/* Extended enemy struct - world coordinate model
+ * - spawn_world_x/y: Where enemy spawns in world (trigger point)
+ * - world_x/y: Current position = spawn + path_delta
+ * - Path keyframes are DELTAS from spawn point (0,0 = spawn location)
+ * - Screen position computed for rendering: screen = world - camera */
+typedef struct {
+    retro_enemy_state_t state;  /* From spawn.h */
+    int16_t spawn_world_x;      /* Spawn point in world coordinates */
+    int16_t spawn_world_y;
+    int16_t world_x;            /* Current world X = spawn + path_delta */
+    int16_t world_y;            /* Current world Y = spawn + path_delta */
     uint8_t health;             /* Hit points */
     uint8_t fire_timer;         /* Countdown to next shot */
-    /* Rendering fields (not in spawn.h) */
+    uint8_t triggered;          /* Has this enemy been triggered this cycle? */
+    uint8_t visible;            /* Is visible within viewport (set by culling) */
+    /* Rendering fields */
     uint16_t vram_addr;         /* Current VRAM position */
     uint16_t scratch_addr;      /* Background save slot */
     uint8_t was_visible;        /* Was on screen last frame */
@@ -1643,8 +1746,8 @@ int main(void)
     int16_t max_scroll_x, max_scroll_y;
     uint16_t i;
     int16_t player_x, player_y;  /* Screen-relative position */
-    int16_t player_world_x;       /* World X for camera tracking */
-    uint8_t tiles_changed;
+    int16_t player_target_x;     /* World X for camera tracking (base-relative) */
+    int16_t camera_base_x;
     uint8_t player_alive = 1;     /* Player death state */
     uint8_t player_respawn_timer = 0;  /* Invincibility after respawn */
     uint16_t frame_counter = 0;   /* For blinking effect */
@@ -1836,17 +1939,19 @@ int main(void)
         retro_projectile_pool_init(&g_bullet_pool, &bullet_config);
     }
     
-    /* Enemy scratch slots (after boss, slots 14-21) - REVERTED */
-    g_enemy_scratch_base = SCRATCH_BASE + 14 * SCRATCH_SPACING;
+    /* Enemy scratch slots (after boss, slot 15) - FIXED: was 14, conflicted with boss arm */
+    g_enemy_scratch_base = SCRATCH_BASE + 15 * SCRATCH_SPACING;
     
     /* Initialize enemy system - simple single enemy for testing */
     g_enemy.state = ENEMY_STATE_INACTIVE;
     g_enemy.scratch_addr = g_enemy_scratch_base;
     g_enemy.was_visible = 0;
+    g_enemy.visible = 0;
+    g_enemy.triggered = 0;  /* Explicit init - spawn trigger not yet fired */
     
-    /* Initialize enemy path (looping for continuous testing) */
+    /* Initialize enemy path (one-shot, deactivates when complete) */
     retro_path_init(&g_enemy_path, g_enemy_path_keyframes, 
-                    NUM_ENEMY_PATH_KEYFRAMES, RETRO_PATH_LOOP);
+                    NUM_ENEMY_PATH_KEYFRAMES, RETRO_PATH_ONCE);
     
     /* Initialize enemy bullet pool (slots 22-29 for 8 bullets) - REVERTED */
     {
@@ -1950,27 +2055,41 @@ int main(void)
     }
     
     /* Set up camera target tracking.
-     * player_world_x is updated each frame: world_x = screen_x + camera.x
-     * Offset of +8 (half sprite width) makes camera track sprite CENTER */
-    player_world_x = player_x + g_camera.x;
-    retro_camera_set_target(&g_camera, &player_world_x, NULL);
+     * Use a fixed base X to avoid feedback between camera motion and target.
+     * Offset of +8 (half sprite width) makes camera track sprite CENTER. */
+    camera_base_x = g_camera.x;
+    player_target_x = player_x + camera_base_x;
+    retro_camera_set_target(&g_camera, &player_target_x, NULL);
     retro_camera_set_offset(&g_camera, 8, 0);
     
     /* Initialize viewport for coordinate conversion */
     retro_viewport_init(&g_viewport, g_camera.x, g_camera.y, SCREEN_WIDTH, SCREEN_HEIGHT);
     
-    /* Initialize player actor with SCREEN coordinates (standard shmup behavior)
-     * Position is screen-relative - doesn't move when camera scrolls */
-    retro_actor_init(&g_player_actor, player_x, player_y, 16, 16, SPR_PLAYER);
-    retro_actor_set_coord_mode(&g_player_actor, ACTOR_COORD_SCREEN);
+    /* Initialize player composite actor (body + exhausts as single entity)
+     * Uses WORLD coordinates internally - composite_update converts to screen */
+    retro_composite_init(&g_player, &g_player_def, NULL);
+    retro_composite_set_stride(&g_player, SCREEN_STRIDE);
     
-    /* Initialize rear exhaust actor - positioned 16 pixels below ship (at engine output) */
-    retro_actor_init(&g_exhaust_actor, player_x, player_y + 16, 16, 16, SPR_EXHAUST1);
-    retro_actor_set_coord_mode(&g_exhaust_actor, ACTOR_COORD_SCREEN);
+    /* Set up player part VRAM caches (body uses 2 frames: center and tilt) */
+    retro_composite_set_part_cache(&g_player, PLAYER_PART_BODY, 
+                                    player_center_cache, g_player_scratch);
+    retro_composite_set_part_cache(&g_player, PLAYER_PART_REAR_EXHAUST,
+                                    exhaust1_cache, g_exhaust_scratch);
+    retro_composite_set_part_cache(&g_player, PLAYER_PART_FRONT_EXHAUST,
+                                    front_exhaust_cache, g_front_exhaust_scratch);
     
-    /* Initialize front exhaust actor - positioned 16 pixels above ship (reverse thrust) */
-    retro_actor_init(&g_front_exhaust_actor, player_x, player_y - 16, 16, 16, SPR_EXHAUST1);
-    retro_actor_set_coord_mode(&g_front_exhaust_actor, ACTOR_COORD_SCREEN);
+    /* Store tilt sprite cache for manual frame switching (composite uses base + frame * spacing) */
+    /* For body: frame 0 = center, frame 1 = tilt (we'll set frame manually) */
+    
+    /* Set initial player position in WORLD coordinates
+     * world = screen + camera */
+    retro_composite_set_position(&g_player, 
+                                  player_x + g_camera.x + 8,  /* +8 for origin offset */
+                                  player_y + g_camera.y + 8);
+    
+    /* Start with rear exhaust enabled (idle/forward thrust) */
+    retro_composite_set_part_enabled(&g_player, PLAYER_PART_REAR_EXHAUST, 1);
+    retro_composite_set_part_enabled(&g_player, PLAYER_PART_FRONT_EXHAUST, 0);
     
     /* Initialize boss composite actor (inactive until triggered) */
     retro_composite_init(&g_boss, &g_boss_def, NULL);
@@ -1990,7 +2109,12 @@ int main(void)
     g_boss_health = 100;
 
     /* Draw initial tiles */
-    retro_modex_tilemap_set_scroll(&g_tilemap, g_camera.x, g_camera.y);
+    {
+        int32_t scroll_x_fp;
+        int32_t scroll_y_fp;
+        retro_camera_get_shmup_scroll_fixed(&g_camera, &scroll_x_fp, &scroll_y_fp);
+        retro_modex_tilemap_set_scroll_fixed(&g_tilemap, scroll_x_fp, scroll_y_fp);
+    }
     retro_modex_tilemap_draw_initial(&g_tilemap);
     retro_modex_tilemap_apply_scroll(&g_tilemap);
     
@@ -1998,14 +2122,6 @@ int main(void)
      * MAIN GAME LOOP - Auto-scroll upward with player ship
      *========================================================================*/
     while (g_running) {
-        retro_actor_update_t update_action;
-        retro_actor_update_t exhaust_update_action;
-        retro_actor_update_t front_exhaust_update_action;
-        uint16_t new_vram;
-        uint16_t exhaust_vram;
-        uint16_t front_exhaust_vram;
-        uint8_t x_offset;
-        uint16_t current_exhaust_cache;  /* Which exhaust frame to draw */
         
         /* Poll keyboard */
         retro_keyboard_update();
@@ -2016,10 +2132,112 @@ int main(void)
         }
         
         /*--------------------------------------------------------------------
+         * PLAYER INPUT - Move ship with arrow keys
+         * Uses composite actor for unified position management
+         * Skip input when player is dead
+         *--------------------------------------------------------------------*/
+        if (player_alive) {
+            int16_t dx = 0, dy = 0;
+            int8_t move_dir_x = 0, move_dir_y = 0;
+            int16_t new_x, new_y;
+            /* Bounds: player_x is top-left of 16x16 sprite, keep fully on screen */
+            int16_t min_x = 0, max_x = (SCREEN_WIDTH - 16) & ~3;  /* 0 to 304, 4-pixel aligned */
+            int16_t min_y = 0, max_y = SCREEN_HEIGHT - 16;
+            
+            if (retro_key_down(KEY_LEFT) || retro_key_down(KEY_A)) { dx = -PLAYER_SPEED; move_dir_x = -1; }
+            else if (retro_key_down(KEY_RIGHT) || retro_key_down(KEY_D)) { dx = PLAYER_SPEED; move_dir_x = 1; }
+            
+            if (retro_key_down(KEY_UP) || retro_key_down(KEY_W)) { dy = -PLAYER_SPEED; move_dir_y = -1; }
+            if (retro_key_down(KEY_DOWN) || retro_key_down(KEY_S)) { dy += PLAYER_SPEED; move_dir_y = 1; }
+            
+            /* Calculate new position with clamping */
+            new_x = player_x + dx;
+            new_y = player_y + dy;
+            if (new_x < min_x) new_x = min_x;
+            if (new_x > max_x) new_x = max_x;
+            if (new_y < min_y) new_y = min_y;
+            if (new_y > max_y) new_y = max_y;
+            
+            /* Update position */
+            player_x = new_x;
+            player_y = new_y;
+            
+            /* Update composite actor position in WORLD coords
+             * The composite_update converts to screen by subtracting viewport position
+             * So: world = screen + camera */
+            retro_composite_set_position(&g_player, 
+                                          player_x + g_camera.x + 8,  /* +8 for origin offset */
+                                          player_y + g_camera.y + 8);
+            
+            /* Set ship tilt based on horizontal movement direction
+             * NOTE: Tilt/center sprites are stored at different VRAM addresses,
+             * so we switch the sprite_cache address rather than using frames. */
+            g_ship_tilt = move_dir_x;
+            if (move_dir_x != 0) {
+                /* Tilting - switch to tilt sprite, flip based on direction.
+                 * Set mirror cache to same address - the mirror blitter handles
+                 * pixel reordering automatically (reads columns right-to-left). */
+                retro_composite_set_part_cache(&g_player, PLAYER_PART_BODY, 
+                                                player_tilt_cache, g_player_scratch);
+                retro_composite_set_part_mirror(&g_player, PLAYER_PART_BODY,
+                                                 player_tilt_cache);
+                retro_composite_set_flip(&g_player, move_dir_x < 0 ? 1 : 0, 0);
+            } else {
+                /* Level flight - switch to center sprite (no mirror needed) */
+                retro_composite_set_part_cache(&g_player, PLAYER_PART_BODY,
+                                                player_center_cache, g_player_scratch);
+                retro_composite_set_part_mirror(&g_player, PLAYER_PART_BODY, 0);
+                retro_composite_set_flip(&g_player, 0, 0);
+            }
+            
+            /* Track vertical thrust direction for exhaust effects:
+             * -1 = moving up (show rear exhaust)
+             *  0 = idle (show rear exhaust)
+             * +1 = moving down (show front/reverse exhaust) */
+            g_thrust_dir = move_dir_y;
+            
+            /* Enable/disable exhaust parts based on thrust direction */
+            retro_composite_set_part_enabled(&g_player, PLAYER_PART_REAR_EXHAUST, 
+                                              g_thrust_dir <= 0);  /* Forward/idle */
+            retro_composite_set_part_enabled(&g_player, PLAYER_PART_FRONT_EXHAUST,
+                                              g_thrust_dir > 0);   /* Reverse thrust */
+            
+            /* Update target X for camera tracking (base-relative) */
+            player_target_x = player_x + camera_base_x;
+            
+            /*----------------------------------------------------------------
+             * FIRE BULLETS - Space bar or Z key
+             * Dual plasma bolts fire upward from ship nose
+             *----------------------------------------------------------------*/
+            if (g_fire_cooldown > 0) {
+                g_fire_cooldown--;
+            }
+            if ((retro_key_down(KEY_SPACE) || retro_key_down(KEY_Z)) && g_fire_cooldown == 0) {
+                /* Calculate bullet spawn position in WORLD coordinates.
+                 * player_x/y are SCREEN coordinates (0 to SCREEN_WIDTH/HEIGHT).
+                 * Projectile pool uses WORLD coords: world = screen + camera.
+                 * 
+                 * Ship nose prongs at pixels 5-6 (left) and 9-10 (right).
+                 * Bullet sprite visual center at pixels 6-7 (adjusted in sprite data).
+                 * Fire from left and right wing guns symmetrically.
+                 */
+                int16_t bullet_world_y = (player_y - 8) + g_camera.y;  /* Above ship */
+                int16_t bullet_world_x_left = player_x + g_camera.x;   /* Left gun */
+                int16_t bullet_world_x_right = (player_x + 4) + g_camera.x;  /* Right gun */
+                
+                /* Fire dual plasma bolts (upward = negative Y velocity in world space) */
+                retro_projectile_fire(&g_bullet_pool, bullet_world_x_left, bullet_world_y, 0, -BULLET_SPEED, 0);
+                retro_projectile_fire(&g_bullet_pool, bullet_world_x_right, bullet_world_y, 0, -BULLET_SPEED, 0);
+                
+                g_fire_cooldown = FIRE_COOLDOWN;
+            }
+        }
+        
+        /*--------------------------------------------------------------------
          * UPDATE CAMERA - Auto-scroll + sway handled by camera system
          *--------------------------------------------------------------------*/
         retro_camera_update(&g_camera);
-        
+
         /*--------------------------------------------------------------------
          * BOSS TRIGGER AND UPDATE
          *--------------------------------------------------------------------*/
@@ -2052,75 +2270,7 @@ int main(void)
                 g_boss_flash_timer--;
             }
         }
-        
-        /*--------------------------------------------------------------------
-         * PLAYER INPUT - Move ship with arrow keys
-         * Uses actor module for movement + clamping + tilt detection
-         * Skip input when player is dead
-         *--------------------------------------------------------------------*/
-        if (player_alive) {
-            int16_t dx = 0, dy = 0;
-            int8_t move_dir_x, move_dir_y;
-            
-            if (retro_key_down(KEY_LEFT) || retro_key_down(KEY_A)) dx = -PLAYER_SPEED;
-            else if (retro_key_down(KEY_RIGHT) || retro_key_down(KEY_D)) dx = PLAYER_SPEED;
-            
-            if (retro_key_down(KEY_UP) || retro_key_down(KEY_W)) dy = -PLAYER_SPEED;
-            if (retro_key_down(KEY_DOWN) || retro_key_down(KEY_S)) dy += PLAYER_SPEED;
-            
-            /* Move with clamping - actor tracks prev position for direction detection */
-            retro_actor_move_clamped(&g_player_actor, dx, dy,
-                                     0, 0, 
-                                     (SCREEN_WIDTH - 16) & ~3,  /* 4-pixel aligned */
-                                     SCREEN_HEIGHT);
-            
-            /* Sync local vars with actor position */
-            player_x = g_player_actor.world_x;
-            player_y = g_player_actor.world_y;
-            
-            /* Set ship tilt based on ACTUAL horizontal movement */
-            move_dir_x = retro_actor_get_move_dir_x(&g_player_actor);
-            g_ship_tilt = move_dir_x;
-            retro_actor_set_flip_h(&g_player_actor, move_dir_x < 0 ? 1 : 0);
-            
-            /* Track vertical thrust direction for exhaust effects:
-             * -1 = moving up (show rear exhaust)
-             *  0 = idle (show rear exhaust)
-             * +1 = moving down (show front/reverse exhaust) */
-            move_dir_y = retro_actor_get_move_dir_y(&g_player_actor);
-            g_thrust_dir = move_dir_y;
-            
-            /* Update world X for camera tracking */
-            player_world_x = player_x + g_camera.x;
-            
-            /*----------------------------------------------------------------
-             * FIRE BULLETS - Space bar or Z key
-             * Dual plasma bolts fire upward from ship nose
-             *----------------------------------------------------------------*/
-            if (g_fire_cooldown > 0) {
-                g_fire_cooldown--;
-            }
-            if ((retro_key_down(KEY_SPACE) || retro_key_down(KEY_Z)) && g_fire_cooldown == 0) {
-                /* Calculate bullet spawn position in WORLD coordinates.
-                 * player_x/y are SCREEN coordinates (0 to SCREEN_WIDTH/HEIGHT).
-                 * Projectile pool uses WORLD coords: world = screen + camera.
-                 * 
-                 * Ship nose prongs at pixels 5-6 (left) and 9-10 (right).
-                 * Bullet sprite visual center at pixels 6-7 (adjusted in sprite data).
-                 * Fire from left and right wing guns symmetrically.
-                 */
-                int16_t bullet_world_y = (player_y - 8) + g_camera.y;  /* Above ship */
-                int16_t bullet_world_x_left = player_x + g_camera.x;   /* Left gun */
-                int16_t bullet_world_x_right = (player_x + 4) + g_camera.x;  /* Right gun */
-                
-                /* Fire dual plasma bolts (upward = negative Y velocity in world space) */
-                retro_projectile_fire(&g_bullet_pool, bullet_world_x_left, bullet_world_y, 0, -BULLET_SPEED, 0);
-                retro_projectile_fire(&g_bullet_pool, bullet_world_x_right, bullet_world_y, 0, -BULLET_SPEED, 0);
-                
-                g_fire_cooldown = FIRE_COOLDOWN;
-            }
-        }
-        
+
         /*--------------------------------------------------------------------
          * UPDATE BULLETS - Move and despawn off-screen projectiles
          *--------------------------------------------------------------------*/
@@ -2130,105 +2280,138 @@ int main(void)
          * BULLET-BOSS COLLISION DETECTION
          *--------------------------------------------------------------------*/
         if (g_boss_active) {
-            /* Boss hitbox in world coordinates */
-            int16_t boss_x = g_boss.world_x - g_boss_def.origin_x;
-            int16_t boss_y = g_boss.world_y - g_boss_def.origin_y;
-            int16_t boss_right = boss_x + g_boss_def.bounding_width;
-            int16_t boss_bottom = boss_y + g_boss_def.bounding_height;
+            retro_aabb_t boss_box, bullet_box;
             uint8_t i;
+            
+            /* Boss hitbox in world coordinates */
+            boss_box.x = g_boss.world_x - g_boss_def.origin_x;
+            boss_box.y = g_boss.world_y - g_boss_def.origin_y;
+            boss_box.width = g_boss_def.bounding_width;
+            boss_box.height = g_boss_def.bounding_height;
             
             /* Check each active bullet */
             for (i = 0; i < g_bullet_pool.capacity; i++) {
                 retro_projectile_t *bullet = &g_bullet_pool.projectiles[i];
                 if (!bullet->active) continue;
                 
-                /* Simple AABB collision: bullet center vs boss box */
-                if (bullet->x + 8 >= boss_x && bullet->x + 8 < boss_right &&
-                    bullet->y + 8 >= boss_y && bullet->y + 8 < boss_bottom) {
-                    /* Hit! */
+                /* Bullet hitbox (centered, 8x8) */
+                bullet_box.x = bullet->x + 4;
+                bullet_box.y = bullet->y + 4;
+                bullet_box.width = 8;
+                bullet_box.height = 8;
+                
+                if (retro_aabb_intersects(&bullet_box, &boss_box)) {
                     g_boss_health -= BOSS_BULLET_DAMAGE;
-                    g_boss_flash_timer = 3;  /* Flash for 3 frames */
+                    g_boss_flash_timer = 3;
                     
-                    /* Despawn the bullet */
                     bullet->active = 0;
                     g_bullet_pool.active_count--;
                     
-                    /* Check for death */
                     if (g_boss_health <= 0) {
                         g_boss_active = 0;
                         g_boss_killed = 1;
-                        /* TODO: Spawn explosion, victory fanfare, etc. */
                     }
                 }
             }
         }
         
         /*--------------------------------------------------------------------
-         * ENEMY SPAWNING AND UPDATE - Using Path Module
+         * ENEMY SPAWNING AND UPDATE - World Coordinate Model
          * 
-         * COORDINATE SYSTEM NOTE:
-         * Path coordinates are SCREEN-RELATIVE in this shmup with auto-scroll:
-         * - path_x/y are screen coordinates (0,0 = top-left of visible screen)
-         * - Player also uses screen coordinates for rendering
-         * - World coordinates = screen + camera (used for bullets, collision)
+         * TRIGGER-BASED SPAWNING:
+         * - Enemy has trigger_world_y in level data
+         * - When camera.y <= trigger_world_y, enemy spawns
+         * - Enemy spawns at spawn_world_x/y (slightly above trigger for entry)
+         * - Path gives movement DELTAS from spawn point
          * 
-         * The auto-scroll camera moves every frame, so world positions drift.
-         * Bullets are in world coords so they scroll with background (correct).
-         * Enemy visual position is path coords (screen-relative, doesn't drift).
-         * 
-         * BULLET POSITION:
-         * Bullets must be fired at (path_x + camera.x, path_y + camera.y)
-         * computed FRESH at the moment of firing, not from stored world_x/y.
+         * This matches classic shmup behavior where enemies appear as
+         * the player scrolls through the level.
          *--------------------------------------------------------------------*/
         if (!g_boss_active) {
-            /* Spawn enemy if not active - but wait one frame after death for cleanup */
-            if (g_enemy.state == ENEMY_STATE_INACTIVE) {
-                /* Only respawn if the old sprite has been cleaned up (was_visible=0) */
-                if (!g_enemy.was_visible) {
-                    /* Safe to spawn - old sprite has been restored */
-                    g_enemy.state = ENEMY_STATE_ACTIVE;
-                    g_enemy.health = 2;           /* Takes 2 hits */
-                    g_enemy.fire_timer = 60;      /* Start shooting after 1 second */
-                    /* Don't reset was_visible here - save phase will set it */
-                    
-                    /* Reset path to beginning - MUST use reset() not set_time(0)
-                     * because reset() also updates current_x/y to keyframe 0 position */
-                    retro_path_reset(&g_enemy_path);
+            /* Check spawn trigger: camera scrolls UP (Y decreases).
+             * Spawn when camera.y reaches or passes trigger point. */
+            if (g_enemy.state == ENEMY_STATE_INACTIVE && !g_enemy.triggered) {
+                if (g_camera.y <= g_enemy_spawn_def.trigger_world_y) {
+                    /* Only spawn if old sprite cleaned up */
+                    if (!g_enemy.was_visible) {
+                        g_enemy.state = ENEMY_STATE_ACTIVE;
+                        g_enemy.health = 10;
+                        g_enemy.fire_timer = 60;
+                        g_enemy.triggered = 1;  /* Don't re-trigger until reset */
+                        
+                        /* Use spawn position from level data */
+                        g_enemy.spawn_world_x = g_enemy_spawn_def.spawn_world_x;
+                        g_enemy.spawn_world_y = g_enemy_spawn_def.spawn_world_y;
+                        
+                        retro_path_reset(&g_enemy_path);
+                    }
                 }
-                /* If was_visible=1, the restore phase will clean up the old sprite,
-                 * and save phase will set was_visible=0, allowing spawn next frame */
             }
             
             /* Update active enemy */
             if (g_enemy.state == ENEMY_STATE_ACTIVE) {
-                int16_t path_x, path_y;
+                int16_t path_delta_x, path_delta_y;
+                int16_t bullet_x, bullet_y;
+                int16_t target_x, target_y;
                 
-                /* Get current position BEFORE update (so first frame = keyframe 0) */
-                retro_path_get_position(&g_enemy_path, &path_x, &path_y);
+                /* Check if path finished first - before getting position.
+                 * Path time 360 is the end of our path. */
+                if (g_enemy_path.state == RETRO_PATH_FINISHED || 
+                    g_enemy_path.current_time >= 360) {
+                    g_enemy.state = ENEMY_STATE_INACTIVE;
+                    g_enemy.visible = 0;      /* DEBUG: Force invisible */
+                    g_enemy.was_visible = 0;  /* DEBUG: Force no restore */
+                    goto enemy_update_done;
+                }
                 
-                /* Store world coordinates (screen + camera) for collision/bullets */
-                g_enemy.world_x = path_x + g_camera.x;
-                g_enemy.world_y = path_y + g_camera.y;
+                /* Get path delta (path gives offset from spawn point) */
+                retro_path_get_position(&g_enemy_path, &path_delta_x, &path_delta_y);
                 
-                /* Fire at player periodically when on-screen */
-                /* Use SCREEN coordinates for visibility check */
+                /* Compute world position = spawn + path_delta */
+                g_enemy.world_x = g_enemy.spawn_world_x + path_delta_x;
+                g_enemy.world_y = g_enemy.spawn_world_y + path_delta_y;
+                
+                /*------------------------------------------------------------
+                 * VIEWPORT CULLING (World Coordinates) - Single Source of Truth
+                 * 
+                 * viewport_is_visible() determines if entity is drawable.
+                 * If true, screen coords are GUARANTEED to be valid (non-negative).
+                 * This prevents VRAM wraparound bugs in circular scroll buffer.
+                 *------------------------------------------------------------*/
+                g_enemy.visible = viewport_is_visible(g_enemy.world_x, g_enemy.world_y,
+                                                      g_camera.x, g_camera.y, 16, 16);
+                
+                /* Check if enemy has left the extended margin - deactivate.
+                 * Use 32px margin so enemy fully exits before deactivating. */
+                if (!viewport_is_within_margin(g_enemy.world_x, g_enemy.world_y,
+                                               g_camera.x, g_camera.y, 16, 16, 32)) {
+                    g_enemy.state = ENEMY_STATE_INACTIVE;
+                    g_enemy.visible = 0;      /* DEBUG: Force invisible */
+                    g_enemy.was_visible = 0;  /* DEBUG: Force no restore */
+                    goto enemy_update_done;
+                }
+                
+                /* Fire at player when VISIBLE (viewport culling says so) */
                 if (g_enemy.fire_timer > 0) {
                     g_enemy.fire_timer--;
-                } else if (path_x >= 0 && path_x < SCREEN_WIDTH - 16 &&
-                           path_y >= 16 && path_y < SCREEN_HEIGHT - 32) {
-                    /* Fire bullet from center-bottom of enemy sprite.
-                     * Use CURRENT world position (screen + camera at this moment) */
-                    int16_t bullet_x = path_x + g_camera.x + 4;   /* Center of 16px sprite */
-                    int16_t bullet_y = path_y + g_camera.y + 16;  /* Bottom of sprite */
-                    retro_projectile_fire(&g_enemy_bullet_pool, 
-                                          bullet_x, bullet_y, 
-                                          0, ENEMY_BULLET_SPEED, 0);
+                } else if (g_enemy.visible && player_alive) {
+                    /* Fire aimed bullet using bullet pattern system */
+                    bullet_x = g_enemy.world_x + 8;   /* Center of 16px sprite */
+                    bullet_y = g_enemy.world_y + 8;
+                    target_x = player_x + g_camera.x + 8;
+                    target_y = player_y + g_camera.y + 8;
+                    
+                    retro_pattern_fire_aimed(&g_enemy_bullet_pool,
+                                             bullet_x, bullet_y,
+                                             target_x, target_y,
+                                             ENEMY_BULLET_SPEED, 0);
                     g_enemy.fire_timer = ENEMY_FIRE_RATE;
                 }
                 
                 /* Advance path for next frame (AFTER using this frame's position) */
                 retro_path_update(&g_enemy_path);
             }
+            enemy_update_done: ;  /* Label for early exit when deactivated */
         }
         
         /* Update enemy bullets */
@@ -2275,54 +2458,51 @@ int main(void)
         
         /*--------------------------------------------------------------------
          * BULLET-ENEMY COLLISION DETECTION
-         * 
-         * Multi-hit enemy design:
-         * - Each enemy has a 'health' value (e.g., 2 = takes 2 hits)
-         * - Each bullet hit decrements health and spawns a hit spark
-         * - When health reaches 0, spawn explosion and deactivate enemy
-         * - Hit sparks provide visual feedback for non-lethal hits
          *--------------------------------------------------------------------*/
-        {
+        if (g_enemy.state == ENEMY_STATE_ACTIVE) {
+            retro_aabb_t enemy_box, bullet_box;
             uint8_t i;
+            
+            /* Enemy hitbox */
+            enemy_box.x = g_enemy.world_x;
+            enemy_box.y = g_enemy.world_y;
+            enemy_box.width = 16;
+            enemy_box.height = 16;
             
             for (i = 0; i < g_bullet_pool.capacity; i++) {
                 retro_projectile_t *bullet = &g_bullet_pool.projectiles[i];
                 if (!bullet->active) continue;
                 
-                /* Check collision with the single enemy */
-                if (g_enemy.state == ENEMY_STATE_ACTIVE) {
-                    /* Simple AABB collision */
-                    if (bullet->x + 8 >= g_enemy.world_x && bullet->x + 8 < g_enemy.world_x + 16 &&
-                        bullet->y + 8 >= g_enemy.world_y && bullet->y + 8 < g_enemy.world_y + 16) {
-                        /* Hit! Spawn hit spark at bullet impact point */
-                        spawn_hit_spark(bullet->x, bullet->y);
-                        
-                        /* Apply damage */
-                        g_enemy.health--;
-                        
-                        /* Deactivate bullet */
-                        bullet->active = 0;
-                        g_bullet_pool.active_count--;
-                        
-                        if (g_enemy.health <= 0) {
-                            /* Enemy destroyed - spawn explosion at enemy position */
-                            uint8_t k;
-                            for (k = 0; k < MAX_EXPLOSIONS; k++) {
-                                if (!g_explosions[k].active) {
-                                    g_explosions[k].active = 1;
-                                    g_explosions[k].x = g_enemy.world_x;
-                                    g_explosions[k].y = g_enemy.world_y;
-                                    g_explosions[k].frame = 0;
-                                    g_explosions[k].frame_timer = 4;
-                                    g_explosions[k].was_visible = 0;
-                                    break;
-                                }
+                /* Bullet hitbox (centered, 8x8) */
+                bullet_box.x = bullet->x + 4;
+                bullet_box.y = bullet->y + 4;
+                bullet_box.width = 8;
+                bullet_box.height = 8;
+                
+                if (retro_aabb_intersects(&bullet_box, &enemy_box)) {
+                    g_debug_flash = 4;
+                    spawn_hit_spark(bullet->x, bullet->y);
+                    
+                    g_enemy.health--;
+                    bullet->active = 0;
+                    g_bullet_pool.active_count--;
+                    
+                    if (g_enemy.health == 0) {
+                        uint8_t k;
+                        for (k = 0; k < MAX_EXPLOSIONS; k++) {
+                            if (!g_explosions[k].active) {
+                                g_explosions[k].active = 1;
+                                g_explosions[k].x = g_enemy.world_x;
+                                g_explosions[k].y = g_enemy.world_y;
+                                g_explosions[k].frame = 0;
+                                g_explosions[k].frame_timer = 4;
+                                g_explosions[k].was_visible = 0;
+                                break;
                             }
-                            /* Mark enemy as dead - will respawn next frame */
-                            g_enemy.state = ENEMY_STATE_INACTIVE;
                         }
-                        break;  /* Bullet can only hit one enemy */
+                        g_enemy.state = ENEMY_STATE_INACTIVE;
                     }
+                    break;
                 }
             }
         }
@@ -2331,23 +2511,33 @@ int main(void)
          * ENEMY BULLET-PLAYER COLLISION DETECTION
          *--------------------------------------------------------------------*/
         if (player_alive && player_respawn_timer == 0) {
+            retro_aabb_t player_box, bullet_box;
             uint8_t i;
+            
+            player_box.x = player_x + g_camera.x;
+            player_box.y = player_y + g_camera.y;
+            player_box.width = 16;
+            player_box.height = 16;
+            
             for (i = 0; i < g_enemy_bullet_pool.capacity; i++) {
                 retro_projectile_t *bullet = &g_enemy_bullet_pool.projectiles[i];
                 if (!bullet->active) continue;
                 
-                /* Check collision with player (center of bullet vs player hitbox) */
-                if (bullet->x + 8 >= player_x && bullet->x + 8 < player_x + 16 &&
-                    bullet->y + 8 >= player_y && bullet->y + 8 < player_y + 16) {
-                    /* Player hit! */
+                /* Bullet hitbox */
+                bullet_box.x = bullet->x + 4;
+                bullet_box.y = bullet->y + 4;
+                bullet_box.width = 8;
+                bullet_box.height = 8;
+                
+                if (retro_aabb_intersects(&bullet_box, &player_box)) {
                     uint8_t k;
                     
                     /* Spawn explosion at player position */
                     for (k = 0; k < MAX_EXPLOSIONS; k++) {
                         if (!g_explosions[k].active) {
                             g_explosions[k].active = 1;
-                            g_explosions[k].x = player_x;
-                            g_explosions[k].y = player_y;
+                            g_explosions[k].x = player_box.x;
+                            g_explosions[k].y = player_box.y;
                             g_explosions[k].frame = 0;
                             g_explosions[k].frame_timer = 4;
                             g_explosions[k].was_visible = 0;
@@ -2355,19 +2545,17 @@ int main(void)
                         }
                     }
                     
-                    /* Deactivate bullet */
                     bullet->active = 0;
                     g_enemy_bullet_pool.active_count--;
                     
-                    /* Kill player */
                     player_alive = 0;
-                    player_respawn_timer = 120;  /* 2 seconds respawn delay */
+                    player_respawn_timer = 120;
                     break;
                 }
             }
         }
         
-        /* Handle player respawn */
+        /* Handle player respawn and invincibility */
         if (!player_alive) {
             if (player_respawn_timer > 0) {
                 player_respawn_timer--;
@@ -2379,61 +2567,61 @@ int main(void)
                     player_respawn_timer = 60;  /* Brief invincibility */
                 }
             }
+        } else if (player_respawn_timer > 0) {
+            /* Count down invincibility timer after respawn */
+            player_respawn_timer--;
         }
         
         /*--------------------------------------------------------------------
-         * UPDATE ACTOR AND TILEMAP SCROLL
+         * UPDATE PLAYER COMPOSITE AND TILEMAP SCROLL
+         * Composite actor handles all parts (body, exhausts) automatically
+         * Player position is in WORLD coords: world = screen + camera
          *--------------------------------------------------------------------*/
-        g_player_actor.world_x = player_x;
-        g_player_actor.world_y = player_y;
-        
-        /* Rear exhaust follows player, 16 pixels below (at engine output) */
-        g_exhaust_actor.world_x = player_x;
-        g_exhaust_actor.world_y = player_y + 16;
-        
-        /* Front exhaust follows player, 16 pixels above (reverse thrust) */
-        g_front_exhaust_actor.world_x = player_x;
-        g_front_exhaust_actor.world_y = player_y - 16;
+        retro_composite_set_position(&g_player, 
+                                      player_x + g_camera.x + 8,
+                                      player_y + g_camera.y + 8);
         
         retro_viewport_set_position(&g_viewport, g_camera.x, g_camera.y);
-        retro_modex_tilemap_set_scroll(&g_tilemap, g_camera.x, g_camera.y);
-        
-        /*--------------------------------------------------------------------
-         * CALCULATE VRAM ADDRESS FOR SCREEN-RELATIVE SPRITE
-         * Use the new API function that handles circular buffer math.
-         *--------------------------------------------------------------------*/
         {
-            uint8_t x_offset;
-            new_vram = retro_modex_tilemap_calc_sprite_vram_screen(&g_tilemap,
-                           player_x, player_y, &x_offset);
-            
-            /* Calculate rear exhaust VRAM (16 pixels below player) */
-            exhaust_vram = retro_modex_tilemap_calc_sprite_vram_screen(&g_tilemap,
-                               g_exhaust_actor.world_x, g_exhaust_actor.world_y, &x_offset);
-            
-            /* Calculate front exhaust VRAM (16 pixels above player) */
-            front_exhaust_vram = retro_modex_tilemap_calc_sprite_vram_screen(&g_tilemap,
-                               g_front_exhaust_actor.world_x, g_front_exhaust_actor.world_y, &x_offset);
+            int32_t scroll_x_fp;
+            int32_t scroll_y_fp;
+            retro_camera_get_shmup_scroll_fixed(&g_camera, &scroll_x_fp, &scroll_y_fp);
+            retro_modex_tilemap_set_scroll_fixed(&g_tilemap, scroll_x_fp, scroll_y_fp);
         }
         
-        update_action = retro_actor_update_visibility_ex(&g_player_actor, &g_viewport, new_vram);
-        exhaust_update_action = retro_actor_update_visibility_ex(&g_exhaust_actor, &g_viewport, exhaust_vram);
-        
-        /* Front exhaust visibility update */
-        front_exhaust_update_action = retro_actor_update_visibility_ex(&g_front_exhaust_actor, &g_viewport, front_exhaust_vram);
+        /*--------------------------------------------------------------------
+         * UPDATE PLAYER VISIBILITY AND VRAM ADDRESSES
+         * Composite update handles all parts automatically
+         *--------------------------------------------------------------------*/
+        (void)retro_composite_update(&g_player, &g_viewport, &g_tilemap);
         
         /* Update boss VRAM addresses (must happen BEFORE rendering phase) */
         if (g_boss_active) {
             retro_composite_update(&g_boss, &g_viewport, &g_tilemap);
         }
         
-        /* Use single exhaust frame - animation via palette cycling only */
-        current_exhaust_cache = exhaust1_cache;
-        
         /*--------------------------------------------------------------------
          * WAIT FOR VBLANK - Critical for tear-free scrolling
          *--------------------------------------------------------------------*/
         retro_vga_wait_vsync();
+        
+        /*--------------------------------------------------------------------
+         * DEBUG: Flash background on collision hit
+         *--------------------------------------------------------------------*/
+        if (g_debug_flash > 0) {
+            /* Set color 0 to bright red */
+            outp(0x3C8, 0);
+            outp(0x3C9, 63);  /* R */
+            outp(0x3C9, 0);   /* G */
+            outp(0x3C9, 0);   /* B */
+            g_debug_flash--;
+        } else {
+            /* Restore color 0 to black */
+            outp(0x3C8, 0);
+            outp(0x3C9, 0);   /* R */
+            outp(0x3C9, 0);   /* G */
+            outp(0x3C9, 0);   /* B */
+        }
         
         /*--------------------------------------------------------------------
          * EXHAUST PALETTE CYCLING (during VBLANK for glitch-free)
@@ -2454,23 +2642,9 @@ int main(void)
          * STREAM NEW TILES FIRST
          * This draws tiles off-screen. Do this BEFORE sprite ops so
          * background save captures fresh tile data.
+         * Composite actor handles tile-change redraw internally.
          *--------------------------------------------------------------------*/
         retro_modex_tilemap_stream_tiles(&g_tilemap);
-        
-        /* Check if tiles were streamed - may need to force sprite redraw */
-        tiles_changed = retro_modex_tilemap_tiles_streamed(&g_tilemap);
-        if (update_action == ACTOR_UPDATE_NONE && 
-            g_player_actor.state == ACTOR_VISIBLE && tiles_changed) {
-            update_action = ACTOR_UPDATE_MOVE;  /* Force redraw */
-        }
-        if (exhaust_update_action == ACTOR_UPDATE_NONE && 
-            g_exhaust_actor.state == ACTOR_VISIBLE && tiles_changed) {
-            exhaust_update_action = ACTOR_UPDATE_MOVE;  /* Force redraw */
-        }
-        if (front_exhaust_update_action == ACTOR_UPDATE_NONE && 
-            g_front_exhaust_actor.state == ACTOR_VISIBLE && tiles_changed) {
-            front_exhaust_update_action = ACTOR_UPDATE_MOVE;  /* Force redraw */
-        }
         
         /*--------------------------------------------------------------------
          * SPRITE RENDERING - Using Batch Renderer
@@ -2481,6 +2655,9 @@ int main(void)
          * 3. Draw all sprites (optimized per-plane)
          * 
          * We just add sprites to the batch and execute once.
+         * 
+         * NOTE: Player composite uses its own restore/render for simplicity.
+         * All sprites use the batch renderer for optimal VGA register usage.
          *--------------------------------------------------------------------*/
         {
             uint8_t draw_player = player_alive && 
@@ -2490,89 +2667,23 @@ int main(void)
             retro_sprite_batch_clear(&g_sprite_batch);
             
             /*----------------------------------------------------------------
-             * Add EXHAUST to batch - switch between rear/front based on thrust
-             * Rear exhaust (red/yellow): shown when moving up or idle
-             * Front exhaust (blue): shown when moving down (reverse thrust)
+             * PLAYER COMPOSITE - Add to batch for optimized 3-phase rendering
+             * The batch renderer does: restore ALL, save ALL, draw ALL
+             * This prevents artifacts from fast movement.
              *----------------------------------------------------------------*/
             if (draw_player) {
-                if (g_thrust_dir <= 0) {
-                    /* REAR EXHAUST - Normal thrust or idle */
-                    uint8_t exhaust_flags = 0;
-                    uint16_t old_exhaust_vram = g_exhaust_actor.vram_addr;
-                    
-                    if (g_exhaust_actor.was_visible && 
-                        (exhaust_update_action == ACTOR_UPDATE_MOVE || 
-                         exhaust_update_action == ACTOR_UPDATE_RESTORE)) {
-                        exhaust_flags |= BATCH_RESTORE;
-                    }
-                    if (exhaust_update_action == ACTOR_UPDATE_DRAW || 
-                        exhaust_update_action == ACTOR_UPDATE_MOVE) {
-                        exhaust_flags |= BATCH_SAVE | BATCH_DRAW;
-                    }
-                    
-                    if (exhaust_flags) {
-                        retro_sprite_batch_add(&g_sprite_batch,
-                            old_exhaust_vram,
-                            exhaust_vram,
-                            g_exhaust_scratch,
-                            current_exhaust_cache,
-                            exhaust_flags);
-                        g_exhaust_actor.vram_addr = exhaust_vram;
-                    }
-                    
-                    /* If front exhaust was visible, restore it (switching from reverse) */
-                    if (g_front_exhaust_actor.was_visible) {
-                        retro_sprite_batch_add(&g_sprite_batch,
-                            g_front_exhaust_actor.vram_addr, 0, g_front_exhaust_scratch, 0,
-                            BATCH_RESTORE);
-                        g_front_exhaust_actor.was_visible = 0;
-                        g_front_exhaust_actor.state = ACTOR_HIDDEN;
-                    }
-                } else {
-                    /* FRONT EXHAUST - Reverse thrust (moving down) */
-                    uint8_t front_flags = 0;
-                    uint16_t old_front_vram = g_front_exhaust_actor.vram_addr;
-                    
-                    if (g_front_exhaust_actor.was_visible && 
-                        (front_exhaust_update_action == ACTOR_UPDATE_MOVE || 
-                         front_exhaust_update_action == ACTOR_UPDATE_RESTORE)) {
-                        front_flags |= BATCH_RESTORE;
-                    }
-                    if (front_exhaust_update_action == ACTOR_UPDATE_DRAW || 
-                        front_exhaust_update_action == ACTOR_UPDATE_MOVE) {
-                        front_flags |= BATCH_SAVE | BATCH_DRAW;
-                    }
-                    
-                    if (front_flags) {
-                        retro_sprite_batch_add(&g_sprite_batch,
-                            old_front_vram,
-                            front_exhaust_vram,
-                            g_front_exhaust_scratch,
-                            front_exhaust_cache,
-                            front_flags);
-                        g_front_exhaust_actor.vram_addr = front_exhaust_vram;
-                    }
-                    
-                    /* If rear exhaust was visible, restore it (switching to reverse) */
-                    if (g_exhaust_actor.was_visible) {
-                        retro_sprite_batch_add(&g_sprite_batch,
-                            g_exhaust_actor.vram_addr, 0, g_exhaust_scratch, 0,
-                            BATCH_RESTORE);
-                        g_exhaust_actor.was_visible = 0;
-                        g_exhaust_actor.state = ACTOR_HIDDEN;
-                    }
-                }
+                /* Add all player parts to batch */
+                retro_composite_add_to_batch(&g_player, &g_sprite_batch);
             } else {
-                /* Player dead - restore whichever exhaust was visible */
-                if (g_exhaust_actor.was_visible) {
-                    retro_sprite_batch_add(&g_sprite_batch,
-                        g_exhaust_actor.vram_addr, 0, g_exhaust_scratch, 0,
-                        BATCH_RESTORE);
-                }
-                if (g_front_exhaust_actor.was_visible) {
-                    retro_sprite_batch_add(&g_sprite_batch,
-                        g_front_exhaust_actor.vram_addr, 0, g_front_exhaust_scratch, 0,
-                        BATCH_RESTORE);
+                /* Player dead/respawning - add restore-only entries for visible parts */
+                uint8_t i;
+                for (i = 0; i < g_player.def->part_count; i++) {
+                    retro_part_instance_t *part = &g_player.parts[i];
+                    if (part->runtime_flags & PART_RT_BG_SAVED) {
+                        retro_sprite_batch_add(&g_sprite_batch,
+                            part->prev_vram_addr, 0, part->scratch_addr, 0, BATCH_RESTORE);
+                        part->runtime_flags &= ~PART_RT_BG_SAVED;
+                    }
                 }
             }
             
@@ -2600,37 +2711,41 @@ int main(void)
             
             /*----------------------------------------------------------------
              * Add ENEMY to batch
+             * 
+             * g_enemy.visible was set by viewport_is_visible() during update.
+             * If visible=1, screen coords are GUARANTEED valid.
+             * VRAM address MUST use tilemap's circular buffer calculation!
              *----------------------------------------------------------------*/
-            if (g_enemy.state == ENEMY_STATE_ACTIVE) {
+            if (g_enemy.state == ENEMY_STATE_ACTIVE && g_enemy.visible) {
                 int16_t screen_x = g_enemy.world_x - g_camera.x;
                 int16_t screen_y = g_enemy.world_y - g_camera.y;
+                uint8_t x_offset;
+                uint16_t enemy_new_vram;
+                uint8_t enemy_flags = BATCH_SAVE | BATCH_DRAW;
                 
-                if (screen_x >= -16 && screen_x < SCREEN_WIDTH &&
-                    screen_y >= -16 && screen_y < SCREEN_HEIGHT) {
-                    uint16_t enemy_new_vram = screen_y * SCREEN_STRIDE + (screen_x >> 2);
-                    uint8_t enemy_flags = BATCH_SAVE | BATCH_DRAW;
-                    
-                    if (g_enemy.was_visible) {
-                        enemy_flags |= BATCH_RESTORE;
-                    }
-                    
+                /* Use tilemap's VRAM calculation - handles circular buffer! */
+                enemy_new_vram = retro_modex_tilemap_calc_sprite_vram_screen(
+                    &g_tilemap, screen_x, screen_y, &x_offset);
+                
+                if (g_enemy.was_visible) {
+                    enemy_flags |= BATCH_RESTORE;
+                }
+                
+                retro_sprite_batch_add(&g_sprite_batch,
+                    g_enemy.vram_addr, enemy_new_vram, g_enemy.scratch_addr,
+                    g_enemy_cache, enemy_flags);
+                
+                g_enemy.vram_addr = enemy_new_vram;
+                g_enemy.was_visible = 1;
+            } else {
+                /* Not active or not visible - restore background if needed.
+                 * Tile streaming will overwrite old position, but restore
+                 * helps prevent brief artifacts. */
+                if (g_enemy.was_visible) {
                     retro_sprite_batch_add(&g_sprite_batch,
-                        g_enemy.vram_addr, enemy_new_vram, g_enemy.scratch_addr,
-                        g_enemy_cache, enemy_flags);
-                    
-                    g_enemy.vram_addr = enemy_new_vram;
-                    g_enemy.was_visible = 1;
-                } else {
-                    if (g_enemy.was_visible) {
-                        retro_sprite_batch_add(&g_sprite_batch,
-                            g_enemy.vram_addr, 0, g_enemy.scratch_addr, 0, BATCH_RESTORE);
-                    }
+                        g_enemy.vram_addr, 0, g_enemy.scratch_addr, 0, BATCH_RESTORE);
                     g_enemy.was_visible = 0;
                 }
-            } else if (g_enemy.was_visible) {
-                retro_sprite_batch_add(&g_sprite_batch,
-                    g_enemy.vram_addr, 0, g_enemy.scratch_addr, 0, BATCH_RESTORE);
-                g_enemy.was_visible = 0;
             }
             
             /*----------------------------------------------------------------
@@ -2647,7 +2762,9 @@ int main(void)
                         
                         if (screen_x >= -16 && screen_x < SCREEN_WIDTH &&
                             screen_y >= -16 && screen_y < SCREEN_HEIGHT) {
-                            uint16_t exp_new_vram = screen_y * SCREEN_STRIDE + (screen_x >> 2);
+                            uint8_t x_off;
+                            uint16_t exp_new_vram = retro_modex_tilemap_calc_sprite_vram_screen(
+                                &g_tilemap, screen_x, screen_y, &x_off);
                             uint8_t exp_flags = BATCH_SAVE | BATCH_DRAW;
                             
                             if (exp->was_visible) {
@@ -2689,7 +2806,9 @@ int main(void)
                         
                         if (screen_x >= -16 && screen_x < SCREEN_WIDTH &&
                             screen_y >= -16 && screen_y < SCREEN_HEIGHT) {
-                            uint16_t spark_new_vram = screen_y * SCREEN_STRIDE + (screen_x >> 2);
+                            uint8_t x_off;
+                            uint16_t spark_new_vram = retro_modex_tilemap_calc_sprite_vram_screen(
+                                &g_tilemap, screen_x, screen_y, &x_off);
                             uint8_t spark_flags = BATCH_SAVE | BATCH_DRAW;
                             
                             if (spark->was_visible) {
@@ -2718,45 +2837,6 @@ int main(void)
             }
             
             /*----------------------------------------------------------------
-             * Add PLAYER to batch (may be mirrored)
-             *----------------------------------------------------------------*/
-            if (draw_player) {
-                uint16_t sprite_cache = (g_ship_tilt != 0) ? player_tilt_cache 
-                                                           : player_center_cache;
-                uint8_t player_flags = 0;
-                uint16_t old_player_vram = g_player_actor.vram_addr;
-                
-                if (g_player_actor.was_visible && 
-                    (update_action == ACTOR_UPDATE_MOVE || 
-                     update_action == ACTOR_UPDATE_RESTORE)) {
-                    player_flags |= BATCH_RESTORE;
-                }
-                if (update_action == ACTOR_UPDATE_DRAW || 
-                    update_action == ACTOR_UPDATE_MOVE) {
-                    player_flags |= BATCH_SAVE | BATCH_DRAW;
-                }
-                
-                if (player_flags) {
-                    if (retro_actor_get_flip_h(&g_player_actor)) {
-                        /* Left banking - use mirror version */
-                        retro_sprite_batch_add_mirror(&g_sprite_batch,
-                            old_player_vram, new_vram, g_player_scratch,
-                            sprite_cache, player_flags);
-                    } else {
-                        /* Level/Right - normal blit */
-                        retro_sprite_batch_add(&g_sprite_batch,
-                            old_player_vram, new_vram, g_player_scratch,
-                            sprite_cache, player_flags);
-                    }
-                    g_player_actor.vram_addr = new_vram;
-                }
-            } else if (g_player_actor.was_visible) {
-                /* Player dead but was visible - just restore */
-                retro_sprite_batch_add(&g_sprite_batch,
-                    g_player_actor.vram_addr, 0, g_player_scratch, 0, BATCH_RESTORE);
-            }
-            
-            /*----------------------------------------------------------------
              * Add BULLETS to batch (last = drawn on top)
              * All sprites share one batch for single WM1/WM0 cycle.
              *----------------------------------------------------------------*/
@@ -2768,6 +2848,7 @@ int main(void)
             /*----------------------------------------------------------------
              * EXECUTE BATCH - Single pass: restore ALL, save ALL, draw ALL
              * This minimizes VGA register switches to the absolute minimum.
+             * NOTE: Player composite renders separately (before batch execute).
              *----------------------------------------------------------------*/
             retro_sprite_batch_execute(&g_sprite_batch);
             
@@ -2779,9 +2860,7 @@ int main(void)
         /*--------------------------------------------------------------------
          * COMMIT FRAME STATE
          *--------------------------------------------------------------------*/
-        retro_actor_commit_ex(&g_player_actor, &g_viewport);
-        retro_actor_commit_ex(&g_exhaust_actor, &g_viewport);
-        retro_actor_commit_ex(&g_front_exhaust_actor, &g_viewport);
+        retro_composite_commit(&g_player);  /* Player composite handles all parts */
         
         /* Commit enemy visibility state */
         {
@@ -2803,6 +2882,18 @@ int main(void)
     /* Cleanup */
     retro_keyboard_shutdown();
     modex_shutdown();
+    
+    /* Debug: show player composite state */
+    printf("DEBUG: Player visible_count=%d, state=%d\n", 
+           g_player.visible_count, g_player.state);
+    printf("DEBUG: Part0 flags=0x%02X vram=0x%04X cache=0x%04X\n",
+           g_player.parts[0].runtime_flags,
+           g_player.parts[0].vram_addr,
+           g_player.parts[0].sprite_cache);
+    printf("DEBUG: Part1 flags=0x%02X vram=0x%04X cache=0x%04X\n",
+           g_player.parts[1].runtime_flags,
+           g_player.parts[1].vram_addr,
+           g_player.parts[1].sprite_cache);
     
     printf("SHMUP Demo 2 - Vertical Scroller with Plasma Bullets\n");
     printf("Controls: Arrows/WASD=move, Space/Z=fire, ESC=exit\n");

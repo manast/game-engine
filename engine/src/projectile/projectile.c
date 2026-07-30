@@ -462,3 +462,45 @@ void retro_projectile_pool_commit(retro_projectile_pool_t *pool)
         }
     }
 }
+
+/*---------------------------------------------------------------------------
+ * Simplified initialization with automatic scratch allocation
+ *---------------------------------------------------------------------------*/
+#include <retro/vram_cache.h>
+
+int retro_projectile_pool_init_with_cache(retro_projectile_pool_t *pool,
+                                           uint16_t capacity,
+                                           retro_vram_cache_t *scratch_cache,
+                                           uint16_t sprite_cache,
+                                           uint16_t screen_stride,
+                                           int16_t despawn_margin)
+{
+    retro_projectile_pool_config_t config = {0};
+    uint16_t scratch_base;
+    uint8_t scratch_cols;
+    
+    if (!pool || !scratch_cache) return -1;
+    if (capacity > RETRO_PROJECTILE_MAX || capacity == 0) return -1;
+    
+    /* Allocate scratch space: 5 cols × 16 rows × capacity projectiles
+     * We need 5 cols (not 4) because sprites can be at any sub-pixel position */
+    scratch_cols = 5;
+    scratch_base = retro_vram_cache_alloc(scratch_cache, scratch_cols * capacity, 16);
+    if (scratch_base == VRAM_CACHE_INVALID) {
+        return -1;
+    }
+    
+    /* Fill in config */
+    config.capacity = capacity;
+    config.scratch_base = scratch_base;
+    config.sprite_cache = sprite_cache;
+    config.sprite_stride = 20;  /* 5 cols × 4 bytes per col for strided 16x16 */
+    config.screen_stride = screen_stride;
+    config.sprite_width = 16;
+    config.sprite_height = 16;
+    config.despawn_margin = despawn_margin;
+    config.strided_mode = 1;  /* Always use strided mode for wide stride architecture */
+    config.src_stride = screen_stride;
+    
+    return retro_projectile_pool_init(pool, &config);
+}

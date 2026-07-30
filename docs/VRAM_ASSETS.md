@@ -2,16 +2,24 @@
 
 ## Overview
 
-The VRAM Asset Manager is a flexible allocation system for managing tiles, sprites, and background scratch buffers in VGA VRAM. It's designed to handle games where the total assets exceed VRAM capacity by supporting dynamic loading/unloading during gameplay.
+The VRAM Asset Manager plans non-overlapping VRAM addresses for tiles, sprites,
+and background scratch buffers. The current allocator is linear: validate the
+asset set before loading it, upload assets during initialization, and call
+`retro_vram_assets_reset()` before replacing the complete level asset set.
 
 ## Key Features
 
 - **Multiple asset sizes**: 4×4, 8×8, and 16×16 pixels
-- **Tile-sheets and sprite-sheets**: Batch upload/download of related assets
-- **Level integration**: Automatic loading based on level transitions
-- **Reference counting**: Safe unloading when assets are no longer needed
-- **LRU eviction**: Automatic eviction of least-recently-used sheets when space is needed
+- **Tile-sheets and sprite-sheets**: Named groups with calculated VRAM offsets
+- **Capacity validation**: Check a complete sheet registry before uploading
+- **Reference tracking**: Detect sheets already registered with the manager
+- **Scratch allocation**: Reserve aligned or precise background-save slots
 - **Dual storage modes**: Packed (horizontal scroll) and strided (vertical scroll)
+
+`retro_vram_assets_unload_sheet()` and `retro_vram_assets_evict_sheet()` update
+sheet state, but they do not move the region allocation pointers. They do not
+make room for another sheet. Automatic LRU eviction, compaction, and automatic
+loading of a new level's sheets are not implemented.
 
 ## Architecture
 
@@ -40,10 +48,10 @@ Column:  0                95  96                                    255
 - 16×16 tiles = 4 bytes wide, 16 rows at stride 256
 
 **Packed Mode** (horizontal scroll):
-- Assets stored contiguously in memory
-- 16×16 tiles = 64 bytes total (4 bytes × 16 rows)
+- Assets use the spacing returned by the manager's size helpers
+- Use the owning horizontal demo's uploader and blitter for the selected format
 
-## Asset Size Reference (Packed Mode)
+## Manager Allocation Reference
 
 | Size   | Pixels | Mask    | Tile     | Sprite   | Mirrored | Scratch  |
 |--------|--------|---------|----------|----------|----------|----------|
@@ -58,115 +66,49 @@ Column:  0                95  96                                    255
 - **Mirrored** = pixel_data + normal_mask + flipped_mask (+25% overhead)
 - **Scratch** = pixels ÷ 4 (all planes saved via Write Mode 1)
 
-*Strided mode: tiles/sprites occupy VRAM_WIDTH columns (1, 2, 4 for 4×4, 8×8, 16×16)*
+These values are allocation sizes used by the manager. They are not universal
+disk-record formats. In particular, the production 16x16 Mode X tile and
+COLOR0 file formats are 256-byte records, while the masked strided uploader
+accepts raw `uint8_t sprite[16][16]` pixels and creates its cache mask.
+
+In strided mode, a 16x16 tile occupies 4 cache columns and a masked 16x16
+sprite occupies 20 cache columns. Their rows are separated by the configured
+screen stride.
 
 ## Mirrored Sprites
 
-Sprites that need horizontal flipping (characters facing left/right, enemies) require **pre-mirrored mask data** because reversing bits within a byte is expensive at runtime.
+The asset manager declares `VRAM_ASSET_SPRITE_MIRROR` and
+`retro_vram_assets_get_mirror_offset()`, but that storage path is not used by
+the production demos. Do not base a new game on its shared-pixel/two-mask
+layout yet.
 
-### Why Pre-Mirroring the Mask
-
-The sprite blitter reads pixel data and can reverse the read order for horizontal flipping. However, the mask bits within each byte cannot be cheaply reversed:
-
-```
-Normal mask byte:    10110100  (bits 7,5,4,2 are opaque)
-Flipped mask byte:   00101101  (same pixels, reversed bit order)
-```
-
-Bit reversal requires either a lookup table or multi-instruction sequence per byte. For a 16×16 sprite with 32 mask bytes, this adds significant overhead per frame. Pre-computing both masks eliminates this cost.
-
-### Mirrored Sprite Storage Format
-
-Each mirrored sprite stores pixel data ONCE, with TWO mask sets:
-
-```
-16×16 Mirrored Sprite Layout (320 bytes total):
-┌─────────────────────────────────────────────────────────────┐
-│  Pixel Data (256 bytes)                                     │
-│  [plane0: 64 bytes][plane1: 64 bytes][plane2][plane3]       │
-├─────────────────────────────────────────────────────────────┤
-│  Normal Mask (32 bytes) - for facing right                  │
-│  [mask bytes 0-31, read left to right]                      │
-├─────────────────────────────────────────────────────────────┤
-│  Flipped Mask (32 bytes) - for facing left                  │
-│  [mask bytes with bits reversed within each byte]           │
-└─────────────────────────────────────────────────────────────┘
-
-Overhead: +64 bytes (2 masks) vs +32 bytes (1 mask) = +32 bytes extra
-         320 bytes vs 288 bytes = 11% larger than regular sprite
-```
-
-### How Flipping Works at Runtime
-
-The blitter handles flipping through two mechanisms:
-
-1. **Pixel data**: Read in reverse order (decrement source pointer instead of increment)
-2. **Mask**: Use pre-computed flipped mask (eliminates bit reversal)
+The verified page-flipped demos keep complete COLOR0 sprite pixels in RAM and
+precompute the opposite direction once during loading. For a 32x32 sprite made
+from four 16x16 quadrants:
 
 ```c
-/* Simplified flip logic in blitter */
-if (flip_horizontal) {
-    mask_ptr = sprite + 256 + 32;  /* flipped mask offset */
-    pixel_ptr = sprite + 252;       /* start at last pixel column */
-    pixel_delta = -4;               /* read backwards */
-} else {
-    mask_ptr = sprite + 256;        /* normal mask offset */
-    pixel_ptr = sprite;             /* start at first column */
-    pixel_delta = +4;               /* read forwards */
-}
+#include <retro/sprite_load.h>
+
+static uint8_t RETRO_FAR player_right[4][256];
+static uint8_t RETRO_FAR player_left[4][256];
+
+/* Convert disk-planar pixels to the renderer's plane-major RAM layout. */
+retro_sprite_planar_to_strided(source_pixels,
+                               (uint8_t RETRO_FAR *)player_right,
+                               4U * 256U,
+                               0);
+
+/* Mirror once, not in the frame loop. */
+retro_sprite_mirror_32x32((const uint8_t RETRO_FAR *)player_right,
+                          (uint8_t RETRO_FAR *)player_left);
 ```
 
-### Using Mirrored Sprites
-
-```c
-/* Define a mirrored sprite sheet */
-static const uint8_t player_data[] = {
-    /* 4 sprites × 320 bytes = 1280 bytes */
-    /* Each sprite: [pixel_data(256)][normal_mask(32)][flipped_mask(32)] */
-};
-
-static const vram_sheet_def_t player_sheet = 
-    VRAM_SPRITESHEET_MIRROR("player", VRAM_SIZE_16x16, 4, player_data, 0);
-
-/* In game code */
-int16_t base = retro_vram_assets_load_sheet(&assets, &player_sheet);
-
-/* Get sprite data offset (same for both directions) */
-uint16_t sprite_offset = retro_vram_assets_get_offset(&assets, &player_sheet, frame);
-
-/* Get appropriate mask offset based on direction */
-uint16_t mask_offset;
-if (player.facing_right) {
-    /* Normal mask at sprite + 256 (pixel data size) */
-    mask_offset = sprite_offset + 256;
-} else {
-    /* Flipped mask at sprite + 288 (pixels + normal mask) */
-    mask_offset = retro_vram_assets_get_mirror_offset(&assets, &player_sheet, frame);
-}
-
-/* Blit using selected mask */
-modex_sprite_blit_flippable(dest_vram, sprite_offset, mask_offset, 
-                             SCREEN_STRIDE, player.facing_right);
-```
-
-### VRAM Layout for Mirrored Sprites
-
-In packed mode, mirrored sprites are stored contiguously:
-
-```
-Mirrored sprite 0: bytes 0-319
-  [0-255]:   Pixel data (4 planes × 64 bytes)
-  [256-287]: Normal mask (32 bytes)
-  [288-319]: Flipped mask (32 bytes)
-
-Mirrored sprite 1: bytes 320-639
-  ... same layout ...
-
-get_offset(sprite 0)        → returns base + 0 (pixel data start)
-get_mirror_offset(sprite 0) → returns base + 288 (flipped mask)
-get_offset(sprite 1)        → returns base + 320 (sprite 1 pixels)
-get_mirror_offset(sprite 1) → returns base + 320 + 288 = base + 608
-```
+Select `player_left` or `player_right` when adding the four quadrants to the
+RAM COLOR0 batch. See `demos/modex_demo/src/demo_1942.c` and
+`demos/modex_demo/src/shmup_pageflip.c` for complete loading and rendering
+examples. The aligned single-sprite VRAM path also provides
+`modex_sprite_blit_aligned_mirror()`, as demonstrated by
+`demos/modex_demo/src/test_tilemap.c`.
 
 ## API Usage
 
@@ -177,61 +119,105 @@ get_mirror_offset(sprite 1) → returns base + 320 + 288 = base + 608
 
 vram_assets_t assets;
 
-/* Initialize for vertical scroll mode */
+/* Initialize for the stride-256 vertical scroll layout. */
 retro_vram_assets_init(&assets,
     VRAM_MODE_STRIDED,  /* Storage mode */
     256,                /* Screen stride */
     96,                 /* Cache start column */
     256);               /* Cache end column */
 
-/* Optional: customize region split */
+/* 48 + 80 + 32 = the 160 cache columns from 96 through 255. */
 retro_vram_assets_configure_regions(&assets,
-    64,   /* Tile columns (64 × 256 rows = 16KB) */
-    80,   /* Sprite columns */
-    16);  /* Scratch columns */
+    48,   /* 12 allocation-only 16x16 tiles */
+    80,   /* 4 masked 16x16 sprites */
+    32);  /* Background-save scratch */
 ```
 
-### Defining Sheets
+### Defining Allocation-Only Sheets
+
+Use `data = NULL` when the renderer-specific source format matters. The manager
+then reserves addresses without interpreting or advancing through source
+records. Upload each asset with the routine that owns its actual format.
 
 ```c
-/* Tile sheet definition (compile-time) */
-static const uint8_t level1_tile_data[] = {
-    /* 64 tiles × 64 bytes each = 4KB */
-    /* Each tile: [plane0_32B][plane1_32B][plane2_32B][plane3_32B] */
+static const vram_sheet_def_t level1_tiles = {
+    .name = "level1_tiles",
+    .type = VRAM_ASSET_TILE,
+    .size = VRAM_SIZE_16x16,
+    .count = 12,
+    .data = NULL,
+    .transparent = 0,
+    .level_mask = 0xFF,
+    .assets = NULL
 };
 
-static const vram_sheet_def_t level1_tiles = 
-    VRAM_TILESHEET("level1_tiles", VRAM_SIZE_16x16, 64, level1_tile_data);
-
-/* Sprite sheet with transparency */
-static const uint8_t enemy_sprite_data[] = {
-    /* 8 sprites × 320 bytes each = 2560 bytes */
-    /* Each sprite: [mask+pixels] interleaved format */
+static const vram_sheet_def_t enemy_sprites = {
+    .name = "enemies",
+    .type = VRAM_ASSET_SPRITE,
+    .size = VRAM_SIZE_16x16,
+    .count = 4,
+    .data = NULL,
+    .transparent = 0,
+    .level_mask = 0xFF,
+    .assets = NULL
 };
 
-static const vram_sheet_def_t enemy_sprites = 
-    VRAM_SPRITESHEET("enemies", VRAM_SIZE_16x16, 8, enemy_sprite_data, 0);
+static const vram_sheet_def_t *level_sheets[] = {
+    &level1_tiles,
+    &enemy_sprites,
+    NULL
+};
 ```
 
 ### Loading and Using Assets
 
 ```c
-/* Load sheets at level start */
-int16_t tile_base = retro_vram_assets_load_sheet(&assets, &level1_tiles);
-int16_t sprite_base = retro_vram_assets_load_sheet(&assets, &enemy_sprites);
+const vram_sheet_def_t *error_sheet;
+uint16_t required;
+uint16_t available;
+uint16_t tile_offset;
+uint16_t enemy_offset;
+int16_t tile_base;
+int16_t sprite_base;
+vram_error_t err;
+uint8_t i;
 
-if (tile_base < 0 || sprite_base < 0) {
-    /* Handle error: VRAM_ERR_NO_SPACE, VRAM_ERR_SHEET_FULL, etc. */
+err = retro_vram_assets_validate_sheets(&assets, level_sheets,
+                                         &error_sheet,
+                                         &required, &available);
+if (err != VRAM_OK) {
+    /* Report error_sheet->name, required, and available before entering Mode X. */
+    return 1;
 }
 
-/* Get VRAM offset for a specific asset */
-uint16_t tile_offset = retro_vram_assets_get_offset(&assets, &level1_tiles, 42);
-uint16_t enemy_offset = retro_vram_assets_get_offset(&assets, &enemy_sprites, 3);
+tile_base = retro_vram_assets_load_sheet(&assets, &level1_tiles);
+sprite_base = retro_vram_assets_load_sheet(&assets, &enemy_sprites);
+if (tile_base < 0 || sprite_base < 0) {
+    return 1;
+}
 
-/* Use offsets with blitters */
-modex_blit_tile_interleaved(dest, tile_offset, SCREEN_STRIDE);
-modex_sprite_blit_aligned(dest, enemy_offset, SCREEN_STRIDE);
+/* Raw sources are row-major pixels: [asset][row][column]. */
+for (i = 0; i < level1_tiles.count; i++) {
+    tile_offset = retro_vram_assets_get_offset(&assets, &level1_tiles, i);
+    retro_modex_tilemap_upload_tile_vram(&tilemap, tile_offset,
+                                          level1_tile_data[i]);
+}
+
+for (i = 0; i < enemy_sprites.count; i++) {
+    enemy_offset = retro_vram_assets_get_offset(&assets, &enemy_sprites, i);
+    modex_upload_sprite_16x16_strided(enemy_offset,
+                                      enemy_sprite_data[i],
+                                      0, SCREEN_STRIDE);
+}
+
+/* Configure tilemap.tile_offsets from the tile offsets when logical indices
+ * are not laid out at tile_cache_addr + index * tile_stride. */
 ```
+
+This is the pattern used by `demos/modex_demo/src/shmup_demo2.c`: the manager
+owns address allocation and the Mode X uploaders own pixel conversion. Do not
+pass 64-byte tile records or 320-byte masked-blitter records directly to
+`retro_vram_assets_load_sheet()`.
 
 ### Scratch Buffer Allocation
 
@@ -248,84 +234,63 @@ modex_restore_bg_aligned(sprite_vram, scratch, SCREEN_STRIDE);
 retro_vram_assets_reset_scratch(&assets);
 ```
 
-### Level-Based Loading
+### Level Transitions
 
-```c
-/* Associate sheets with levels (using level_mask in definition) */
-static vram_sheet_def_t level1_tiles = {
-    .name = "level1_tiles",
-    .type = VRAM_ASSET_TILE,
-    .size = VRAM_SIZE_16x16,
-    .count = 64,
-    .data = level1_tile_data,
-    .level_mask = 0x01  /* Level 0 only */
-};
-
-static vram_sheet_def_t boss_sprites = {
-    .name = "boss",
-    .type = VRAM_ASSET_SPRITE,
-    .size = VRAM_SIZE_16x16,
-    .count = 16,
-    .data = boss_sprite_data,
-    .level_mask = 0x06  /* Levels 1 and 2 */
-};
-
-/* On level transition */
-void on_level_change(uint8_t old_level, uint8_t new_level) {
-    retro_vram_assets_on_level_change(&assets, old_level, new_level);
-    /* Sheets are automatically unloaded/loaded based on level_mask */
-}
-```
-
-### Frame Update
-
-```c
-/* In game loop */
-void game_frame(void) {
-    /* Update LRU counters */
-    retro_vram_assets_frame_update(&assets);
-    
-    /* Touch sheets that are being used (for LRU) */
-    retro_vram_assets_touch(&assets, &current_tilesheet);
-}
-```
+`retro_vram_assets_on_level_change()` can mark already loaded sheets as no
+longer loaded. It does not discover or upload the incoming level's sheets, and
+the released records do not reclaim allocation space. For a different level
+asset set, stop rendering from the old cache, call
+`retro_vram_assets_reset()`, validate the new registry, load its allocation-only
+sheets, and explicitly upload the new assets.
 
 ## Integration with Existing Systems
 
 ### With modex_tilemap
 
 ```c
-/* The tilemap system can use vram_assets for tile cache management */
-retro_modex_tilemap_config_t cfg = {
-    .map_width = 24,
-    .map_height = 1000,
-    .tile_size = 16,
-    /* Let vram_assets manage the cache */
-    .external_cache = 1,
-    .cache_base = retro_vram_assets_load_sheet(&assets, &tilesheet)
-};
+uint16_t tile_offsets[TILE_COUNT];
+uint8_t i;
+
+for (i = 0; i < TILE_COUNT; i++) {
+    tile_offsets[i] = retro_vram_assets_get_offset(&assets, &level1_tiles, i);
+}
+
+config.tile_cache_addr = tile_offsets[0];
+config.tile_stride = 4;
+config.tile_offsets = tile_offsets;
 ```
+
+Set the remaining `retro_modex_tilemap_config_t` fields from the selected
+scroll layout before calling `retro_modex_tilemap_init()`. The optional
+`tile_offsets` table is the supported bridge between logical tile indices and
+manager-allocated VRAM addresses.
 
 ### With projectile_pool
 
 ```c
-/* Projectile pool uses scratch from vram_assets */
-retro_projectile_pool_init(&pool, MAX_BULLETS);
-pool.scratch_base = retro_vram_assets_alloc_scratch(&assets, VRAM_SIZE_16x16);
-/* Allocate more scratch slots for each bullet... */
-```
+retro_projectile_pool_config_t projectile_config;
 
-### With Level System
+memset(&projectile_config, 0, sizeof(projectile_config));
+projectile_config.capacity = MAX_BULLETS;
+projectile_config.scratch_base = bullet_scratch_base;
+projectile_config.sprite_cache = bullet_cache;
+projectile_config.sprite_stride = 20;
+projectile_config.screen_stride = SCREEN_STRIDE;
+projectile_config.sprite_width = 16;
+projectile_config.sprite_height = 16;
+projectile_config.despawn_margin = 32;
+projectile_config.strided_mode = 1;
+projectile_config.src_stride = SCREEN_STRIDE;
 
-```c
-/* Level callback to manage assets */
-void on_level_complete(uint8_t level_id, uint8_t success) {
-    uint8_t next_level = level_id + 1;
-    retro_vram_assets_on_level_change(&assets, level_id, next_level);
+if (retro_projectile_pool_init(&pool, &projectile_config) != 0) {
+    return 1;
 }
-
-retro_level_set_complete_callback(&level, on_level_complete);
 ```
+
+The projectile pool expects one scratch address per slot at a fixed spacing.
+Reserve those slots as a contiguous layout or maintain per-projectile render
+state, as the owning demo does; a single manager scratch allocation is not a
+complete projectile-pool setup.
 
 ## Memory Budget Planning
 
@@ -338,21 +303,21 @@ Example for a shmup with 160 cache columns (cols 96-255):
 | Bullet sprites | 20 cols | 4 sprites | 5 bytes/sprite × 4 (8×8 size) |
 | Scratch | 12 cols | 3 slots | 4 bytes/slot × 3 = 12 cols |
 
-For levels with more content, use streaming:
+When a level needs a different cache set, rebuild the allocation from the
+region bases:
 
 ```c
-/* Boss encounter: swap out normal enemies for boss */
-retro_vram_assets_unload_sheet(&assets, &normal_enemies);
-retro_vram_assets_load_sheet(&assets, &boss_sprites);
-
-/* After boss: restore normal enemies */
-retro_vram_assets_unload_sheet(&assets, &boss_sprites);
-retro_vram_assets_load_sheet(&assets, &normal_enemies);
+retro_vram_assets_reset(&assets);
+/* Validate, allocate, and explicitly upload the complete next asset set. */
 ```
+
+Do this during a loading transition while no renderer can reference the old
+offsets. Unloading or evicting individual sheets alone does not reclaim their
+space in the current bump allocator.
 
 ## Future Enhancements
 
-1. **Automatic LRU eviction**: When `load_sheet` fails due to space, automatically evict least-recently-used sheets
+1. **Automatic LRU eviction**: When `load_sheet` fails due to space, automatically evict least-recently-used sheets and reclaim their regions
 2. **Defragmentation**: Compact VRAM when fragmentation occurs after many load/unload cycles
 3. **Async loading**: Queue sheet loads for next VBLANK to avoid mid-frame stalls
 4. **Compression**: Support RLE or other compression for sheet data

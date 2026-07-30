@@ -193,23 +193,29 @@ Note: Actual limits depend on your VRAM layout and other usage.
 
 ```c
 retro_modex_cache_t cache;
+uint16_t ship_cache;
+uint16_t ship_scratch;
+uint16_t exhaust_cache;
+uint16_t exhaust_scratch;
+uint16_t bullet_cache;
+uint16_t bullet_scratch[8];
+int i;
 
 /* Vertical scroller with stride 256 */
-retro_modex_cache_init(&cache, 0x8000, 0x9000, 256, 
+retro_modex_cache_init(&cache, 0x8000, 0x9000, 256,
                        RETRO_MODEX_CACHE_STRIDED);
 
 /* Player ship */
-uint16_t ship_cache = retro_modex_cache_alloc_sprite(&cache);
-uint16_t ship_scratch = retro_modex_cache_alloc_scratch(&cache);
+ship_cache = retro_modex_cache_alloc_sprite(&cache);
+ship_scratch = retro_modex_cache_alloc_scratch(&cache);
 
 /* Exhaust flame */
-uint16_t exhaust_cache = retro_modex_cache_alloc_sprite(&cache);
-uint16_t exhaust_scratch = retro_modex_cache_alloc_scratch(&cache);
+exhaust_cache = retro_modex_cache_alloc_sprite(&cache);
+exhaust_scratch = retro_modex_cache_alloc_scratch(&cache);
 
 /* Bullets (pool of 8) */
-uint16_t bullet_cache = retro_modex_cache_alloc_sprite(&cache);
-uint16_t bullet_scratch[8];
-for (int i = 0; i < 8; i++) {
+bullet_cache = retro_modex_cache_alloc_sprite(&cache);
+for (i = 0; i < 8; i++) {
     bullet_scratch[i] = retro_modex_cache_alloc_scratch(&cache);
 }
 

@@ -69,6 +69,11 @@ void retro_spawn_manager_enable(retro_spawn_manager_t *mgr, uint8_t enabled)
     mgr->spawning_enabled = enabled;
 }
 
+void retro_spawn_manager_set_reverse_scroll(retro_spawn_manager_t *mgr, uint8_t reverse)
+{
+    mgr->reverse_scroll = reverse;
+}
+
 /*============================================================================
  * SLOT MANAGEMENT
  *============================================================================*/
@@ -237,7 +242,17 @@ void retro_spawn_manager_update(retro_spawn_manager_t *mgr, int16_t scroll_y)
         while (mgr->next_spawn_index < mgr->spawn_count) {
             const retro_spawn_def_t *def = &mgr->spawns[mgr->next_spawn_index];
             
-            if (scroll_y >= def->trigger_y) {
+            /* Check trigger condition based on scroll direction:
+             * - Normal (scroll_y increases): trigger when scroll_y >= trigger_y
+             *   Spawns sorted ascending: 100, 200, 300... break when scroll_y < trigger_y
+             * - Reverse (scroll_y decreases): trigger when scroll_y <= trigger_y
+             *   Spawns sorted descending: 3800, 3700, 3600... break when scroll_y > trigger_y
+             */
+            int triggered = mgr->reverse_scroll 
+                          ? (scroll_y <= def->trigger_y)
+                          : (scroll_y >= def->trigger_y);
+            
+            if (triggered) {
                 /* This spawn is triggered! */
                 int8_t slot;
                 
@@ -254,7 +269,10 @@ void retro_spawn_manager_update(retro_spawn_manager_t *mgr, int16_t scroll_y)
                 
                 mgr->next_spawn_index++;
             } else {
-                /* Spawns are sorted by trigger_y, so stop checking */
+                /* Spawns are sorted by trigger_y:
+                 * - Normal: ascending, so if current didn't trigger, none after will
+                 * - Reverse: descending, so if current didn't trigger, none after will
+                 * Both cases: stop checking */
                 break;
             }
         }

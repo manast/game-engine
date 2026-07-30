@@ -296,6 +296,31 @@ uint16_t retro_projectile_pool_add_to_batch(retro_projectile_pool_t *pool,
  */
 void retro_projectile_pool_commit(retro_projectile_pool_t *pool);
 
+/*============================================================================
+ * SIMPLIFIED INITIALIZATION (auto-allocates scratch from VRAM cache)
+ *============================================================================*/
+
+#include <retro/vram_cache.h>
+
+/**
+ * Initialize a projectile pool with automatic scratch allocation.
+ * Combines pool init + scratch allocation in one call.
+ * 
+ * @param pool          Pool to initialize
+ * @param capacity      Max projectiles
+ * @param scratch_cache VRAM cache allocator (will allocate scratch buffers)
+ * @param sprite_cache  VRAM offset for projectile sprites
+ * @param screen_stride Screen stride for blitting
+ * @param despawn_margin Pixels off-screen before despawn
+ * @return              0 on success, -1 on error
+ */
+int retro_projectile_pool_init_with_cache(retro_projectile_pool_t *pool,
+                                           uint16_t capacity,
+                                           retro_vram_cache_t *scratch_cache,
+                                           uint16_t sprite_cache,
+                                           uint16_t screen_stride,
+                                           int16_t despawn_margin);
+
 #ifdef __cplusplus
 }
 #endif

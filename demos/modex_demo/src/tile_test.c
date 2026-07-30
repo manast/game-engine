@@ -5,14 +5,11 @@
 #include <dos.h>
 #include <i86.h>
 #include <stdint.h>
+#include "retro/vga.h"
 
-/* VGA Ports */
-#define VGA_SEQ_INDEX     0x3C4
-#define VGA_SEQ_DATA      0x3C5
+/* VGA Ports (aliases not in retro/vga.h) */
 #define VGA_GC_INDEX      0x3CE
 #define VGA_GC_DATA       0x3CF
-#define VGA_CRTC_INDEX    0x3D4
-#define VGA_CRTC_DATA     0x3D5
 
 /* Screen constants */
 #define SCREEN_WIDTH     320
@@ -52,26 +49,10 @@ static void wait_vblank(void)
  * Set hardware scroll registers for Mode X.
  * start_addr: VRAM byte offset for top-left of screen
  * pel_pan: fine horizontal scroll (0-3 pixels)
- * 
- * In 256-color modes, AC Pel Panning uses values 0,2,4,6 (multiply by 2).
- * Must be called during vblank for smooth scrolling.
  */
 static void set_scroll(uint16_t start_addr, uint8_t pel_pan)
 {
-    _disable();
-    
-    /* Set start address */
-    outp(VGA_CRTC_INDEX, 0x0C);
-    outp(VGA_CRTC_DATA, start_addr >> 8);
-    outp(VGA_CRTC_INDEX, 0x0D);
-    outp(VGA_CRTC_DATA, start_addr & 0xFF);
-    
-    /* Set pel pan (AC 0x13) - multiply by 2 for 256-color modes */
-    inp(0x3DA);                 /* Reset AC flip-flop */
-    outp(0x3C0, 0x13 | 0x20);   /* Index 0x13, keep palette enabled */
-    outp(0x3C0, (pel_pan & 0x03) << 1);  /* Values 0, 2, 4, 6 */
-    
-    _enable();
+    retro_vga_set_scroll_modex(start_addr, pel_pan);
 }
 
 /* Simple 16x16 test tile - checkerboard pattern */

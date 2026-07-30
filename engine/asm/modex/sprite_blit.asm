@@ -1183,6 +1183,233 @@ _modex_restore_bg_plane:
 
 
 ; ============================================================================
+; void modex_save_bg_plane_strided(uint16_t screen, uint16_t scratch,
+;                                  uint16_t screen_stride, uint16_t scratch_stride)
+;
+; Save background for ONE plane with strided scratch rows.
+; REQUIREMENT: Plane must be set via modex_set_plane_read_write() first.
+; ============================================================================
+global modex_save_bg_plane_strided_
+global _modex_save_bg_plane_strided
+modex_save_bg_plane_strided_:
+_modex_save_bg_plane_strided:
+    push bp
+    mov bp, sp
+    push ds
+    push es
+    push si
+    push di
+    push bx
+    push cx
+
+    mov ax, 0xA000
+    mov es, ax
+    mov ds, ax
+
+    mov si, [bp+6]          ; SI = screen
+    mov di, [bp+8]          ; DI = scratch
+    mov bx, [bp+10]         ; BX = screen_stride
+    sub bx, SCRATCH_COLS    ; BX = screen_stride - 5
+    mov cx, [bp+12]         ; CX = scratch_stride
+    sub cx, SCRATCH_COLS    ; CX = scratch_stride - 5
+
+    ; 16 rows × 5 bytes, fully unrolled
+%rep 16
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, cx
+%endrep
+
+    pop cx
+    pop bx
+    pop di
+    pop si
+    pop es
+    pop ds
+    pop bp
+    retf
+
+
+; ============================================================================
+; void modex_restore_bg_plane_strided(uint16_t screen, uint16_t scratch,
+;                                     uint16_t screen_stride, uint16_t scratch_stride)
+;
+; Restore background for ONE plane with strided scratch rows.
+; REQUIREMENT: Plane must be set via modex_set_plane_read_write() first.
+; ============================================================================
+global modex_restore_bg_plane_strided_
+global _modex_restore_bg_plane_strided
+modex_restore_bg_plane_strided_:
+_modex_restore_bg_plane_strided:
+    push bp
+    mov bp, sp
+    push ds
+    push es
+    push si
+    push di
+    push bx
+    push cx
+
+    mov ax, 0xA000
+    mov es, ax
+    mov ds, ax
+
+    mov si, [bp+8]          ; SI = scratch (source)
+    mov di, [bp+6]          ; DI = screen (dest)
+    mov bx, [bp+10]         ; BX = screen_stride
+    sub bx, SCRATCH_COLS    ; BX = screen_stride - 5
+    mov cx, [bp+12]         ; CX = scratch_stride
+    sub cx, SCRATCH_COLS    ; CX = scratch_stride - 5
+
+    ; 16 rows × 5 bytes, fully unrolled
+%rep 16
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, cx
+    add di, bx
+%endrep
+
+    pop cx
+    pop bx
+    pop di
+    pop si
+    pop es
+    pop ds
+    pop bp
+    retf
+
+
+; ============================================================================
+; void modex_sprite_blit_plane_color0_strided(uint16_t dest, uint16_t src,
+;                                             uint16_t dest_stride, uint16_t src_stride,
+;                                             uint16_t x_offset, uint16_t plane)
+;
+; COLOR0 precise blit for STRIDED sprite storage (no mask).
+; Reads sprite data from plane 0 cache with row spacing of src_stride.
+; REQUIREMENT: Plane must be set via modex_set_plane_read_write() first.
+; ============================================================================
+global modex_sprite_blit_plane_color0_strided_
+global _modex_sprite_blit_plane_color0_strided
+modex_sprite_blit_plane_color0_strided_:
+_modex_sprite_blit_plane_color0_strided:
+    push bp
+    mov bp, sp
+    sub sp, 4               ; [bp-2]=src_stride, [bp-4]=dest_stride
+    push ds
+    push es
+    push si
+    push di
+    push bx
+    push cx
+    push dx
+
+    mov ax, 0xA000
+    mov es, ax
+    mov ds, ax
+
+    ; Ensure reads come from plane 0 (sprite cache)
+    mov dx, VGA_GC_INDEX
+    mov ax, 0x0004          ; Read Map = plane 0
+    out dx, ax
+
+    mov ax, [bp+12]
+    mov [bp-4], ax          ; dest_stride
+    mov ax, [bp+10]
+    mov [bp-2], ax          ; src_stride
+
+    mov si, [bp+8]          ; SI = sprite source (plane 0)
+    mov di, [bp+6]          ; DI = dest
+
+    ; pixel_index = (plane - x_offset) & 3
+    mov al, [bp+16]         ; plane
+    sub al, [bp+14]         ; plane - x_offset
+    and al, 3
+    mov bl, al
+    xor bh, bh
+
+    ; byte_offset = (plane < x_offset) ? 1 : 0
+    mov al, [bp+16]
+    cmp al, [bp+14]
+    jb .c0_byte1
+
+.c0_byte0:
+    mov cx, 16
+.c0_loop0:
+    mov al, [si+bx]
+    test al, al
+    jz .c0_skip0
+    mov [es:di], al
+.c0_skip0:
+    mov al, [si+4+bx]
+    test al, al
+    jz .c0_skip1
+    mov [es:di+1], al
+.c0_skip1:
+    mov al, [si+8+bx]
+    test al, al
+    jz .c0_skip2
+    mov [es:di+2], al
+.c0_skip2:
+    mov al, [si+12+bx]
+    test al, al
+    jz .c0_skip3
+    mov [es:di+3], al
+.c0_skip3:
+    add si, [bp-2]
+    add di, [bp-4]
+    dec cx
+    jnz .c0_loop0
+    jmp .c0_done
+
+.c0_byte1:
+    mov cx, 16
+.c0_loop1:
+    mov al, [si+bx]
+    test al, al
+    jz .c1_skip0
+    mov [es:di+1], al
+.c1_skip0:
+    mov al, [si+4+bx]
+    test al, al
+    jz .c1_skip1
+    mov [es:di+2], al
+.c1_skip1:
+    mov al, [si+8+bx]
+    test al, al
+    jz .c1_skip2
+    mov [es:di+3], al
+.c1_skip2:
+    mov al, [si+12+bx]
+    test al, al
+    jz .c1_skip3
+    mov [es:di+4], al
+.c1_skip3:
+    add si, [bp-2]
+    add di, [bp-4]
+    dec cx
+    jnz .c0_loop1
+
+.c0_done:
+    pop dx
+    pop cx
+    pop bx
+    pop di
+    pop si
+    pop es
+    pop ds
+    mov sp, bp
+    pop bp
+    retf
+
+
+; ============================================================================
 ; WRITE MODE 1 LATCH COPY - Abrash's technique from the Black Book!
 ; Copies ALL 4 planes simultaneously with a single read+write.
 ; This is 4x faster than per-plane copying!
@@ -1358,6 +1585,7 @@ modex_sprite_blit_plane_:
 _modex_sprite_blit_plane:
     push bp
     mov bp, sp
+    sub sp, 6               ; Locals at [bp-2] through [bp-5]
     push ds
     push es
     push si
@@ -1394,8 +1622,6 @@ _modex_sprite_blit_plane:
     
     ; Pre-compute byte offsets for each column on stack
     ; [bp-2]=col0, [bp-3]=col1, [bp-4]=col2, [bp-5]=col3
-    sub sp, 4
-    
     mov al, bl
     add al, bh              ; pixel_index + x_offset
     mov cl, al              ; Save base
@@ -1502,8 +1728,6 @@ _modex_sprite_blit_plane:
     dec dh
     jnz .row_loop_opt
     
-    add sp, 4
-    
     pop dx
     pop cx
     pop bx
@@ -1511,6 +1735,7 @@ _modex_sprite_blit_plane:
     pop si
     pop es
     pop ds
+    add sp, 6
     pop bp
     retf
 
@@ -3170,6 +3395,644 @@ _modex_sprite_blit_aligned_mirror_strided:
     pop si
     pop es
     pop ds
+    pop bp
+    retf
+
+
+; ============================================================================
+; void modex_save_bg_clipped(uint16_t screen, uint16_t scratch,
+;                             uint16_t stride, uint16_t rows)
+;
+; Save N rows of background using Write Mode 1 latch copy.
+; PRE-CONDITION: Write Mode 1 must be set up by caller.
+; Saves 5 bytes per row (for COLOR0 sprites with x_offset support).
+;
+; Parameters:
+;   [bp+6]  = screen VRAM offset (source) - PRE-ADJUSTED for clip_top!
+;   [bp+8]  = scratch VRAM offset (destination) - PRE-ADJUSTED for clip_top!
+;   [bp+10] = stride (for both screen and scratch in strided mode)
+;   [bp+12] = rows (1-16) - number of VISIBLE rows to process
+; ============================================================================
+global modex_save_bg_clipped_
+global _modex_save_bg_clipped
+modex_save_bg_clipped_:
+_modex_save_bg_clipped:
+    push bp
+    mov bp, sp
+    sub sp, 2                   ; Local: [bp-2] = stride adjustment
+    push ds
+    push es
+    push si
+    push di
+    push cx
+    push bx
+
+    ; Check rows > 0 and <= 16
+    mov cx, [bp+12]             ; CX = rows
+    test cx, cx
+    jz .save_clipped_done
+    cmp cx, 16
+    ja .save_clipped_done
+
+    ; ES = DS = VGA segment
+    mov ax, 0xA000
+    mov es, ax
+    mov ds, ax
+    
+    mov si, [bp+6]              ; SI = screen (source)
+    mov di, [bp+8]              ; DI = scratch (destination)
+    mov ax, [bp+10]             ; AX = stride
+    sub ax, 5                   ; stride adjustment (stride - 5 bytes)
+    mov [bp-2], ax              ; Save stride adjustment in local
+
+    ; Jump table: skip to row (16 - rows)
+    mov ax, 16
+    sub ax, cx
+    shl ax, 1
+    lea bx, [.save_row_table]
+    add bx, ax
+    mov ax, [cs:bx]
+    mov bx, [bp-2]              ; Restore BX = stride adjustment
+    jmp ax
+
+.save_row_table:
+    dw .save_row0
+    dw .save_row1
+    dw .save_row2
+    dw .save_row3
+    dw .save_row4
+    dw .save_row5
+    dw .save_row6
+    dw .save_row7
+    dw .save_row8
+    dw .save_row9
+    dw .save_row10
+    dw .save_row11
+    dw .save_row12
+    dw .save_row13
+    dw .save_row14
+    dw .save_row15
+
+.save_row0:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row1:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row2:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row3:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row4:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row5:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row6:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row7:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row8:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row9:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row10:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row11:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row12:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row13:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row14:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.save_row15:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    ; Last row - no stride add needed
+
+.save_clipped_done:
+    pop bx
+    pop cx
+    pop di
+    pop si
+    pop es
+    pop ds
+    mov sp, bp
+    pop bp
+    retf
+
+
+; ============================================================================
+; void modex_restore_bg_clipped(uint16_t screen, uint16_t scratch,
+;                                uint16_t stride, uint16_t rows)
+;
+; Restore N rows of background using Write Mode 1 latch copy.
+; PRE-CONDITION: Write Mode 1 must be set up by caller.
+;
+; Parameters:
+;   [bp+6]  = screen VRAM offset (destination) - PRE-ADJUSTED for clip_top!
+;   [bp+8]  = scratch VRAM offset (source) - PRE-ADJUSTED for clip_top!
+;   [bp+10] = stride (for both screen and scratch in strided mode)
+;   [bp+12] = rows (1-16)
+; ============================================================================
+global modex_restore_bg_clipped_
+global _modex_restore_bg_clipped
+modex_restore_bg_clipped_:
+_modex_restore_bg_clipped:
+    push bp
+    mov bp, sp
+    sub sp, 2                   ; Local: [bp-2] = stride adjustment
+    push ds
+    push es
+    push si
+    push di
+    push cx
+    push bx
+
+    ; Check rows > 0 and <= 16
+    mov cx, [bp+12]             ; CX = rows
+    test cx, cx
+    jz .restore_clipped_done
+    cmp cx, 16
+    ja .restore_clipped_done
+
+    ; ES = DS = VGA segment
+    mov ax, 0xA000
+    mov es, ax
+    mov ds, ax
+    
+    mov si, [bp+8]              ; SI = scratch (source)
+    mov di, [bp+6]              ; DI = screen (destination)
+    mov ax, [bp+10]             ; AX = stride
+    sub ax, 5                   ; stride adjustment (stride - 5 bytes)
+    mov [bp-2], ax              ; Save stride adjustment in local
+
+    ; Jump table: skip to row (16 - rows)
+    mov ax, 16
+    sub ax, cx
+    shl ax, 1
+    lea bx, [.restore_row_table]
+    add bx, ax
+    mov ax, [cs:bx]
+    mov bx, [bp-2]              ; Restore BX = stride adjustment
+    jmp ax
+
+.restore_row_table:
+    dw .restore_row0
+    dw .restore_row1
+    dw .restore_row2
+    dw .restore_row3
+    dw .restore_row4
+    dw .restore_row5
+    dw .restore_row6
+    dw .restore_row7
+    dw .restore_row8
+    dw .restore_row9
+    dw .restore_row10
+    dw .restore_row11
+    dw .restore_row12
+    dw .restore_row13
+    dw .restore_row14
+    dw .restore_row15
+
+.restore_row0:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row1:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row2:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row3:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row4:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row5:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row6:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row7:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row8:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row9:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row10:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row11:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row12:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row13:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row14:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+    add si, bx
+    add di, bx
+.restore_row15:
+    movsb
+    movsb
+    movsb
+    movsb
+    movsb
+
+.restore_clipped_done:
+    pop bx
+    pop cx
+    pop di
+    pop si
+    pop es
+    pop ds
+    mov sp, bp
+    pop bp
+    retf
+
+
+; ============================================================================
+; void modex_draw_color0_ram_clipped(uint16_t dest, uint8_t __far *sprite_ram,
+;                                     uint16_t stride, uint16_t src_stride,
+;                                     uint16_t rows, uint16_t x_offset)
+;
+; Draw N rows of COLOR0 sprite from RAM with pixel-precise positioning.
+; Handles x_offset 0-3 and vertical clipping.
+;
+; Parameters:
+;   [bp+6]  = dest VRAM offset - PRE-ADJUSTED for clip_top!
+;   [bp+8]  = sprite_ram offset - PRE-ADJUSTED to skip clip_top rows!
+;   [bp+10] = sprite_ram segment
+;   [bp+12] = dest_stride
+;   [bp+14] = src_stride (16 for 16x16 sprites)
+;   [bp+16] = rows (1-16)
+;   [bp+18] = x_offset (0-3)
+; ============================================================================
+global modex_draw_color0_ram_clipped_
+global _modex_draw_color0_ram_clipped
+modex_draw_color0_ram_clipped_:
+_modex_draw_color0_ram_clipped:
+    push bp
+    mov bp, sp
+    sub sp, 6                   ; [bp-2]=src_stride, [bp-4]=dest_stride, [bp-6]=x_offset
+    push ds
+    push es
+    push si
+    push di
+    push bx
+    push cx
+    push dx
+
+    ; Check rows > 0 and <= 16
+    mov cx, [bp+16]
+    test cx, cx
+    jz .draw_clipped_done
+    cmp cx, 16
+    ja .draw_clipped_done
+
+    ; Cache strides
+    mov ax, [bp+14]
+    mov [bp-2], ax              ; src_stride
+    mov ax, [bp+12]
+    mov [bp-4], ax              ; dest_stride
+
+    ; Cache x_offset (0-3)
+    mov ax, [bp+18]
+    and al, 3
+    mov [bp-6], al
+
+    ; ES = VGA segment for writes
+    mov ax, 0xA000
+    mov es, ax
+
+    ; Load sprite segment
+    mov ds, [bp+10]
+
+%macro DRAW_ROW_C0_PRECISE_CLIPPED 1
+    mov al, [si+bx]
+    test al, al
+    jz %%skip0
+    mov [es:di+%1], al
+%%skip0:
+    mov al, [si+4+bx]
+    test al, al
+    jz %%skip1
+    mov [es:di+%1+1], al
+%%skip1:
+    mov al, [si+8+bx]
+    test al, al
+    jz %%skip2
+    mov [es:di+%1+2], al
+%%skip2:
+    mov al, [si+12+bx]
+    test al, al
+    jz %%skip3
+    mov [es:di+%1+3], al
+%%skip3:
+    add si, [bp-2]
+    add di, [bp-4]
+%endmacro
+
+    ;------------------------------------------------------------------------
+    ; PLANE 0
+    ;------------------------------------------------------------------------
+    mov dx, VGA_SEQ_INDEX
+    mov ax, 0x0102
+    out dx, ax
+
+    mov si, [bp+8]
+    mov di, [bp+6]
+    mov cx, [bp+16]
+    mov bl, 0
+    mov al, [bp-6]
+    sub bl, al
+    and bl, 3
+    xor bh, bh
+    cmp al, 0
+    ja .draw_p0_byte1
+.draw_p0_byte0:
+    DRAW_ROW_C0_PRECISE_CLIPPED 0
+    dec cx
+    jnz .draw_p0_byte0
+    jmp .draw_p0_done
+.draw_p0_byte1:
+    DRAW_ROW_C0_PRECISE_CLIPPED 1
+    dec cx
+    jnz .draw_p0_byte1
+.draw_p0_done:
+
+    ;------------------------------------------------------------------------
+    ; PLANE 1
+    ;------------------------------------------------------------------------
+    mov dx, VGA_SEQ_INDEX
+    mov ax, 0x0202
+    out dx, ax
+
+    mov si, [bp+8]
+    mov di, [bp+6]
+    mov cx, [bp+16]
+    mov bl, 1
+    mov al, [bp-6]
+    sub bl, al
+    and bl, 3
+    xor bh, bh
+    cmp al, 1
+    ja .draw_p1_byte1
+.draw_p1_byte0:
+    DRAW_ROW_C0_PRECISE_CLIPPED 0
+    dec cx
+    jnz .draw_p1_byte0
+    jmp .draw_p1_done
+.draw_p1_byte1:
+    DRAW_ROW_C0_PRECISE_CLIPPED 1
+    dec cx
+    jnz .draw_p1_byte1
+.draw_p1_done:
+
+    ;------------------------------------------------------------------------
+    ; PLANE 2
+    ;------------------------------------------------------------------------
+    mov dx, VGA_SEQ_INDEX
+    mov ax, 0x0402
+    out dx, ax
+
+    mov si, [bp+8]
+    mov di, [bp+6]
+    mov cx, [bp+16]
+    mov bl, 2
+    mov al, [bp-6]
+    sub bl, al
+    and bl, 3
+    xor bh, bh
+    cmp al, 2
+    ja .draw_p2_byte1
+.draw_p2_byte0:
+    DRAW_ROW_C0_PRECISE_CLIPPED 0
+    dec cx
+    jnz .draw_p2_byte0
+    jmp .draw_p2_done
+.draw_p2_byte1:
+    DRAW_ROW_C0_PRECISE_CLIPPED 1
+    dec cx
+    jnz .draw_p2_byte1
+.draw_p2_done:
+
+    ;------------------------------------------------------------------------
+    ; PLANE 3
+    ;------------------------------------------------------------------------
+    mov dx, VGA_SEQ_INDEX
+    mov ax, 0x0802
+    out dx, ax
+
+    mov si, [bp+8]
+    mov di, [bp+6]
+    mov cx, [bp+16]
+    mov bl, 3
+    mov al, [bp-6]
+    sub bl, al
+    and bl, 3
+    xor bh, bh
+    cmp al, 3
+    ja .draw_p3_byte1
+.draw_p3_byte0:
+    DRAW_ROW_C0_PRECISE_CLIPPED 0
+    dec cx
+    jnz .draw_p3_byte0
+    jmp .draw_p3_done
+.draw_p3_byte1:
+    DRAW_ROW_C0_PRECISE_CLIPPED 1
+    dec cx
+    jnz .draw_p3_byte1
+.draw_p3_done:
+
+    ; Restore all planes
+    mov dx, VGA_SEQ_INDEX
+    mov ax, 0x0F02
+    out dx, ax
+
+.draw_clipped_done:
+    pop dx
+    pop cx
+    pop bx
+    pop di
+    pop si
+    pop es
+    pop ds
+    mov sp, bp
     pop bp
     retf
 

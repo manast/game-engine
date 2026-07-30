@@ -174,6 +174,46 @@ void modex_upload_sprite_16x16_strided(uint16_t vram_offset,
 }
 
 /*
+ * Upload sprite in COLOR0 format (no mask) with strided row storage.
+ * Sprite data is stored in PLANE 0 ONLY as 16 bytes per row:
+ *   [p0][p1][p2][p3] × 4 columns
+ * Color 0 is treated as transparent at render time.
+ */
+void modex_upload_sprite_16x16_color0_strided(uint16_t vram_offset,
+                                              const uint8_t sprite[16][16],
+                                              uint16_t stride)
+{
+    uint8_t row, col;
+    uint16_t dest_offset;
+
+    /* Write to PLANE 0 ONLY - 4x more cache capacity! */
+    outp(VGA_SEQ_INDEX, VGA_MAP_MASK);
+    outp(VGA_SEQ_DATA, 0x01);
+
+    for (row = 0; row < 16; row++) {
+        dest_offset = vram_offset + (uint16_t)row * stride;
+
+        for (col = 0; col < 4; col++) {
+            g_vram[dest_offset++] = sprite[row][col * 4 + 0];
+            g_vram[dest_offset++] = sprite[row][col * 4 + 1];
+            g_vram[dest_offset++] = sprite[row][col * 4 + 2];
+            g_vram[dest_offset++] = sprite[row][col * 4 + 3];
+        }
+    }
+
+    /* Restore all planes enabled for normal drawing */
+    outp(VGA_SEQ_INDEX, VGA_MAP_MASK);
+    outp(VGA_SEQ_DATA, 0x0F);
+}
+
+void modex_upload_sprite_16x16_opaque_strided(uint16_t vram_offset,
+                                              const uint8_t sprite[16][16],
+                                              uint16_t stride)
+{
+    modex_upload_sprite_16x16_color0_strided(vram_offset, sprite, stride);
+}
+
+/*
  * Fast opaque sprite upload - no mask, all pixels written.
  * For sprites that are 100% opaque (no transparency).
  * 

@@ -5,6 +5,14 @@
 
 #include "retro/vga.h"
 
+/*
+ * Mode X pel pan hardware transform.
+ * Converts logical pixel offset (0-3) to the VGA AC register value.
+ * Currently identity (0-3). Change to (x << 1) if VGA hardware requires
+ * doubled values (0,2,4,6) — this is the SINGLE place to change.
+ */
+#define MODEX_PEL_PAN_HW(x)  ((uint8_t)((x) & 0x03))
+
 static void retro_vga_internal_prepare_linear_write(void)
 {
     outp(VGA_GRAPH_INDEX, 0x05);
@@ -56,6 +64,16 @@ void retro_vga_set_display_start(uint16_t offset)
     _enable();
 }
 
+void retro_vga_flip_to_page(uint16_t start_addr)
+{
+    /* Queue the start address while the current page is still displayed. The
+     * CRTC latches it at the beginning of the next vertical retrace. */
+    retro_vga_set_display_start(start_addr);
+
+    /* Return at that retrace, after the queued page has become visible. */
+    retro_vga_wait_vsync();
+}
+
 void retro_vga_set_scroll(uint16_t start_addr, uint8_t pel_pan)
 {
     /*
@@ -85,6 +103,44 @@ void retro_vga_set_scroll(uint16_t start_addr, uint8_t pel_pan)
     outp(0x03C0, pel_pan & 0x07);
     
     _enable();
+}
+
+void retro_vga_set_scroll_modex(uint16_t start_addr, uint8_t pel_pan)
+{
+    /*
+     * Mode X scroll: set start address + pel pan atomically during HBLANK.
+     * pel_pan is 0-3 logical pixel offset; MODEX_PEL_PAN_HW applies
+     * any hardware-specific transform.
+     */
+    _disable();
+
+    /* Write high byte first */
+    outp(VGA_CRTC_INDEX, 0x0C);
+    outp(VGA_CRTC_DATA, (uint8_t)(start_addr >> 8));
+
+    /* Wait for horizontal retrace */
+    while ((inp(VGA_INPUT_STATUS_1) & 0x01) != 0) { }
+    while ((inp(VGA_INPUT_STATUS_1) & 0x01) == 0) { }
+
+    /* Write low byte */
+    outp(VGA_CRTC_INDEX, 0x0D);
+    outp(VGA_CRTC_DATA, (uint8_t)(start_addr & 0xFF));
+
+    /* Set pixel pan (Attribute Controller index 0x13) */
+    inp(VGA_INPUT_STATUS_1);  /* Reset flip-flop */
+    outp(0x03C0, 0x13 | 0x20);
+    outp(0x03C0, MODEX_PEL_PAN_HW(pel_pan));
+
+    _enable();
+}
+
+void retro_vga_set_pel_pan_modex(uint8_t pel_pan)
+{
+    /* Set Mode X horizontal pixel pan (AC index 0x13).
+     * pel_pan is 0-3 logical pixel offset. */
+    inp(VGA_INPUT_STATUS_1);  /* Reset flip-flop */
+    outp(0x03C0, 0x13 | 0x20);  /* Index 0x13, keep palette enabled */
+    outp(0x03C0, MODEX_PEL_PAN_HW(pel_pan));
 }
 
 void retro_vga_set_pixel_pan(uint8_t pixels)

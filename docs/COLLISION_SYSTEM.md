@@ -65,9 +65,10 @@ The Retro Game Engine collision system provides high-performance sprite-to-sprit
 /* Static allocation (no malloc) */
 retro_collision_t collision;
 uint8_t tile_collision_map[MAP_WIDTH * MAP_HEIGHT];
+int i;
 
 /* Fill collision map based on tile types */
-for (int i = 0; i < MAP_WIDTH * MAP_HEIGHT; i++) {
+for (i = 0; i < MAP_WIDTH * MAP_HEIGHT; i++) {
     uint8_t tile = visual_map[i];
     if (tile == TILE_GROUND)
         tile_collision_map[i] = TILE_COLLISION_SOLID;
@@ -133,8 +134,14 @@ retro_collision_add(&collision, &pickup_box);
 
 ```c
 while (running) {
+    int16_t dx = 0;
+    int16_t dy = 0;
+    retro_move_result_t result = {0};
+    retro_collision_result_t hits[8];
+    int hit_count;
+    int i;
+
     /* Calculate desired movement */
-    int16_t dx = 0, dy = 0;
     if (key_left)  dx = -PLAYER_SPEED;
     if (key_right) dx = +PLAYER_SPEED;
     
@@ -145,7 +152,6 @@ while (running) {
     dy = player_vel_y;
     
     /* Move with collision response */
-    retro_move_result_t result = {0};
     retro_collision_move_and_slide(&collision, &player_box, dx, dy, &result);
     
     /* Handle collision response */
@@ -163,10 +169,9 @@ while (running) {
     retro_collision_update(&collision, &player_box);
     
     /* Test sprite-to-sprite collisions */
-    retro_collision_result_t hits[8];
-    int hit_count = retro_collision_test_box(&collision, &player_box, hits, 8);
-    
-    for (int i = 0; i < hit_count; i++) {
+    hit_count = retro_collision_test_box(&collision, &player_box, hits, 8);
+
+    for (i = 0; i < hit_count; i++) {
         retro_collision_box_t *other = hits[i].other;
         if (other->layer == COLLISION_LAYER_PICKUP) {
             collect_item(other->user_data);
@@ -590,14 +595,16 @@ typedef struct {
 } enemy_t;
 
 enemy_t enemies[MAX_ENEMIES];
+retro_collision_result_t hits[8];
+int count;
+int i;
 
 /* Link collision box to enemy data */
 enemies[i].box.user_data = &enemies[i];
 
 /* In collision handler */
-retro_collision_result_t hits[8];
-int count = retro_collision_test_box(&collision, &bullet_box, hits, 8);
-for (int i = 0; i < count; i++) {
+count = retro_collision_test_box(&collision, &bullet_box, hits, 8);
+for (i = 0; i < count; i++) {
     enemy_t *enemy = (enemy_t*)hits[i].other->user_data;
     enemy->health -= bullet_damage;
     if (enemy->health <= 0) {
@@ -612,13 +619,16 @@ for (int i = 0; i < count; i++) {
 ```c
 /* Only test sprites near the player */
 retro_collision_box_t *nearby[32];
-int count = retro_collision_query_rect(&collision,
+int count;
+int i;
+
+count = retro_collision_query_rect(&collision,
     viewport_x - 32, viewport_y - 32,
     viewport_width + 64, viewport_height + 64,
     nearby, 32, COLLISION_LAYER_ENEMY
 );
 
-for (int i = 0; i < count; i++) {
+for (i = 0; i < count; i++) {
     /* Only update/render these enemies */
     update_enemy(nearby[i]->user_data);
 }
@@ -653,12 +663,18 @@ retro_collision_reset_stats(&collision);
 ### Visual Debug
 
 ```c
+int y;
+int x;
+int i;
+retro_collision_cell_t *cell;
+retro_collision_box_t *box;
+
 /* Draw all collision boxes */
-for (int y = 0; y < collision.grid_height; y++) {
-    for (int x = 0; x < collision.grid_width; x++) {
-        retro_collision_cell_t *cell = &collision.grid[y][x];
-        for (int i = 0; i < cell->count; i++) {
-            retro_collision_box_t *box = cell->boxes[i];
+for (y = 0; y < collision.grid_height; y++) {
+    for (x = 0; x < collision.grid_width; x++) {
+        cell = &collision.grid[y][x];
+        for (i = 0; i < cell->count; i++) {
+            box = cell->boxes[i];
             draw_rect(box->aabb.x, box->aabb.y,
                       box->aabb.width, box->aabb.height,
                       box->layer);  /* Color by layer */

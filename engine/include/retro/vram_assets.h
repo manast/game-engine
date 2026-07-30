@@ -1,35 +1,28 @@
 /*============================================================================
  * RETRO GAME ENGINE - VRAM Asset Manager
  * 
- * A flexible VRAM allocation system for tiles, sprites, and scratch buffers
- * that supports dynamic loading/unloading during gameplay.
+ * A VRAM allocation system for tiles, sprites, and scratch buffers.
  * 
  * Key Features:
  *   - Multiple asset sizes: 4×4, 8×8, 16×16 pixels
  *   - Tile-sheets and sprite-sheets for batch operations
  *   - Named asset groups for level-based loading
  *   - Automatic spacing for horizontal/vertical scroll modes
- *   - Reference counting for shared assets
- *   - LRU eviction when VRAM is full
- *   - Integration with level system for automatic loading
+ *   - Reference tracking for shared assets
+ *   - Capacity validation before assets are uploaded
  * 
  * Architecture:
  *   The VRAM cache region (cols 96-255 in vertical mode) is managed as a
  *   linear allocator with regions for different asset types. Each region
- *   can be independently allocated and evicted.
+ *   is allocated linearly. Unload/evict updates sheet state but does not
+ *   reclaim region space; call retro_vram_assets_reset() to rewind regions.
  * 
  * Usage Flow:
  *   1. retro_vram_assets_init() - Initialize with VRAM layout
  *   2. Define tile-sheets and sprite-sheets (static asset definitions)
  *   3. retro_vram_assets_load_sheet() - Load sheets as needed
  *   4. Use allocated VRAM offsets for blitting
- *   5. retro_vram_assets_unload_sheet() - Free when level changes
- * 
- * Level Integration:
- *   Associate sheets with level IDs for automatic loading:
- *     retro_vram_assets_bind_to_level(&sheet, level_id);
- *   When level changes, call:
- *     retro_vram_assets_on_level_change(old_id, new_id);
+ *   5. retro_vram_assets_reset() - Rewind regions during a safe transition
  *============================================================================*/
 #ifndef RETRO_VRAM_ASSETS_H
 #define RETRO_VRAM_ASSETS_H
@@ -63,13 +56,19 @@ extern "C" {
 #define VRAM_MODE_PACKED         0      /* Horizontal scroll mode */
 #define VRAM_MODE_STRIDED        1      /* Vertical scroll mode */
 
-/* Asset sizes */
+/* Asset sizes - must match composite_types.h which may define these as macros */
+#ifndef VRAM_SIZE_4x4
 typedef enum {
     VRAM_SIZE_4x4   = 0,    /* 4×4 pixels (tiny particles) */
     VRAM_SIZE_8x8   = 1,    /* 8×8 pixels (small tiles/bullets) */
     VRAM_SIZE_16x16 = 2,    /* 16×16 pixels (standard) */
     VRAM_SIZE_COUNT = 3
 } vram_asset_size_t;
+#else
+/* If macros already defined (via composite_types.h), just declare the typedef */
+typedef uint8_t vram_asset_size_t;
+#define VRAM_SIZE_COUNT 3
+#endif
 
 /* Error codes */
 typedef enum {
@@ -266,7 +265,9 @@ void retro_vram_assets_configure_regions(vram_assets_t *assets,
 
 /**
  * Reset all allocations (level transition).
- * Evicts all non-persistent sheets.
+ * Invalidates all tracked sheets, offsets, and reference counts, then rewinds
+ * the tile, sprite, and scratch regions. Call only after renderers have stopped
+ * using every offset returned by this manager.
  * 
  * @param assets  Asset manager state
  */
@@ -288,8 +289,8 @@ int16_t retro_vram_assets_load_sheet(vram_assets_t *assets,
                                       const vram_sheet_def_t *sheet);
 
 /**
- * Unload a sheet from VRAM (decrease ref count).
- * Sheet is evicted when ref_count reaches 0.
+ * Release one reference to a sheet.
+ * This does not mark the sheet unloaded or reclaim its allocation.
  * 
  * @param assets  Asset manager state
  * @param sheet   Sheet definition to unload
@@ -299,8 +300,8 @@ vram_error_t retro_vram_assets_unload_sheet(vram_assets_t *assets,
                                              const vram_sheet_def_t *sheet);
 
 /**
- * Force evict a sheet from VRAM (ignores ref count).
- * Use with caution - may cause rendering artifacts.
+ * Mark a sheet unloaded (ignores ref count).
+ * This does not reclaim its allocation; reset the manager to rewind regions.
  * 
  * @param assets  Asset manager state
  * @param sheet   Sheet definition to evict
@@ -373,7 +374,8 @@ void retro_vram_assets_touch(vram_assets_t *assets,
  *============================================================================*/
 
 /**
- * Allocate a scratch slot for background saving.
+ * Allocate a scratch slot for background saving (aligned sprites, 4 bytes/row).
+ * Use this for sprites that are always 16-pixel aligned (no x_offset).
  * 
  * @param assets  Asset manager state
  * @param size    Size of scratch slot (must match sprite size)
@@ -381,6 +383,18 @@ void retro_vram_assets_touch(vram_assets_t *assets,
  */
 uint16_t retro_vram_assets_alloc_scratch(vram_assets_t *assets,
                                           vram_asset_size_t size);
+
+/**
+ * Allocate a scratch slot for precise sprites (5 bytes/row for 16x16).
+ * Use this for sprites with x_offset (sub-pixel positioning).
+ * The extra byte handles pel pan overflow when sprite isn't 16-pixel aligned.
+ *
+ * @param assets  Asset manager state
+ * @param size    Size of scratch slot (only VRAM_SIZE_16x16 supported)
+ * @return        VRAM offset, or 0xFFFF if full
+ */
+uint16_t retro_vram_assets_alloc_scratch_precise(vram_assets_t *assets,
+                                                  vram_asset_size_t size);
 
 /**
  * Free a scratch slot.
@@ -406,21 +420,21 @@ void retro_vram_assets_reset_scratch(vram_assets_t *assets);
  *============================================================================*/
 
 /**
- * Called when level changes. Automatically:
- * - Unloads sheets not needed by new level
- * - Loads sheets required by new level
+ * Mark loaded sheets not used by the new level as unloaded.
+ * This does not load incoming sheets or reclaim allocation space.
  * 
  * @param assets    Asset manager state
  * @param old_level Previous level ID (0xFF for none)
  * @param new_level New level ID
- * @return          Number of sheets loaded/unloaded, or error
+ * @return          Number of sheets marked unloaded
  */
 int retro_vram_assets_on_level_change(vram_assets_t *assets,
                                        uint8_t old_level,
                                        uint8_t new_level);
 
 /**
- * Register a sheet for automatic level-based loading.
+ * Reserved for future automatic level-based loading.
+ * The current implementation does not register or modify the sheet.
  * 
  * @param assets     Asset manager state
  * @param sheet      Sheet definition
@@ -435,7 +449,8 @@ void retro_vram_assets_bind_to_level(vram_assets_t *assets,
  *============================================================================*/
 
 /**
- * Call once per frame to update LRU counters.
+ * Advance the frame counter used by sheet timestamps.
+ * Automatic LRU eviction is not implemented.
  * 
  * @param assets  Asset manager state
  */

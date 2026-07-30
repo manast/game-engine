@@ -164,6 +164,84 @@ retro_modex_error_t retro_modex_init(uint16_t height, retro_modex_state_t *state
     return RETRO_MODEX_OK;
 }
 
+retro_modex_error_t retro_modex_init_ex(uint16_t height, uint16_t stride, retro_modex_state_t *state)
+{
+    union REGS regs;
+    
+    if (height != 200 && height != 240) {
+        return RETRO_MODEX_ERROR_INVALID_HEIGHT;
+    }
+    
+    /* Start with standard Mode 13h (320x200x256, linear) */
+    regs.w.ax = 0x0013;
+    int86(0x10, &regs, &regs);
+    
+    /* Convert to Mode X (unchained, planar) */
+    
+    /* Turn off Chain-4 in Sequencer Memory Mode register */
+    outp(VGA_SEQ_INDEX, VGA_SEQ_MEMORY);
+    outp(VGA_SEQ_DATA, 0x06);  /* Disable Chain-4, enable extended memory */
+    
+    /* CRITICAL: Turn off odd/even mode in Graphics Controller */
+    outp(VGA_GC_INDEX, VGA_GC_MODE);
+    outp(VGA_GC_DATA, 0x40);   /* Bit 6=1 (256-color shift), Write/Read Mode 0 */
+    outp(VGA_GC_INDEX, VGA_GC_MISC);
+    outp(VGA_GC_DATA, 0x05);   /* Map A000-BFFF, disable odd/even, disable chain */
+    
+    /* Turn off doubleword mode in CRTC Underline Location - CRITICAL for wide stride! */
+    outp(VGA_CRTC_INDEX, VGA_CRTC_UNDERLINE);
+    outp(VGA_CRTC_DATA, 0x00);
+    
+    /* Turn on byte mode in CRTC Mode Control - CRITICAL for correct addressing! */
+    outp(VGA_CRTC_INDEX, VGA_CRTC_MODE);
+    outp(VGA_CRTC_DATA, 0xE3);
+    
+    /* Set custom stride (CRTC Offset register stores stride/2) */
+    outp(VGA_CRTC_INDEX, 0x13);
+    outp(VGA_CRTC_DATA, stride / 2);
+    
+    /* Clear all of VRAM (256KB) */
+    select_write_planes(0x0F);  /* All 4 planes */
+    _fmemset(g_vram, 0, 0xFFFF);
+    
+    if (height == 240) {
+        /* Reprogram CRTC for 240 lines */
+        uint8_t misc = inp(VGA_MISC_READ);
+        outp(VGA_MISC_WRITE, (misc & 0x3F) | 0xC0);  /* 480 scanlines */
+        
+        outp(VGA_CRTC_INDEX, 0x06); outp(VGA_CRTC_DATA, 0x0D);  /* V Total */
+        outp(VGA_CRTC_INDEX, 0x07); outp(VGA_CRTC_DATA, 0x3E);  /* Overflow */
+        outp(VGA_CRTC_INDEX, 0x09); outp(VGA_CRTC_DATA, 0x41);  /* Max Scanline */
+        outp(VGA_CRTC_INDEX, 0x10); outp(VGA_CRTC_DATA, 0xEA);  /* V Retrace Start */
+        outp(VGA_CRTC_INDEX, 0x11); outp(VGA_CRTC_DATA, 0xAC);  /* V Retrace End */
+        outp(VGA_CRTC_INDEX, 0x12); outp(VGA_CRTC_DATA, 0xDF);  /* V Display End */
+        outp(VGA_CRTC_INDEX, 0x15); outp(VGA_CRTC_DATA, 0xE7);  /* V Blank Start */
+        outp(VGA_CRTC_INDEX, 0x16); outp(VGA_CRTC_DATA, 0x06);  /* V Blank End */
+    }
+    
+    /* Initialize state with custom stride values */
+    g_state.height = height;
+    
+    /* For wide stride modes, page management is typically handled by the caller,
+     * so we set minimal state. Cache starts after one page (stride * height). */
+    g_state.page_size = stride * height;
+    g_state.visible_page = 0;
+    g_state.draw_page = 0;  /* Single-page by default; caller manages pages */
+    g_state.cache_base = stride * height;
+    g_state.cache_size = 0xFFFF - g_state.cache_base;
+    g_state.cache_used = 0;
+    g_state.sprite_count = 0;
+    
+    /* Clear sprite table */
+    _fmemset(g_sprites, 0, sizeof(g_sprites));
+    
+    if (state) {
+        *state = g_state;
+    }
+    
+    return RETRO_MODEX_OK;
+}
+
 void retro_modex_shutdown(void)
 {
     union REGS regs;
@@ -216,8 +294,15 @@ void retro_modex_flip_nosync(void)
 
 void retro_modex_flip(void)
 {
-    retro_modex_wait_vblank();
-    retro_modex_flip_nosync();
+    uint16_t temp;
+    
+    /* Use the shared flip function with correct CRTC latching timing */
+    retro_vga_flip_to_page(g_state.draw_page);
+    
+    /* Swap the page pointers - the display is now showing the old draw_page */
+    temp = g_state.visible_page;
+    g_state.visible_page = g_state.draw_page;
+    g_state.draw_page = temp;
 }
 
 void retro_modex_clear(uint8_t color)

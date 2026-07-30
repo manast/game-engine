@@ -8,9 +8,9 @@ Mode 0Dh which provides only 16 colors but faster tile operations.
 
 ## Design Principles
 
-### 1. No Double Buffering - Race the Beam
+### 1. Render Schedules
 
-Like the VGA 16-color engine, Mode X does NOT use double buffering. Instead:
+The single-buffer frame subsystem races the beam:
 
 1. Wait for VBLANK start
 2. Apply scroll registers (CRTC Start Address + Pel Pan)
@@ -20,6 +20,11 @@ Like the VGA 16-color engine, Mode X does NOT use double buffering. Instead:
 6. Stream tiles (safe - new tiles are off-screen)
 
 This saves ~64KB VRAM (no second page needed in Mode X).
+
+The page-aware vertical-scroller demos use two narrow page regions in the
+256-byte stride. They finish all work on the hidden page, then latch its CRTC
+address during VBLANK. In both schedules, tile transfers and RAM-sprite
+transfers remain independent.
 
 ### 2. Horizontal Mirroring for Seamless Scroll
 
@@ -67,8 +72,8 @@ Each Scanline (168 bytes):
        │                                          │
        │ Each row: 84 primary + 84 mirror         │
 0x8340 ├──────────────────────────────────────────┤
-       │ SPRITE SCRATCH (Background Saves)        │
-       │ ~12KB for sprite background restore      │
+    │ OPTIONAL VRAM SPRITE SCRATCH              │
+    │ Only for VRAM-backed sprite paths         │
        │                                          │
        │ Each 16×16 sprite = 64 bytes             │
        │ Can store ~190 backgrounds               │
@@ -80,6 +85,53 @@ Each Scanline (168 bytes):
        │ Can cache ~320 tiles/sprites             │
 0xFFFF └──────────────────────────────────────────┘
 ```
+
+### VRAM-Resident Logical Tile Animation
+
+The tilemap can bind a logical tile index to an allocator-owned VRAM strip.
+This is useful for star phases, machinery, doors, hazards, and map-bound ground
+enemies such as turrets. Frame pixels remain in VRAM; an update only changes
+the source offset and marks that logical tile dirty on both render pages.
+
+Two strip layouts are supported:
+
+| Use | Frame byte stride | Allocation example |
+|-----|-------------------|--------------------|
+| One-pixel vertical phases | `screen_stride` | `4 x 32` duplicated tile |
+| Full 16x16 frames, side-by-side | `4` | `(frame_count * 4) x 16` |
+| Full 16x16 frames, vertically stacked | `16 * screen_stride` | `4 x (frame_count * 16)` |
+
+Use `retro_modex_tilemap_add_tile_animation()` for scanline phases and
+`retro_modex_tilemap_add_tile_animation_strided()` for arbitrary frame strips.
+Every map cell using the same logical tile index animates in lockstep. Assign a
+separate logical tile index when a ground unit needs independent visual state;
+use the entity/collision systems as usual for independently moving or killable
+gameplay objects.
+
+Sprite pixel storage and background storage are independent. A sprite may keep
+its pixels in RAM while saving each page's background in a strided `5 x 16`
+VRAM slot. Write Mode 1 then transfers all four planes together. Use a separate
+slot for each display page and retain the 320-byte far-RAM backend only when
+the VRAM sideband cannot hold the required pool.
+
+```c
+retro_sprite_batch_execute_restore_ram(&batch); /* Optional RAM fallback */
+
+modex_set_write_mode_1();
+retro_sprite_batch_execute_restore_no_mode(&batch);
+retro_modex_tilemap_stream_tiles_page_no_mode(&tilemap, page, &pageflip);
+retro_modex_tilemap_redraw_animated_page_no_mode(&tilemap, page, &pageflip);
+retro_sprite_batch_execute_save_no_mode(&batch);
+modex_restore_write_mode_0();
+
+retro_sprite_batch_execute_save_ram(&batch);    /* Optional RAM fallback */
+retro_sprite_batch_execute_draw(&batch);
+```
+
+This gives one transition into Write Mode 1 and one transition back to Write
+Mode 0 per frame. Sprite background transfers, tile streaming, and animated
+cell redraws share that latch-copy window; RAM sprite pixels are still drawn
+with four plane-batched destination passes.
 
 ## Subsystem Hierarchy
 
@@ -112,43 +164,34 @@ Each Scanline (168 bytes):
 └─────────────────────────┘     └─────────────────────────┘
 ```
 
-## Frame Timing
+## Frame Timing (Page-Aware Vertical Scroller)
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ VBLANK PERIOD (~1.3ms at 70Hz)                                          │
+│ DISPLAY PERIOD: BUILD THE HIDDEN PAGE                                   │
 │ ┌─────────────────────────────────────────────────────────────────────┐ │
-│ │ 1. Apply scroll registers (CRTC 0x0C/0x0D + AC 0x13)               │ │
-│ │    MUST be during VBLANK or causes tearing!                         │ │
+│ │ 1. Process input and update gameplay                               │ │
+│ │    Submit all visible sprite parts to the RAM batch                 │ │
 │ └─────────────────────────────────────────────────────────────────────┘ │
 │ ┌─────────────────────────────────────────────────────────────────────┐ │
-│ │ 2. Restore sprite backgrounds (Y-sorted, top→bottom)               │ │
-│ │    Write Mode 1: scratch VRAM → screen                              │ │
+│ │ 2. Restore RAM sprite backgrounds                                  │ │
+│ │    Write Mode 0: system RAM -> hidden page VRAM                     │ │
 │ └─────────────────────────────────────────────────────────────────────┘ │
 │ ┌─────────────────────────────────────────────────────────────────────┐ │
-│ │ 3. Save new sprite backgrounds (Y-sorted, top→bottom)              │ │
-│ │    Write Mode 1: screen → scratch VRAM                              │ │
+│ │ 3. Stream/redraw tiles in one Write Mode 1 window                  │ │
+│ │    VRAM cache -> hidden page VRAM via VGA latches                   │ │
 │ └─────────────────────────────────────────────────────────────────────┘ │
 │ ┌─────────────────────────────────────────────────────────────────────┐ │
-│ │ 4. Draw sprites (Y-sorted, top→bottom)                             │ │
-│ │    Racing the beam - must finish row before beam reaches it         │ │
+│ │ 4. Save backgrounds, then draw sprites                             │ │
+│ │    VRAM -> RAM capture; RAM -> VRAM plane-batched draw              │ │
 │ └─────────────────────────────────────────────────────────────────────┘ │
 └─────────────────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ DISPLAY PERIOD (~15.4ms)                                                │
+│ VBLANK PERIOD                                                           │
 │ ┌─────────────────────────────────────────────────────────────────────┐ │
-│ │ 5. Process input (keyboard, joystick)                              │ │
-│ └─────────────────────────────────────────────────────────────────────┘ │
-│ ┌─────────────────────────────────────────────────────────────────────┐ │
-│ │ 6. Update game logic (player, enemies, physics)                    │ │
-│ └─────────────────────────────────────────────────────────────────────┘ │
-│ ┌─────────────────────────────────────────────────────────────────────┐ │
-│ │ 7. Stream tiles (SAFE - new tiles are off-screen until next frame) │ │
-│ │    Uses while loops for multi-tile jumps during fast scroll/teleport│ │
-│ └─────────────────────────────────────────────────────────────────────┘ │
-│ ┌─────────────────────────────────────────────────────────────────────┐ │
-│ │ 8. Sort sprites by Y for next frame                                │ │
+│ │ 5. Latch the completed page and scroll registers                   │ │
+│ │    retro_pageflip_flip() waits for VBLANK before CRTC writes        │ │
 │ └─────────────────────────────────────────────────────────────────────┘ │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
@@ -254,18 +297,19 @@ Same pattern for vertical scrolling with `prev_tile_y` and `prev_bottom_tile`.
 
 ### Stub (needs ASM) ⏳
 
-- [ ] Sprite masked blit for Mode X
-- [ ] Background save routine (screen → scratch)
-- [ ] Background restore routine (scratch → screen)
-- [ ] Sprite cache management
+- [x] RAM and VRAM sprite batch paths
+- [x] VRAM-to-RAM background save for RAM sprites
+- [x] RAM-to-VRAM background restore for RAM sprites
+- [x] Write Mode 1 VRAM backgrounds for RAM-pixel sprites
+- [x] Sprite cache management
 
 ### Future Enhancements 🔮
 
-- [ ] Vertical scroller mode (shmups)
-- [ ] Composite sprites (32×32, 48×48 from 16×16 tiles)
+- [x] Vertical scroller mode (shmups)
+- [x] Composite sprites from 16x16 parts
 - [ ] Opaque vs masked sprite selection
 - [ ] Parallax scrolling layers
-- [ ] Palette cycling during VBLANK
+- [x] Palette cycling during VBLANK
 
 ## Key Insights
 
@@ -312,9 +356,9 @@ Insertion sort is optimal because:
 When drawing new tile columns, MUST draw to both regions:
 ```c
 /* Primary region */
-modex_blit_column(dest_primary, ...);
+modex_blit_column(dest_primary, col_tile_offsets, num_tiles, SCREEN_STRIDE);
 /* Mirror region (+84 bytes) */
-modex_blit_column(dest_primary + 84, ...);
+modex_blit_column(dest_primary + 84, col_tile_offsets, num_tiles, SCREEN_STRIDE);
 ```
 
 ### 2. Wrong Pel Pan Calculation

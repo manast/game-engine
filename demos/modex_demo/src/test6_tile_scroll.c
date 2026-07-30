@@ -13,15 +13,11 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdint.h>
+#include "retro/vga.h"
 
-/* VGA Ports */
-#define VGA_SEQ_INDEX     0x3C4
-#define VGA_SEQ_DATA      0x3C5
+/* VGA Ports (aliases not in retro/vga.h) */
 #define VGA_GC_INDEX      0x3CE
 #define VGA_GC_DATA       0x3CF
-#define VGA_CRTC_INDEX    0x3D4
-#define VGA_CRTC_DATA     0x3D5
-#define VGA_INPUT_STATUS  0x3DA
 
 /* Mode X constants - doubled from VGA 16-color because 4 bytes/tile vs 2 */
 #define LOGICAL_STRIDE   168     /* 21 tiles × 4 bytes × 2 (mirroring) */
@@ -272,36 +268,17 @@ static void modex_shutdown(void)
 
 static void wait_vblank(void)
 {
-    while (inp(VGA_INPUT_STATUS) & 0x08);
-    while (!(inp(VGA_INPUT_STATUS) & 0x08));
+    while (inp(VGA_INPUT_STATUS_1) & 0x08);
+    while (!(inp(VGA_INPUT_STATUS_1) & 0x08));
 }
 
 /* 
- * Set scroll registers - SAME as VGA 16-color retro_vga_set_scroll()
- * except pel_pan mask is 0x03 (4 pixels) instead of 0x07 (8 pixels)
+ * Set scroll registers - delegates to centralized engine API.
+ * pel_pan is 0-3 logical pixel offset.
  */
 static void set_scroll_regs(uint16_t start_addr, uint8_t pel_pan)
 {
-    _disable();
-    
-    /* Write high byte first */
-    outp(VGA_CRTC_INDEX, 0x0C);
-    outp(VGA_CRTC_DATA, (uint8_t)(start_addr >> 8));
-    
-    /* Wait for horizontal retrace */
-    while ((inp(VGA_INPUT_STATUS) & 0x01) != 0);
-    while ((inp(VGA_INPUT_STATUS) & 0x01) == 0);
-    
-    /* Write low byte during hblank */
-    outp(VGA_CRTC_INDEX, 0x0D);
-    outp(VGA_CRTC_DATA, (uint8_t)(start_addr & 0xFF));
-    
-    /* Set pixel pan (AC 0x13) - Mode X: 0-3 */
-    inp(VGA_INPUT_STATUS);
-    outp(0x3C0, 0x13 | 0x20);
-    outp(0x3C0, pel_pan & 0x03);
-    
-    _enable();
+    retro_vga_set_scroll_modex(start_addr, pel_pan);
 }
 
 /* ===== TILE UPLOAD (Mode X format) ===== */

@@ -107,6 +107,20 @@ typedef struct {
 retro_modex_error_t retro_modex_init(uint16_t height, retro_modex_state_t *state);
 
 /*
+ * Initialize Mode X with custom stride (extended version)
+ * 
+ * Use this for wide-stride scrolling modes (e.g., stride 256 for vertical shooters
+ * with dual pages and interleaved cache).
+ * 
+ * @param height    200 or 240
+ * @param stride    VRAM stride in bytes (80, 128, 256, etc.)
+ *                  CRTC will be set to stride/2.
+ * @param state     Output: engine state information (optional, can be NULL)
+ * @return          Error code
+ */
+retro_modex_error_t retro_modex_init_ex(uint16_t height, uint16_t stride, retro_modex_state_t *state);
+
+/*
  * Shutdown Mode X and return to text mode
  */
 void retro_modex_shutdown(void);

@@ -18,6 +18,7 @@
 #define RETRO_MODEX_BLIT_H
 
 #include <stdint.h>
+#include "retro/modex_band_scroller.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -33,10 +34,31 @@ extern "C" {
  * Pragma aux declarations for Watcom - forces stack-based calling.
  * MUST match the symbol names exported by tile_blit.asm.
  */
+#ifdef __WATCOMC__
 #pragma aux modex_blit_tile parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_blit_row parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_blit_column parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_blit_tile_interleaved parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_blit_row_interleaved parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_blit_column_interleaved parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_blit_tile_interleaved_no_mode parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_blit_row_interleaved_no_mode parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_blit_column_interleaved_no_mode parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_batch_copy_tiles_interleaved_no_mode parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_batch_redraw_tiles parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_batch_redraw_tiles_quad parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_band_shift_batch parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_band_stream_edges_batch parm caller [] modify [ax bx cx dx si di es ds]
+#endif
+
+/* Descriptor-driven primitives used by retro_modex_band_scroller_apply(). */
+void modex_band_shift_batch(
+    const retro_modex_band_shift_desc_t __far *descriptors,
+    uint16_t count, uint16_t screen_stride);
+
+void modex_band_stream_edges_batch(
+    const retro_modex_band_edge_desc_t __far *descriptors,
+    uint16_t count, uint16_t screen_stride);
 
 /*
  * Copy a 16×16 tile from VRAM cache to screen using Write Mode 1.
@@ -64,6 +86,11 @@ void modex_blit_tile(uint16_t dest_offset, uint16_t src_offset,
  */
 void modex_blit_tile_interleaved(uint16_t dest_offset, uint16_t src_offset,
                                  uint16_t stride);
+
+/* No-mode variant; caller must enable Write Mode 1 and all planes. */
+void modex_blit_tile_interleaved_no_mode(uint16_t dest_offset,
+                                         uint16_t src_offset,
+                                         uint16_t stride);
 
 /*
  * Copy a horizontal row of tiles (for vertical scrolling new rows).
@@ -96,6 +123,109 @@ void modex_blit_column(uint16_t dest_offset,
                        const uint16_t __far *tile_offsets,
                        uint16_t num_tiles,
                        uint16_t dst_stride);
+
+/*
+ * Copy a horizontal row of tiles from INTERLEAVED cache.
+ *
+ * Like modex_blit_row, but source tiles use screen stride (not packed).
+ * Tiles advance left-to-right by 4 bytes each.
+ *
+ * @param dest_offset   VRAM offset for first tile position
+ * @param tile_offsets  Far pointer to array of VRAM offsets for source tiles
+ * @param num_tiles     Number of tiles to draw
+ * @param stride        Bytes per scanline (same for source AND destination)
+ */
+void modex_blit_row_interleaved(uint16_t dest_offset,
+                                const uint16_t __far *tile_offsets,
+                                uint16_t num_tiles,
+                                uint16_t stride);
+
+/* No-mode variant; caller must enable Write Mode 1 and all planes. */
+void modex_blit_row_interleaved_no_mode(
+    uint16_t dest_offset,
+    const uint16_t __far *tile_offsets,
+    uint16_t num_tiles,
+    uint16_t stride);
+
+/*
+ * Copy a vertical column of tiles from INTERLEAVED cache.
+ *
+ * Like modex_blit_column, but source tiles use screen stride (not packed).
+ * Tiles advance top-to-bottom by (stride × 16) bytes each.
+ *
+ * @param dest_offset   VRAM offset for first tile position
+ * @param tile_offsets  Far pointer to array of VRAM offsets for source tiles
+ * @param num_tiles     Number of tiles to draw
+ * @param stride        Bytes per scanline (same for source AND destination)
+ */
+void modex_blit_column_interleaved(uint16_t dest_offset,
+                                   const uint16_t __far *tile_offsets,
+                                   uint16_t num_tiles,
+                                   uint16_t stride);
+
+/* No-mode variant; caller must enable Write Mode 1 and all planes. */
+void modex_blit_column_interleaved_no_mode(
+    uint16_t dest_offset,
+    const uint16_t __far *tile_offsets,
+    uint16_t num_tiles,
+    uint16_t stride);
+
+typedef struct {
+    uint16_t dest_vram;
+    uint16_t src_vram;
+} modex_tile_copy_desc_t;
+
+/*
+ * Copy scattered 16x16 tiles from an interleaved VRAM cache.
+ *
+ * PRE-CONDITION: Write Mode 1 and all four planes must already be enabled.
+ * The routine performs no VGA register writes. Each 16-row copy is fully
+ * unrolled; descriptors, count, and stride adjustment stay register-resident.
+ */
+void modex_batch_copy_tiles_interleaved_no_mode(
+    const modex_tile_copy_desc_t __far *descriptors,
+    uint16_t count,
+    uint16_t stride);
+
+/*
+ * BATCH TILE REDRAW FOR SPRITE ERASURE (REPLACES SAVE/RESTORE)
+ *
+ * This is ~4x faster than save_bg + restore_bg because it eliminates
+ * ALL VRAM reads. VGA VRAM reads are 4-10x slower than writes!
+ *
+ * Instead of: save_bg (read+write) → restore_bg (read+write) → draw_sprite
+ * Do:         redraw_tiles (write only!) → draw_sprite
+ *
+ * Descriptor format (8 bytes per sprite):
+ *   word: screen_dest    - Where to draw tile 1 on screen
+ *   word: tile_src       - Tile 1 cache address
+ *   word: screen_dest2   - Tile 2 dest (or 0xFFFF if not needed)
+ *   word: tile_src2      - Tile 2 source
+ *
+ * @param descriptors   Far pointer to descriptor array
+ * @param count         Number of sprites to erase
+ * @param stride        Screen stride (bytes per scanline)
+ */
+void modex_batch_redraw_tiles(
+    const uint16_t __far *descriptors,
+    uint16_t count,
+    uint16_t stride);
+
+/*
+ * QUAD TILE REDRAW - For sprites spanning 2×2 tiles.
+ *
+ * Descriptor format (16 bytes per sprite):
+ *   word[4]: screen_dest[4]  - 4 tile destinations (row-major)
+ *   word[4]: tile_src[4]     - 4 tile sources (0xFFFF to skip)
+ *
+ * @param descriptors   Far pointer to descriptor array
+ * @param count         Number of sprites to erase
+ * @param stride        Screen stride
+ */
+void modex_batch_redraw_tiles_quad(
+    const uint16_t __far *descriptors,
+    uint16_t count,
+    uint16_t stride);
 
 #ifdef __cplusplus
 }

@@ -114,8 +114,8 @@ _retro_font_blit_char_wm3:
     mov ax, 0x0000 | VGA_GC_DATA_ROTATE
     out dx, ax
     
-    ; Write Mode 3
-    mov ax, 0x0300 | VGA_GC_MODE
+    ; Write Mode 3 + bit 6 (256-color shift, required for Mode X)
+    mov ax, 0x4300 | VGA_GC_MODE
     out dx, ax
     
     ; Bit Mask = 0xFF (font byte will AND with this)
@@ -145,11 +145,11 @@ _retro_font_blit_char_wm3:
     
     loop .row_loop
     
-    ; Restore VGA state: Write Mode 0, disable Set/Reset
+    ; Restore VGA state: Write Mode 0 + bit 6, disable Set/Reset
     mov dx, VGA_GC_INDEX
     
-    ; Write Mode 0
-    mov ax, 0x0000 | VGA_GC_MODE
+    ; Write Mode 0 + bit 6 (preserve 256-color shift for Mode X)
+    mov ax, 0x4000 | VGA_GC_MODE
     out dx, ax
     
     ; Disable Set/Reset
@@ -231,9 +231,9 @@ _retro_font_blit_char_opaque:
     xor cx, cx
     mov cl, [bp+12]
     
-    ; Setup VGA for Write Mode 2
+    ; Setup VGA for Write Mode 2 + bit 6 (256-color shift for Mode X)
     mov dx, VGA_GC_INDEX
-    mov ax, 0x0200 | VGA_GC_MODE    ; Write Mode 2
+    mov ax, 0x4200 | VGA_GC_MODE    ; Write Mode 2 + bit 6
     out dx, ax
     
     ; Enable all planes
@@ -290,7 +290,7 @@ _retro_font_blit_char_opaque:
     
     ; Restore VGA state
     mov dx, VGA_GC_INDEX
-    mov ax, 0x0000 | VGA_GC_MODE    ; Write Mode 0
+    mov ax, 0x4000 | VGA_GC_MODE    ; Write Mode 0 + bit 6
     out dx, ax
     mov ax, 0xFF00 | VGA_BIT_MASK   ; Bit Mask = 0xFF
     out dx, ax
@@ -378,8 +378,8 @@ _retro_font_blit_string_wm3:
     mov ax, 0x0000 | VGA_GC_DATA_ROTATE
     out dx, ax
     
-    ; Write Mode 3
-    mov ax, 0x0300 | VGA_GC_MODE
+    ; Write Mode 3 + bit 6 (Mode X)
+    mov ax, 0x4300 | VGA_GC_MODE
     out dx, ax
     
     ; Bit Mask = 0xFF
@@ -528,7 +528,7 @@ _retro_font_blit_string_wm3:
 .done:
     ; Restore VGA state
     mov dx, VGA_GC_INDEX
-    mov ax, 0x0000 | VGA_GC_MODE
+    mov ax, 0x4000 | VGA_GC_MODE
     out dx, ax
     mov ax, 0x0000 | VGA_GC_ENABLE_SR
     out dx, ax
@@ -631,8 +631,8 @@ _retro_font_blit_string_wm3_vram:
     mov ax, 0x0000 | VGA_GC_DATA_ROTATE
     out dx, ax
     
-    ; Write Mode 3
-    mov ax, 0x0300 | VGA_GC_MODE
+    ; Write Mode 3 + bit 6 (Mode X)
+    mov ax, 0x4300 | VGA_GC_MODE
     out dx, ax
     
     ; Bit Mask = 0xFF
@@ -788,7 +788,7 @@ _retro_font_blit_string_wm3_vram:
 .vram_done:
     ; Restore VGA state
     mov dx, VGA_GC_INDEX
-    mov ax, 0x0000 | VGA_GC_MODE
+    mov ax, 0x4000 | VGA_GC_MODE
     out dx, ax
     mov ax, 0x0000 | VGA_GC_ENABLE_SR
     out dx, ax

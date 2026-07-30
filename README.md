@@ -1,86 +1,164 @@
+# Retro Game Engine
 
-# Retro Game Engine for MSDOS.
+A 16-bit DOS game engine for building 2D VGA games in C. It targets
+8086-compatible code with Open Watcom, uses Mode X hardware scrolling and
+page-aware sprite rendering, and includes gameplay, asset, and audio systems
+for complete games.
 
-## Description
+The repository bundles Open Watcom v2. Install NASM to rebuild assembly modules
+and use DOSBox-X, DOSBox, or compatible hardware to run the generated DOS
+executables.
 
-This is a modern game engine designed to create 2D retro-style games for the MSDOS
-platform. It provides efficient rendering, input handling, and sound capabilities to bring classic gaming experiences for older hardware such as the Intel 286, 386 and 486 processors and VGA graphics.
+## Start Here
 
-## Features
-
-- **2D Graphics Rendering**: 
-  - sprite-based graphics with hardware acceleration for smooth animations and
-  collision detection.
-  - tiled based backgrounds for efficient memory usage.
-  - hardware scrolling support.
-  - palette manipulation for dynamic color effects.
-  - copper support for enhanced 64 color per frame on 16 color modes.
-
-
-## Toolchain
-
-The engine is built using the Open Watcom C/C++ compiler, which is well-suited for
-MSDOS development. The toolchain includes various utilities for building, debugging,
-and optimizing games for the MSDOS platform.
-
-Low level assembly routines written in Netwide Assembler (NASM) are used for performance-critical sections of the engine, ensuring that games run smoothly even on older hardware.
-
-## Directory Layout
-
-- `engine/include` – Public headers for engine subsystems (sprite cache, engine core, etc.).
-- `engine/include/retro/sprite_sheet.h` – Sprite-sheet metadata helpers for grouping animation frames.
-- `engine/src` – ANSI C implementations that wrap VGA access and coordinate caching.
-- `engine/asm` – NASM sources for the cycle-critical routines (currently the masked blitter stub).
-- `demos/sprite_demo` – Minimal DOS test harness that links against the engine library.
-- `build/bin|lib|obj` – Generated artifacts created by `wmake`.
-- `SPRITE-ENGINE.md` – Design notes that guide the sprite subsystem optimization plan.
-
-## Building
-
-We rely on the Open Watcom `wmake` toolchain. The top-level `makefile` orchestrates both the static library and the demo executables.
+From the repository root:
 
 ```bash
-wmake           # builds the engine library and the sprite demo
-wmake engine    # library only
-wmake sprite_demo
-wmake clean
+./build.sh starter
+./build.sh tests
 ```
 
-Artifacts land in `build/lib` (e.g., `retro_sprite.lib`) and `build/bin` (e.g., `sprite_demo.exe`). Run the demos with DOSBox or real hardware:
+This produces the engine library and a minimal movable-rectangle game:
+
+```text
+build/lib/retro_sprite.lib
+build/bin/starter.exe
+```
+
+Run it with DOSBox-X:
 
 ```bash
-dosbox build/bin/sprite_demo.exe
+dosbox-x -c "mount c build/bin" -c "c:" -c "starter.exe"
 ```
 
-## Sprite Sheets
+On macOS, a typical application-bundle invocation is:
 
-Modern retro projects still rely on batching multiple animation frames into sprite sheets so assets can be preprocessed and uploaded in chunks. The `retro/sprite_sheet.h` helpers provide a thin abstraction over contiguous planar data: describe the source sheet once, request descriptors for individual frames, then stage them through the cache with `retro_sprite_cache_stage_sheet_frame()`. The `sprite_demo` test now shows two frames from the same sheet rendered side-by-side, which doubles as a template for plugging real production art into the pipeline.
+```bash
+"/Applications/dosbox-x.app/Contents/MacOS/dosbox-x" \
+  -c "mount c $PWD/build/bin" \
+  -c "c:" \
+  -c "starter.exe"
+```
 
-### How to setup the development environment
+Use the arrow keys to move and Escape to exit. The starter source and makefile
+are under [demos/starter_game](demos/starter_game/).
 
-#### MacOS M1/M2
+## Documentation
 
-1. Install Homebrew if you haven't already:
-   ```bash
-   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-   ```
+| Goal | Read |
+|------|------|
+| Build and run the first program | [Quick Start](docs/QUICK_START.md) |
+| Create a complete game | [Game Authoring Guide](docs/GAME_AUTHORING_GUIDE.md) |
+| Choose a source demo | [Demo Guide](docs/DEMO_GUIDE.md) |
+| Browse every subsystem | [Documentation Index](docs/README.md) |
+| Understand the engine design | [Architecture](docs/ARCHITECTURE.md) |
+| Convert PNG assets | [Asset Tools](tools/README.md) |
 
-2. Install Open Watcom:
-   ```bash
-    brew install open-watcom
-    ```
+Public headers in [engine/include/retro](engine/include/retro/) are the API
+authority. The owning demo is the authority for frame order and VRAM layout.
 
-3. Install Netwide Assembler (NASM):
-   ```bash
-    brew install nasm
-    ```
+## What Is Included
 
-4. Build the engine using wmake from Open Watcom:
-   ```bash
-   wmake
-   ```
+- Mode X graphics at 320x200 or 320x240 with indexed VGA palettes
+- Horizontal mirrored scrolling and wide-stride vertical scrolling
+- Single-page raster-aware, full page-flip, and hybrid split-screen rendering
+- Masked, COLOR0-transparent, opaque, RAM, and VRAM sprite paths
+- Batched background restore, save, and draw operations
+- Tilemaps, animation, composite actors, camera, and viewport systems
+- AABB, tile, spatial-grid, and shooter-oriented collision systems
+- Static projectile, enemy, path, power-up, entity, and level systems
+- Bitmap fonts, fixed HUD regions, palette cycles, fades, and flashes
+- RAD and A2M OPL music plus MOD and Sound Blaster sample playback
+- PNG conversion, VRAM allocation, host tests, DOS smoke tests, and benchmarks
 
-5. Run any of the demo programs (starting with the sprite demo) under DOSBox:
-   ```bash
-   dosbox build/bin/sprite_demo.exe
-   ```
+## Rendering Architectures
+
+Rendering is selected per game. No one architecture is mandatory.
+
+| Architecture | Good fit | Reference |
+|--------------|----------|-----------|
+| Static two-page Mode X | Puzzle, board, and simple arcade games | [starter main](demos/starter_game/src/main.c) |
+| Single-page horizontal scroll | Platformers and metroidvanias | [tilemap test](demos/modex_demo/src/test_tilemap.c) |
+| Single-page vertical scroll | Shoot 'em ups with a large interleaved cache | [shmup2](demos/modex_demo/src/shmup_demo2.c) |
+| Full page flip | Dense action and overlapping actors | [1942 demo](demos/modex_demo/src/demo_1942.c) |
+| Hybrid page flip and split | Parallax playfields with a fixed HUD | [parallax demo](demos/modex_demo/src/parallax_demo.c) |
+
+Changing architecture means recalculating page, scroll-buffer, cache, scratch,
+split, and per-page sprite ownership. Preserve the reference loop order until
+the replacement layout has been measured and validated in DOS.
+
+## Parallax Showcase
+
+Build the horizontal parallax technical demo with:
+
+```bash
+./build.sh parallax
+```
+
+It combines sparse cloud tiles, seven independently moving cloud sprites, a
+2-pixel 136-line hardware-scrolled tilemap, four software-shifted bands
+averaging 4/6/8/10 pixels, and a fixed 16-pixel HUD in a VGA split-screen
+region. The upper playfield is page-flipped while Line Compare restarts the
+lower region at a fixed VRAM address.
+
+See [Parallax Demo](docs/PARALLAX_DEMO.md) for the measured VRAM layout and
+frame timing, and [Mode X Band Scroller](docs/MODEX_BAND_SCROLLER.md) for the
+reusable one-to-four-band API.
+
+## Repository Layout
+
+| Path | Purpose |
+|------|---------|
+| [engine/include/retro](engine/include/retro/) | Public C APIs |
+| [engine/src](engine/src/) | C implementations |
+| [engine/asm](engine/asm/) | NASM hot paths |
+| [demos](demos/) | DOS programs and architecture references |
+| [tests](tests/) | Host-side behavior tests and benchmarks |
+| [tools](tools/) | Asset conversion utilities and fixtures |
+| [docs](docs/) | Authoring and subsystem documentation |
+| `build/bin` | Generated DOS executables |
+| `build/lib` | Generated engine library |
+
+## Build Commands
+
+```bash
+./build.sh engine      # engine library
+./build.sh starter     # minimal page-flipped game
+./build.sh shmup2      # vertical single-page reference
+./build.sh pageflip    # page-flip shooter reference
+./build.sh demo1942    # complete shooter slice
+./build.sh parallax    # hybrid parallax and HUD reference
+./build.sh bench       # DOS rendering benchmarks
+./build.sh tests       # host-side test suite
+./build.sh             # engine, default demos, and host tests
+```
+
+All commands configure the bundled toolchain automatically. Generated files
+stay under `build/`.
+
+## Documentation Site
+
+The documentation under [docs](docs/) is published with VitePress. Run the
+site locally with:
+
+```bash
+npm install
+npm run docs:dev
+```
+
+Use `npm run docs:build` to perform the same production build used by GitHub
+Pages. Pushes to `main` that change the documentation or site configuration
+deploy through [.github/workflows/docs.yml](.github/workflows/docs.yml).
+
+## Hardware Rules
+
+1. Keep both code segments and data groups below the 64 KB DOS limit.
+2. Treat each VGA offset as an address shared by four independently selected
+   planes.
+3. Apply hardware scroll and page-latch changes at the architecture's required
+   retrace boundary.
+4. Keep masked, COLOR0, opaque, row-major, and plane-major source formats
+   explicit; equal byte counts do not make them interchangeable.
+5. Restore overlapping sprites in reverse draw order and keep independent
+   saved-background state for every display page.
+6. Restore keyboard, audio, timer, DMA, and video state on every exit path.

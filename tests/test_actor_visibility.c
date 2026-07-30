@@ -450,13 +450,14 @@ void test_actor_ex_camera_scroll_triggers_move(void)
     retro_actor_init(&actor, 100, 100, 16, 16, 0);
     
     /* Frame 1: Actor enters viewport, gets drawn at VRAM addr 1000 */
-    actor.vram_addr = 1000;
+    actor.vram_addr[0] = 1000;
     result = retro_actor_update_visibility_ex(&actor, &vp, 1000);
     ASSERT_EQ(ACTOR_UPDATE_DRAW, result, "frame 1: should need DRAW");
-    retro_actor_commit(&actor);
+    retro_actor_commit_ex(&actor, &vp);  /* Save viewport position for scroll detection */
     
-    /* Frame 2: Camera scrolls, actor's screen position changes
-     * Actor didn't move in world coords, but new_vram is different */
+    /* Frame 2: Camera scrolls (viewport x changes), actor's screen position changes
+     * Actor didn't move in world coords, but viewport moved so MOVE needed */
+    retro_viewport_set_position(&vp, 4, 0);  /* Camera scrolled 4 pixels right */
     result = retro_actor_update_visibility_ex(&actor, &vp, 1004);
     ASSERT_EQ(ACTOR_UPDATE_MOVE, result, "frame 2: should need MOVE due to camera scroll");
     
@@ -475,7 +476,7 @@ void test_actor_ex_no_change_returns_none(void)
     retro_actor_init(&actor, 100, 100, 16, 16, 0);
     
     /* Frame 1: Actor enters viewport */
-    actor.vram_addr = 1000;
+    actor.vram_addr[0] = 1000;
     result = retro_actor_update_visibility_ex(&actor, &vp, 1000);
     retro_actor_commit(&actor);
     
@@ -498,7 +499,7 @@ void test_actor_ex_actor_move_still_detected(void)
     retro_actor_init(&actor, 100, 100, 16, 16, 0);
     
     /* Frame 1: Actor enters viewport */
-    actor.vram_addr = 1000;
+    actor.vram_addr[0] = 1000;
     result = retro_actor_update_visibility_ex(&actor, &vp, 1000);
     retro_actor_commit(&actor);
     
@@ -522,7 +523,7 @@ void test_actor_ex_camera_scroll_away_triggers_restore(void)
     retro_actor_init(&actor, 50, 100, 16, 16, 0);
     
     /* Frame 1: Actor visible */
-    actor.vram_addr = 500;
+    actor.vram_addr[0] = 500;
     result = retro_actor_update_visibility_ex(&actor, &vp, 500);
     retro_actor_commit(&actor);
     
@@ -549,7 +550,7 @@ void test_actor_ex_camera_scroll_back_triggers_draw(void)
     retro_actor_init(&actor, 50, 100, 16, 16, 0);
     
     /* Frame 1: Actor visible */
-    actor.vram_addr = 500;
+    actor.vram_addr[0] = 500;
     result = retro_actor_update_visibility_ex(&actor, &vp, 500);
     printf("      Frame 1: Actor at (%d,%d), VP at (%d,%d) -> %s\n",
            actor.world_x, actor.world_y, vp.x, vp.y,
@@ -616,7 +617,7 @@ void test_demo_scenario_scroll_right_exit_left(void)
            retro_actor_state_name(actor.state),
            actor.was_visible);
     ASSERT_EQ(ACTOR_UPDATE_DRAW, result, "frame 1: should DRAW");
-    actor.vram_addr = vram_addr;
+    actor.vram_addr[0] = vram_addr;
     retro_actor_commit(&actor);
     printf("      After commit: was_visible=%d\n", actor.was_visible);
     ASSERT_EQ(1, actor.was_visible, "after frame 1 commit: was_visible should be 1");
@@ -647,7 +648,7 @@ void test_demo_scenario_scroll_right_exit_left(void)
         } else {
             /* Still on-screen */
             if (result == ACTOR_UPDATE_MOVE) {
-                actor.vram_addr = vram_addr;
+                actor.vram_addr[0] = vram_addr;
             }
         }
         
@@ -683,7 +684,7 @@ void test_demo_scenario_scroll_right_exit_left(void)
             printf("      Frame %d: VP(%d,0), screen_x=%d -> %s (RE-ENTERING)\n",
                    frame, scroll_x, screen_x, retro_actor_update_name(result));
             ASSERT_EQ(ACTOR_UPDATE_DRAW, result, "should DRAW when re-entering");
-            actor.vram_addr = vram_addr;
+            actor.vram_addr[0] = vram_addr;
             retro_actor_commit(&actor);
             break;
         }
@@ -717,7 +718,7 @@ void test_simple_scroll_right_then_back(void)
            retro_actor_state_name(actor.state),
            actor.was_visible);
     ASSERT_EQ(ACTOR_UPDATE_DRAW, result, "step 1: DRAW");
-    actor.vram_addr = 1000;
+    actor.vram_addr[0] = 1000;
     retro_actor_commit(&actor);
     printf("      After commit: was_visible=%d\n\n", actor.was_visible);
     
@@ -730,7 +731,7 @@ void test_simple_scroll_right_then_back(void)
            retro_actor_state_name(actor.state),
            actor.was_visible);
     ASSERT_EQ(ACTOR_UPDATE_MOVE, result, "step 2: MOVE (VRAM changed)");
-    actor.vram_addr = 1100;
+    actor.vram_addr[0] = 1100;
     retro_actor_commit(&actor);
     printf("      After commit: was_visible=%d\n\n", actor.was_visible);
     
@@ -769,7 +770,7 @@ void test_simple_scroll_right_then_back(void)
            retro_actor_state_name(actor.state),
            actor.was_visible);
     ASSERT_EQ(ACTOR_UPDATE_DRAW, result, "step 5: DRAW on re-entry");
-    actor.vram_addr = 1000;
+    actor.vram_addr[0] = 1000;
     retro_actor_commit(&actor);
     printf("      After commit: was_visible=%d\n", actor.was_visible);
     ASSERT_EQ(1, actor.was_visible, "step 5: was_visible should be 1");
@@ -807,7 +808,7 @@ void test_demo_rendering_logic(void)
            should_restore, should_draw);
     ASSERT_EQ(0, should_restore, "step 1: should NOT restore");
     ASSERT_EQ(1, should_draw, "step 1: should draw");
-    actor.vram_addr = 1000;
+    actor.vram_addr[0] = 1000;
     retro_actor_commit(&actor);
     
     /* Step 2: Camera scroll (actor still visible) */
@@ -822,7 +823,7 @@ void test_demo_rendering_logic(void)
            should_restore, should_draw);
     ASSERT_EQ(1, should_restore, "step 2: should restore");
     ASSERT_EQ(1, should_draw, "step 2: should draw");
-    actor.vram_addr = 1050;
+    actor.vram_addr[0] = 1050;
     retro_actor_commit(&actor);
     
     /* Step 3: Actor exits */
@@ -864,7 +865,7 @@ void test_demo_rendering_logic(void)
            should_restore, should_draw);
     ASSERT_EQ(0, should_restore, "step 5: should NOT restore (wasn't visible)");
     ASSERT_EQ(1, should_draw, "step 5: should draw (re-entering)");
-    actor.vram_addr = 1000;
+    actor.vram_addr[0] = 1000;
     retro_actor_commit(&actor);
     
     printf("      ");

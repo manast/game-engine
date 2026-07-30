@@ -12,6 +12,7 @@
 
 #include <stdint.h>
 #include "viewport.h"
+#include "animation.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -46,7 +47,39 @@ typedef enum {
 } retro_actor_coord_mode_t;
 
 /*
+ * Number of pages for page flipping (always 2)
+ */
+#define ACTOR_NUM_PAGES 2
+
+/*
+ * Tilt animation state
+ * 
+ * Provides smooth visual tilt transitions for sprites (ship banking, etc).
+ * The tilt "steps" toward a target over multiple frames.
+ * 
+ * Usage:
+ *   1. Set tilt_target based on input direction (-N to +N)
+ *   2. Call retro_actor_tilt_update() each frame to animate toward target
+ *   3. Read tilt_visual to select the appropriate sprite frame
+ * 
+ * Example for ship banking with 5 levels (-2=full left, 0=center, +2=full right):
+ *   actor->tilt.tilt_target = move_dir_x * 2;  // -2, 0, or +2
+ *   retro_actor_tilt_update(&actor->tilt);
+ *   sprite_frame = actor->tilt.tilt_visual + 2;  // Maps to frames 0-4
+ */
+typedef struct {
+    int8_t tilt_target;     /* Target tilt level (set by input) */
+    int8_t tilt_visual;     /* Current visual tilt (animated toward target) */
+    uint8_t frame_timer;    /* Frames until next tilt step */
+    uint8_t step_delay;     /* Frames between each tilt step (configurable) */
+} retro_actor_tilt_t;
+
+/*
  * Actor structure
+ * 
+ * Page-flip aware: Per-page state (vram_addr, scratch_addr, bg_saved) is
+ * tracked independently for each page. When rendering to page N, use the
+ * arrays indexed by N.
  */
 typedef struct {
     /* Position (interpretation depends on coord_mode) */
@@ -74,8 +107,10 @@ typedef struct {
     /* Previous visibility (was it visible last frame?) */
     uint8_t was_visible;
     
-    /* Rendering info (VRAM address, etc) */
-    uint16_t vram_addr;
+    /* Per-page rendering state */
+    uint16_t vram_addr[ACTOR_NUM_PAGES];     /**< VRAM address per page */
+    uint16_t scratch_addr[ACTOR_NUM_PAGES];  /**< Background save slot per page */
+    uint8_t  bg_saved[ACTOR_NUM_PAGES];      /**< Was background saved on this page? */
     uint8_t x_offset;       /* Sub-byte offset for precise positioning */
     
     /* Sprite source index in cache */
@@ -85,6 +120,13 @@ typedef struct {
      * Use for left/right facing sprites from a single source sprite.
      * The sprite_manager/blitter will automatically use the mirror blitter. */
     uint8_t flip_h;
+    
+    /* Tilt animation state (optional, for ship banking etc.) */
+    retro_actor_tilt_t tilt;
+    
+    /* Sprite frame animation (optional). If non-NULL, animation updates
+     * sprite_index automatically. Use retro_actor_set_animation() to assign. */
+    retro_anim_player_t *anim;
     
     /* Is this actor active? */
     uint8_t active;
@@ -260,10 +302,92 @@ void retro_actor_set_flip_h(retro_actor_t *actor, uint8_t flip_h);
 uint8_t retro_actor_get_flip_h(const retro_actor_t *actor);
 
 /*
+ * Initialize tilt animation state.
+ * 
+ * @param tilt        Tilt state to initialize
+ * @param step_delay  Frames between each tilt step (e.g., 3 = smooth, 1 = fast)
+ */
+void retro_actor_tilt_init(retro_actor_tilt_t *tilt, uint8_t step_delay);
+
+/*
+ * Update tilt animation toward target.
+ * Call once per frame. The visual tilt will smoothly step toward the target.
+ * 
+ * @param tilt  Tilt state to update
+ */
+void retro_actor_tilt_update(retro_actor_tilt_t *tilt);
+
+/*
+ * Set tilt target based on movement direction.
+ * Convenience function that sets target = direction * magnitude.
+ * 
+ * @param tilt       Tilt state
+ * @param direction  Movement direction: -1 (left), 0 (none), +1 (right)
+ * @param magnitude  Maximum tilt level (e.g., 2 for range -2 to +2)
+ */
+void retro_actor_tilt_set_target(retro_actor_tilt_t *tilt, int8_t direction, int8_t magnitude);
+
+/*
  * Debug: get state name as string
  */
 const char* retro_actor_state_name(retro_actor_state_t state);
 const char* retro_actor_update_name(retro_actor_update_t update);
+
+/*============================================================================
+ * Animation Integration API
+ *============================================================================*/
+
+/**
+ * Attach an animation player to the actor.
+ * 
+ * When an animation is attached, calling retro_actor_update_animation() will
+ * advance the animation and automatically update sprite_index.
+ * 
+ * @param actor  The actor to configure
+ * @param anim   Animation player (can be NULL to detach)
+ * 
+ * Example:
+ *   retro_anim_player_t enemy_anim;
+ *   retro_anim_player_init(&enemy_anim, &enemy_walk_def);
+ *   retro_actor_set_animation(&enemy, &enemy_anim);
+ *   retro_anim_player_play(&enemy_anim);
+ */
+void retro_actor_set_animation(retro_actor_t *actor, retro_anim_player_t *anim);
+
+/**
+ * Update the actor's animation.
+ * 
+ * Advances the animation by one tick and updates sprite_index if the frame
+ * changed. Call once per game tick for animated actors.
+ * 
+ * @param actor  The actor to update
+ * @return       1 if the sprite frame changed, 0 otherwise (or no animation)
+ * 
+ * Usage in game loop:
+ *   if (retro_actor_update_animation(&enemy)) {
+ *       // Sprite changed, may need to redraw
+ *   }
+ */
+int retro_actor_update_animation(retro_actor_t *actor);
+
+/**
+ * Get the current animation frame index.
+ * 
+ * Returns the current sprite frame from the animation, or sprite_index
+ * if no animation is attached.
+ * 
+ * @param actor  The actor to query
+ * @return       Current sprite index for rendering
+ */
+uint16_t retro_actor_get_sprite_frame(const retro_actor_t *actor);
+
+/**
+ * Check if the actor has an animation attached.
+ * 
+ * @param actor  The actor to check
+ * @return       1 if animation is attached, 0 otherwise
+ */
+int retro_actor_has_animation(const retro_actor_t *actor);
 
 #ifdef __cplusplus
 }

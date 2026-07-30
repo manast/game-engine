@@ -225,6 +225,58 @@ void retro_text_draw_string_opaque(const retro_text_state_t *state,
     }
 }
 
+void retro_text_draw_char_modex_opaque(const retro_text_state_t *state,
+                                        uint16_t dest_offset,
+                                        char ch)
+{
+    const retro_font_t *font = state->font;
+    const uint8_t __far *char_data;
+    uint8_t __far *vram = (uint8_t __far *)MK_FP(0xA000, 0);
+    uint8_t char_code = (uint8_t)ch;
+    uint8_t plane;
+
+    if (char_code < font->first_char || char_code > font->last_char) {
+        return;
+    }
+
+    char_data = font->data +
+        ((char_code - font->first_char) * font->char_height);
+
+    outp(0x3CE, 0x05); outp(0x3CF, 0x40);  /* Write Mode 0, Mode X shift */
+    outp(0x3CE, 0x01); outp(0x3CF, 0x00);  /* Disable Set/Reset */
+    outp(0x3CE, 0x03); outp(0x3CF, 0x00);  /* No rotate/logical op */
+    outp(0x3CE, 0x08); outp(0x3CF, 0xFF);  /* Write all color bits */
+
+    for (plane = 0; plane < 4; plane++) {
+        uint8_t left_bit = (uint8_t)(0x80 >> plane);
+        uint8_t right_bit = (uint8_t)(0x08 >> plane);
+        uint8_t row;
+
+        outp(0x3C4, 0x02);
+        outp(0x3C5, (uint8_t)(1 << plane));
+
+        for (row = 0; row < font->char_height; row++) {
+            uint16_t addr = dest_offset + (uint16_t)row * state->stride;
+            uint8_t glyph = char_data[row];
+            vram[addr] = (glyph & left_bit) ? state->fg_color : state->bg_color;
+            vram[addr + 1] = (glyph & right_bit) ? state->fg_color : state->bg_color;
+        }
+    }
+
+    outp(0x3C4, 0x02); outp(0x3C5, 0x0F);
+}
+
+void retro_text_draw_string_modex_opaque(const retro_text_state_t *state,
+                                          uint16_t dest_offset,
+                                          const char *str)
+{
+    while (*str) {
+        retro_text_draw_char_modex_opaque(state, dest_offset, *str);
+        dest_offset += 2;
+        str++;
+    }
+}
+
 /* =========================================================================
  * VRAM Font Cache
  * ========================================================================= */

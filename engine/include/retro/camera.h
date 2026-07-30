@@ -357,6 +357,11 @@ void retro_camera_set_shmup(retro_camera_t *cam,
                             uint8_t follow_speed,
                             uint8_t scroll_vertical);
 
+/* Get fixed-point scroll position for shmup mode (8.8 fixed). */
+void retro_camera_get_shmup_scroll_fixed(const retro_camera_t *cam,
+                                         int32_t *out_x_fp,
+                                         int32_t *out_y_fp);
+
 /*
  * Calculate centered starting positions for SHMUP mode.
  *

@@ -1,907 +1,305 @@
 # Composite Actor System
 
-> **Status:** Design Specification  
-> **Author:** Game Engine Team  
-> **Date:** January 2026
+## Purpose
 
-## Overview
+Composite actors assemble up to eight independently animated sprite parts into
+one logical actor. Use them for 32x32 characters built from 16x16 quadrants,
+ships with exhaust, enemies with destructible parts, and bosses whose sections
+need distinct frames or draw order.
 
-The Composite Actor System enables complex, multi-part sprites composed of smaller sprite components. This allows for:
+The system owns:
 
-- **Larger characters** beyond single 16×16 sprites
-- **Irregular shapes** (L-shaped, T-shaped, etc.)
-- **Independent animations** per part (legs walk while arms shoot)
-- **Runtime mirroring** to save VRAM (store tilt_right, render tilt_left mirrored)
-- **Hierarchical attachment** (exhaust flame follows ship)
+- part offsets and render order;
+- actor and per-part animation state;
+- world-space or screen-space placement;
+- visibility and clipping;
+- independent background state for two render pages;
+- masked, COLOR0, opaque, VRAM, and RAM sprite selection;
+- integration with the sprite batch renderer.
 
-## Design Goals
-
-1. **Zero dynamic allocation** - All structures fit in static memory
-2. **ROM-able definitions** - Sprite templates stored in `const` data
-3. **VRAM efficient** - Mirroring at render time, not storage time
-4. **DOS 16-bit compatible** - Small structs, 16-bit offsets
-5. **Integrates with existing systems** - Tilemap, camera, collision
-
----
-
-## Architecture
-
-### Layer Diagram
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Game Logic Layer                         │
-│   (player controller, enemy AI, boss patterns)              │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│              Composite Actor System (NEW)                   │
-│   - Part management                                         │
-│   - Animation state machine                                 │
-│   - Per-part frame control                                  │
-│   - Mirror flag handling                                    │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                 Existing Systems                            │
-│   - Actor visibility (retro_actor.h)                        │
-│   - VRAM assets (vram_assets.h)                             │
-│   - Sprite blitters (modex_blit.h)                          │
-│   - Palette cycling (palette.h)                             │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Data Structures
-
-### Sprite Part Definition (Static/ROM)
-
-Defines one component of a composite sprite. This is **compile-time data**.
+Headers:
 
 ```c
-/**
- * Flags for sprite part behavior
- */
-#define PART_FLAG_NONE          0x00
-#define PART_FLAG_FLIP_H        0x01  /* Horizontally flip this part */
-#define PART_FLAG_FLIP_V        0x02  /* Vertically flip this part */
-#define PART_FLAG_OPTIONAL      0x04  /* Can be disabled (e.g., destroyed arm) */
-#define PART_FLAG_ANIM_LOOP     0x08  /* Animation loops (vs. play once) */
-#define PART_FLAG_ANIM_PINGPONG 0x10  /* Animation ping-pongs */
-#define PART_FLAG_BEHIND        0x20  /* Render behind other parts at same Y */
-
-/**
- * Static definition of one sprite part within a composite
- */
-typedef struct retro_part_def {
-    int8_t offset_x;          /* X offset from actor origin (signed, -128 to +127) */
-    int8_t offset_y;          /* Y offset from actor origin */
-    uint8_t size;             /* VRAM_SIZE_4x4, VRAM_SIZE_8x8, VRAM_SIZE_16x16 */
-    uint8_t frame_count;      /* Number of animation frames (1 = static) */
-    uint8_t anim_speed;       /* Default ticks per frame (0 = no auto-anim) */
-    uint8_t flags;            /* PART_FLAG_* */
-    uint8_t z_order;          /* Render priority (lower = behind, 0-255) */
-    uint8_t _reserved;        /* Padding for alignment */
-} retro_part_def_t;
+#include <retro/composite_actor.h>
+#include <retro/composite_types.h>
 ```
 
-**Size:** 8 bytes per part
+## Static Definitions
 
-### Composite Sprite Definition (Static/ROM)
-
-Template for a complete multi-part sprite. Stored in ROM/const.
+`retro_part_def_t` describes one reusable part. `retro_composite_def_t`
+describes the complete actor and must remain alive as long as any instance uses
+it.
 
 ```c
-/**
- * Static definition of a complete composite sprite
- * Example: "player_ship", "boss_mech", "walking_enemy"
- */
-typedef struct retro_composite_def {
-    const char *name;                     /* Debug identifier */
-    const retro_part_def_t *parts;        /* Array of part definitions */
-    uint8_t part_count;                   /* Number of parts (max 8) */
-    uint8_t bounding_width;               /* Collision/culling width */
-    uint8_t bounding_height;              /* Collision/culling height */
-    int8_t origin_x;                      /* Origin offset within bounding box */
-    int8_t origin_y;                      /* (for centered sprites) */
-    uint8_t _reserved[3];                 /* Padding */
-} retro_composite_def_t;
+static const retro_part_def_t tank_parts[] = {
+    { 0,  0, VRAM_SIZE_16x16, 1, 0,
+      PART_FLAG_COLOR0 | PART_FLAG_RAM_SPRITE, 10,
+      PART_DRAW_DEFAULT },
+    { 16, 0, VRAM_SIZE_16x16, 1, 0,
+      PART_FLAG_COLOR0 | PART_FLAG_RAM_SPRITE, 10,
+      PART_DRAW_DEFAULT },
+    { 0, 16, VRAM_SIZE_16x16, 1, 0,
+      PART_FLAG_COLOR0 | PART_FLAG_RAM_SPRITE, 10,
+      PART_DRAW_DEFAULT },
+    { 16, 16, VRAM_SIZE_16x16, 1, 0,
+      PART_FLAG_COLOR0 | PART_FLAG_RAM_SPRITE, 10,
+      PART_DRAW_DEFAULT }
+};
+
+static const retro_composite_def_t tank_def = {
+    "tank",
+    tank_parts,
+    4,
+    32, 32,
+    16, 16,
+    { 0, 0, 0 }
+};
 ```
 
-**Size:** 16 bytes + pointer to parts array
+Part flags select storage and behavior:
 
-### Animation Set Definition (Static/ROM)
+| Flag or mode | Meaning |
+|--------------|---------|
+| `PART_FLAG_OPTIONAL` | Part can be enabled or disabled at runtime |
+| `PART_FLAG_ANIM_LOOP` | Default animation repeats |
+| `PART_FLAG_ANIM_PINGPONG` | Default animation reverses at each end |
+| `PART_FLAG_BEHIND` | Part sorts behind peers at the same Y |
+| `PART_FLAG_COLOR0` | Color index zero is transparent; no explicit mask |
+| `PART_FLAG_RAM_SPRITE` | Pixel source is a far RAM pointer |
+| `PART_DRAW_OPAQUE` | Every source pixel is drawn, including color zero |
 
-Maps animation states to frame ranges for each part.
+Masked VRAM parts use neither `PART_FLAG_COLOR0` nor
+`PART_FLAG_RAM_SPRITE`. Opaque is a data guarantee: every reachable frame must
+be completely solid.
+
+## Initialization
+
+Initialize the runtime instance, set its stride, then bind every part's pixel
+source and two page-specific background stores.
 
 ```c
-/**
- * Frame range for one part in one animation state
- */
-typedef struct retro_part_anim {
-    uint8_t start_frame;      /* First frame index in this animation */
-    uint8_t frame_count;      /* Number of frames (0 = use part default) */
-    uint8_t speed;            /* Ticks per frame (0 = use part default) */
-    uint8_t flags;            /* Override flags (PART_FLAG_FLIP_H, etc.) */
-} retro_part_anim_t;
+retro_composite_actor_t tank;
 
-/**
- * Complete animation state definition
- * Maps state -> frame ranges for all parts
- */
-typedef struct retro_anim_state_def {
-    const char *name;                     /* "idle", "walk", "attack" */
-    const retro_part_anim_t *part_anims;  /* Array [part_count] */
-    uint8_t duration;                     /* State duration (0 = infinite) */
-    uint8_t next_state;                   /* Auto-transition to this state */
-    uint8_t flags;                        /* ANIM_STATE_LOOP, etc. */
-    uint8_t _reserved;
-} retro_anim_state_def_t;
-
-/**
- * Animation set - all states for a composite sprite
- */
-typedef struct retro_anim_set {
-    const retro_anim_state_def_t *states;
-    uint8_t state_count;
-    uint8_t default_state;
-} retro_anim_set_t;
-```
-
-### Sprite Part Instance (Runtime)
-
-Runtime state for one part of an actor instance.
-
-```c
-/**
- * Runtime state for one sprite part
- */
-typedef struct retro_part_instance {
-    /* VRAM addresses */
-    uint16_t sprite_cache;    /* Base VRAM offset for this part's frames */
-    uint16_t scratch_addr;    /* Background save slot */
-    uint16_t vram_addr;       /* Current rendered screen position */
-    
-    /* Animation state */
-    uint8_t current_frame;    /* Active frame index */
-    uint8_t anim_timer;       /* Countdown to next frame */
-    
-    /* Runtime flags */
-    uint8_t runtime_flags;    /* PART_RT_VISIBLE, PART_RT_DIRTY, etc. */
-    uint8_t flip_flags;       /* Runtime flip state (can differ from def) */
-} retro_part_instance_t;
-```
-
-**Size:** 12 bytes per part
-
-**Runtime flags:**
-
-```c
-#define PART_RT_VISIBLE     0x01  /* Part is on-screen */
-#define PART_RT_DIRTY       0x02  /* Needs redraw */
-#define PART_RT_BG_SAVED    0x04  /* Background has been saved */
-#define PART_RT_DISABLED    0x08  /* Part disabled (e.g., destroyed) */
-```
-
-### Composite Actor Instance (Runtime)
-
-Full runtime state for a composite actor.
-
-```c
-#define COMPOSITE_MAX_PARTS 8
-
-/**
- * Runtime state for a complete composite actor
- */
-typedef struct retro_composite_actor {
-    /* World position */
-    int16_t world_x;
-    int16_t world_y;
-    
-    /* Velocity (optional, for physics) */
-    int16_t vel_x;
-    int16_t vel_y;
-    
-    /* Definitions (ROM pointers) */
-    const retro_composite_def_t *def;
-    const retro_anim_set_t *anims;        /* NULL if no state machine */
-    
-    /* Part instances */
-    retro_part_instance_t parts[COMPOSITE_MAX_PARTS];
-    
-    /* Visibility state (for culling) */
-    uint8_t state;            /* ACTOR_HIDDEN, ACTOR_VISIBLE, etc. */
-    uint8_t was_visible;
-    
-    /* Animation state machine */
-    uint8_t anim_state;       /* Current state index */
-    uint8_t anim_state_timer; /* Countdown for state duration */
-    
-    /* Actor-wide flags */
-    uint8_t actor_flags;      /* ACTOR_FLAG_FLIP_H (mirrors all parts) */
-    uint8_t _reserved[3];
-    
-    /* Render order cache (part indices sorted by Y + z_order) */
-    uint8_t render_order[COMPOSITE_MAX_PARTS];
-    
-    /* Palette animation (optional) */
-    uint8_t palette_base;     /* First palette index used by this actor */
-    uint8_t palette_len;      /* Number of palette entries */
-    uint8_t palette_cycle_timer;
-    uint8_t palette_cycle_speed; /* 0 = disabled */
-    
-} retro_composite_actor_t;
-```
-
-**Size:** ~128 bytes per actor instance
-
-**Actor-wide flags:**
-
-```c
-#define ACTOR_FLAG_FLIP_H       0x01  /* Mirror entire actor horizontally */
-#define ACTOR_FLAG_FLIP_V       0x02  /* Mirror entire actor vertically */
-#define ACTOR_FLAG_ACTIVE       0x04  /* Actor is active in game */
-#define ACTOR_FLAG_PALETTE_ANIM 0x08  /* Palette animation enabled */
-```
-
----
-
-## Mirroring System
-
-### The Problem
-
-A player ship has 3 visual states:
-- Center (facing forward)
-- Tilted right
-- Tilted left (mirror of tilted right)
-
-**Naive approach:** Store 3 separate sprites = 3 × 288 bytes = 864 bytes VRAM
-
-**Optimized approach:** Store 2 sprites + mirror at render time = 2 × 288 bytes = 576 bytes VRAM (33% savings)
-
-### Mirroring Levels
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│ Level 1: Actor-wide flip (ACTOR_FLAG_FLIP_H)                │
-│   - Mirrors ALL parts                                       │
-│   - Also mirrors part offsets                               │
-│   - Use case: Character facing left vs right                │
-├─────────────────────────────────────────────────────────────┤
-│ Level 2: Part-specific flip (part.flip_flags)               │
-│   - Mirrors individual part                                 │
-│   - Does NOT affect other parts                             │
-│   - Use case: Tilted ship (body tilts, exhaust doesn't)     │
-├─────────────────────────────────────────────────────────────┤
-│ Level 3: Animation state flip (retro_part_anim.flags)       │
-│   - Flip applied during specific animation                  │
-│   - Use case: Attack animation uses mirrored arm            │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Offset Mirroring
-
-When `ACTOR_FLAG_FLIP_H` is set, part offsets are mirrored around the actor origin:
-
-```
-Original (facing right):       Mirrored (facing left):
-                              
-    [head]                         [head]
-[arm]  [body]  [gun]          [gun]  [body]  [arm]
-    [legs]                         [legs]
-    
-Part offsets:                  Mirrored offsets:
-  head: (0, -16)                 head: (0, -16)      [unchanged]
-  arm:  (-12, 0)                 arm:  (+12, 0)      [X negated]
-  body: (0, 0)                   body: (0, 0)        [unchanged]
-  gun:  (+12, 0)                 gun:  (-12, 0)      [X negated]
-  legs: (0, +16)                 legs: (0, +16)      [unchanged]
-```
-
-**Formula:**
-```c
-int16_t render_offset_x = part_def->offset_x;
-if (actor->actor_flags & ACTOR_FLAG_FLIP_H) {
-    render_offset_x = -render_offset_x - part_width + actor_width;
-}
-```
-
-### Blitter Selection
-
-The render function selects the appropriate blitter based on flip flags:
-
-```c
-uint8_t flip = part->flip_flags;
-if (actor->actor_flags & ACTOR_FLAG_FLIP_H) {
-    flip ^= PART_FLAG_FLIP_H;  /* Toggle horizontal flip */
+if (retro_composite_init(&tank, &tank_def, NULL) != 0) {
+    /* Handle invalid definition. */
 }
 
-if (flip & PART_FLAG_FLIP_H) {
-    /* Use mirrored blitter - reads from mirror mask offset */
-    modex_sprite_blit_aligned_mirror_strided(vram_addr, sprite_mirror_cache, stride, stride);
-} else {
-    /* Use normal blitter */
-    modex_sprite_blit_aligned_strided(vram_addr, sprite_cache, stride, stride);
-}
+retro_composite_set_stride(&tank, screen_stride);
+retro_composite_set_position(&tank, world_x, world_y);
 ```
 
-### VRAM Layout for Mirrored Sprites
+Composite actors default to world coordinates. Use
+`retro_composite_set_coord_mode()` with `ACTOR_COORD_SCREEN` for fixed UI or
+screen-space effects.
 
-Sprites that need mirroring are stored as `VRAM_ASSET_SPRITE_MIRROR`:
+## VRAM Parts
 
-```
-Normal sprite (288 bytes):
-┌──────────────────────────────────────────────────────┐
-│ Rows 0-15: [mask_L, pix0, pix1, pix2, pix3, mask_R]  │
-│            × 16 rows × screen_stride spacing         │
-└──────────────────────────────────────────────────────┘
-       ↑ mask_L for normal blit    ↑ mask_R for mirror blit
-
-Blitter uses:
-  - Normal:  Reads mask from offset +0, pixels from +1
-  - Mirrored: Reads mask from offset +5, pixels from +1 (reversed)
-```
-
----
-
-## Animation System
-
-### Frame Indexing
-
-Each part has its own frame array in VRAM cache:
-
-```
-Part 0 (ship body): frames 0-2
-  Frame 0: center     @ cache + 0
-  Frame 1: tilt_right @ cache + 288
-  Frame 2: (unused, tilt_left is frame 1 mirrored)
-
-Part 1 (exhaust): frames 0-1  
-  Frame 0: flame_a    @ cache + 0
-  Frame 1: flame_b    @ cache + 288
-```
-
-### Animation State Machine
+For a sprite stored in a VRAM cache, supply one shared sprite base and one
+scratch address per render page:
 
 ```c
-/* Example: Player ship animation states */
-enum {
-    SHIP_ANIM_IDLE = 0,      /* Center, exhaust animating */
-    SHIP_ANIM_TILT_LEFT,     /* Tilted, moving left */
-    SHIP_ANIM_TILT_RIGHT,    /* Tilted, moving right */
-    SHIP_ANIM_BOOST,         /* Center, fast exhaust */
-    SHIP_ANIM_DAMAGED,       /* Flash + smoke */
-};
-
-/* State definitions */
-static const retro_part_anim_t ship_idle_anims[] = {
-    /* Part 0 (body): frame 0, no animation */
-    { .start_frame = 0, .frame_count = 1, .speed = 0, .flags = 0 },
-    /* Part 1 (exhaust): frames 0-1, animate at speed 4 */
-    { .start_frame = 0, .frame_count = 2, .speed = 4, .flags = PART_FLAG_ANIM_LOOP },
-};
-
-static const retro_part_anim_t ship_tilt_left_anims[] = {
-    /* Part 0 (body): frame 1 (tilt_right) MIRRORED */
-    { .start_frame = 1, .frame_count = 1, .speed = 0, .flags = PART_FLAG_FLIP_H },
-    /* Part 1 (exhaust): same as idle */
-    { .start_frame = 0, .frame_count = 2, .speed = 4, .flags = PART_FLAG_ANIM_LOOP },
-};
-
-static const retro_part_anim_t ship_tilt_right_anims[] = {
-    /* Part 0 (body): frame 1 (tilt_right) normal */
-    { .start_frame = 1, .frame_count = 1, .speed = 0, .flags = 0 },
-    /* Part 1 (exhaust): same as idle */
-    { .start_frame = 0, .frame_count = 2, .speed = 4, .flags = PART_FLAG_ANIM_LOOP },
-};
+retro_composite_set_part_cache(&tank,
+                               part_index,
+                               sprite_cache,
+                               page0_scratch,
+                               page1_scratch);
 ```
 
-### Animation Transitions
+The two scratch slots are mandatory for page flipping. Returning to a page two
+frames later requires the background captured from that same page.
+
+`retro_composite_bind_part()` and `retro_composite_bind_part_sheet()` can
+combine cache lookup with scratch allocation when the game's VRAM layout uses
+the corresponding allocators.
+
+## RAM COLOR0 Parts
+
+The production page-flipped demos keep COLOR0 pixels in plane-major RAM and
+use per-page VRAM background slots:
 
 ```c
-/* In game logic */
-if (moving_left) {
-    retro_composite_set_state(&player, SHIP_ANIM_TILT_LEFT);
-} else if (moving_right) {
-    retro_composite_set_state(&player, SHIP_ANIM_TILT_RIGHT);
-} else {
-    retro_composite_set_state(&player, SHIP_ANIM_IDLE);
-}
+retro_composite_set_part_ram_vram_bg(&tank,
+                                     part_index,
+                                     quadrant_pixels,
+                                     page0_background,
+                                     page1_background);
 ```
 
----
+Alternatively, `retro_composite_set_part_ram()` accepts two 320-byte far RAM
+background buffers. Define RAM parts with both `PART_FLAG_RAM_SPRITE` and
+`PART_FLAG_COLOR0`.
 
-## Rendering Pipeline
-
-### Per-Frame Update Flow
-
-```
-1. VISIBILITY CHECK
-   └─ Is actor bounding box on screen?
-      ├─ No  → Skip actor entirely
-      └─ Yes → Continue to step 2
-
-2. PART VISIBILITY
-   └─ For each part:
-      └─ Calculate screen position (world + offset ± mirror)
-         └─ Mark PART_RT_VISIBLE or clear
-
-3. ANIMATION UPDATE
-   └─ For each visible part:
-      └─ Decrement anim_timer
-         └─ If 0: advance frame, reset timer
-
-4. VRAM ADDRESS CALCULATION
-   └─ For each visible part:
-      └─ Calculate vram_addr from screen position
-      └─ Mark PART_RT_DIRTY if vram_addr changed
-
-5. RENDER ORDER SORT
-   └─ Sort visible parts by (world_y + offset_y + z_order)
-   └─ Store in render_order[] array
-```
-
-### Render Execution (During VBLANK)
-
-```
-1. RESTORE PHASE (reverse render order)
-   └─ For each part with PART_RT_BG_SAVED:
-      └─ Restore background from scratch
-
-2. SAVE PHASE (render order)
-   └─ For each visible part:
-      └─ Save background to scratch
-      └─ Set PART_RT_BG_SAVED
-
-3. DRAW PHASE (render order)
-   └─ For each visible part:
-      └─ Select sprite frame
-      └─ Select blitter (normal vs mirrored)
-      └─ Blit sprite
-```
-
----
-
-## API Reference
-
-### Initialization
+Convert disk-planar COLOR0 data once during loading:
 
 ```c
-/**
- * Initialize a composite actor from a definition.
- * 
- * @param actor     Actor instance to initialize
- * @param def       Static composite definition
- * @param anims     Animation set (NULL for no state machine)
- * @return          0 on success, -1 on error
- */
-int retro_composite_init(retro_composite_actor_t *actor,
-                         const retro_composite_def_t *def,
-                         const retro_anim_set_t *anims);
-
-/**
- * Set VRAM cache addresses for actor parts.
- * Call after loading sprite sheets to VRAM.
- *
- * @param actor         Actor instance
- * @param part_index    Which part (0 to part_count-1)
- * @param sprite_cache  VRAM offset for sprite frames
- * @param scratch_addr  VRAM offset for background save
- */
-void retro_composite_set_part_cache(retro_composite_actor_t *actor,
-                                     uint8_t part_index,
-                                     uint16_t sprite_cache,
-                                     uint16_t scratch_addr);
+retro_sprite_planar_to_strided(source,
+                               destination,
+                               quadrant_count * 256U,
+                               palette_offset);
 ```
 
-### Position and Movement
+The output is plane-major RAM data consumed by the batch renderer. Do not pass
+row-major tiles or masked 320-byte sprite records to this path.
+
+## Animation
+
+Each animation state provides one `retro_part_anim_t` per part:
 
 ```c
-/**
- * Set actor world position.
- */
-void retro_composite_set_position(retro_composite_actor_t *actor,
-                                   int16_t world_x, int16_t world_y);
+static const retro_part_anim_t idle_parts[] = {
+    { 0, 1, 0, 0 },
+    { 0, 2, 4, PART_FLAG_ANIM_LOOP }
+};
 
-/**
- * Move actor by delta.
- */
-void retro_composite_move(retro_composite_actor_t *actor,
-                           int16_t dx, int16_t dy);
+static const retro_anim_state_def_t states[] = {
+    { "idle", idle_parts, 0, 0, 0, 0 }
+};
 
-/**
- * Set actor-wide flip state.
- * Affects all parts and their offsets.
- */
-void retro_composite_set_flip(retro_composite_actor_t *actor,
-                               uint8_t flip_h, uint8_t flip_v);
+static const retro_anim_set_t animations = {
+    states,
+    1,
+    0
+};
 ```
 
-### Animation Control
+Pass `&animations` to `retro_composite_init()`. Change states with
+`retro_composite_set_state()`, force one part with
+`retro_composite_set_part_frame()`, and remove destructible parts with
+`retro_composite_set_part_enabled()`.
+
+The limits are eight parts and sixteen animation states per actor.
+
+## Page-Aware Frame Order
+
+For direct composite rendering, calculate and render the hidden page selected
+by the owning page-flip system:
 
 ```c
-/**
- * Set animation state (triggers transition).
- */
-void retro_composite_set_state(retro_composite_actor_t *actor,
-                                uint8_t state_index);
+retro_composite_update(&tank, render_page, &viewport, &tilemap);
 
-/**
- * Manually set a specific part's frame.
- * Overrides animation state for that part.
- */
-void retro_composite_set_part_frame(retro_composite_actor_t *actor,
-                                     uint8_t part_index,
-                                     uint8_t frame);
-
-/**
- * Manually set a part's flip flags.
- * Combines with actor-wide flip.
- */
-void retro_composite_set_part_flip(retro_composite_actor_t *actor,
-                                    uint8_t part_index,
-                                    uint8_t flip_flags);
-
-/**
- * Enable/disable a part (for destructible parts).
- */
-void retro_composite_set_part_enabled(retro_composite_actor_t *actor,
-                                       uint8_t part_index,
-                                       uint8_t enabled);
+retro_composite_restore(&tank, render_page);
+stream_tiles_for_page(render_page);
+retro_composite_save_backgrounds(&tank, render_page);
+retro_composite_draw(&tank, render_page);
+retro_composite_commit(&tank, render_page);
 ```
 
-### Update and Render
+With multiple overlapping actors, restore in reverse draw order, then save all
+actors before drawing any actor:
+
+```text
+restore actor N ... restore actor 0
+stream fresh tiles
+save actor 0 ... save actor N
+draw actor 0 ... draw actor N
+commit actor 0 ... commit actor N
+```
+
+`retro_composite_render()` combines save and draw for one actor. Use it only
+when no later actor can overlap and capture that actor in its saved background.
+
+Commit the page that was rendered, not the page currently displayed.
+
+## Batch Rendering
+
+Use the sprite batch renderer when composite parts share a frame with other
+sprites. After `retro_composite_update()`, a simple page-aware path can call:
 
 ```c
-/**
- * Update actor visibility, animation, and VRAM addresses.
- * Call once per frame before rendering.
- *
- * @param actor     Actor to update
- * @param viewport  Current viewport for culling
- * @return          Bitmask of parts needing render
- */
-uint8_t retro_composite_update(retro_composite_actor_t *actor,
-                                const retro_viewport_t *viewport);
-
-/**
- * Restore all part backgrounds.
- * Call during VBLANK before saving new backgrounds.
- */
-void retro_composite_restore(retro_composite_actor_t *actor,
-                              uint16_t screen_stride);
-
-/**
- * Save backgrounds and draw all visible parts.
- * Call during VBLANK after restore.
- *
- * @param actor         Actor to render
- * @param tilemap       Tilemap for VRAM address calculation
- * @param screen_stride Screen stride for blitters
- */
-void retro_composite_render(retro_composite_actor_t *actor,
-                             const retro_modex_tilemap_t *tilemap,
-                             uint16_t screen_stride);
+retro_composite_add_to_batch(&tank, render_page, &batch);
 ```
 
-### Palette Animation
+Custom page layouts often calculate each part's new address themselves and
+call `retro_composite_part_add_to_batch()`. That function keeps the old address
+for restoration while accepting the new address, X offset, and vertical clip
+for the current page.
+
+When a part leaves the viewport or is disabled, call
+`retro_composite_part_restore()` for each page whose background is still
+saved. Execute the batch in the renderer's required restore, stream, save, and
+draw order. See [Sprite Batch](SPRITE_BATCH.md) and
+[Mode X Game Loop](MODEX_GAME_LOOP.md).
+
+## Horizontal Mirroring
+
+`retro_composite_set_flip()` and `retro_composite_set_part_flip()` mirror part
+placement. Pixel mirroring still requires a compatible pixel source.
+
+### Masked VRAM Parts
+
+For masked VRAM parts, prepare a cache in the layout expected by
+`modex_sprite_blit_aligned_mirror_strided()` and bind it explicitly:
 
 ```c
-/**
- * Configure palette cycling for the actor.
- */
-void retro_composite_set_palette_cycle(retro_composite_actor_t *actor,
-                                        uint8_t palette_base,
-                                        uint8_t palette_len,
-                                        uint8_t speed);
-
-/**
- * Update palette animation (call once per frame).
- * Actually modifies VGA palette registers.
- */
-void retro_composite_update_palette(retro_composite_actor_t *actor,
-                                     const uint8_t *base_palette);
+retro_composite_set_part_mirror(&tank, part_index, mirror_cache);
+retro_composite_set_flip(&tank, 1, 0);
 ```
 
----
+The composite renderer uses `mirror_cache` only when horizontal flip resolves
+true. It falls back to the normal cache if no mirror address was bound.
 
-## Usage Examples
+Do not assume `VRAM_ASSET_SPRITE_MIRROR` currently produces this cache. The
+asset manager's mirrored size, upload, and offset rules are internally
+inconsistent and are not used by production demos.
 
-### Example 1: Player Ship (Shmup)
+### RAM COLOR0 Parts
+
+For a 32x32 COLOR0 actor, precompute the opposite direction once:
 
 ```c
-/*========================================================================
- * SPRITE DEFINITIONS (ROM)
- *========================================================================*/
+static uint8_t RETRO_FAR right_pixels[4][256];
+static uint8_t RETRO_FAR left_pixels[4][256];
 
-/* Part definitions */
-static const retro_part_def_t ship_parts[] = {
-    /* Part 0: Main body - 3 frames (center, tilt_right, unused) */
-    { 
-        .offset_x = 0, .offset_y = 0,
-        .size = VRAM_SIZE_16x16,
-        .frame_count = 2,   /* center + tilt (tilt_left is mirrored) */
-        .anim_speed = 0,    /* No auto-animation */
-        .flags = 0,
-        .z_order = 10
-    },
-    /* Part 1: Exhaust flame - 2 frames, loops */
-    {
-        .offset_x = 0, .offset_y = 12,
-        .size = VRAM_SIZE_16x16,
-        .frame_count = 2,
-        .anim_speed = 4,
-        .flags = PART_FLAG_ANIM_LOOP,
-        .z_order = 5        /* Behind body */
-    },
-};
-
-static const retro_composite_def_t ship_def = {
-    .name = "player_ship",
-    .parts = ship_parts,
-    .part_count = 2,
-    .bounding_width = 16,
-    .bounding_height = 28,
-    .origin_x = 8,
-    .origin_y = 8
-};
-
-/*========================================================================
- * ANIMATION STATES
- *========================================================================*/
-
-/* IDLE: center body, exhaust animates */
-static const retro_part_anim_t ship_idle[] = {
-    { .start_frame = 0, .frame_count = 1, .speed = 0, .flags = 0 },
-    { .start_frame = 0, .frame_count = 2, .speed = 4, .flags = PART_FLAG_ANIM_LOOP },
-};
-
-/* TILT LEFT: tilt_right frame MIRRORED */
-static const retro_part_anim_t ship_tilt_l[] = {
-    { .start_frame = 1, .frame_count = 1, .speed = 0, .flags = PART_FLAG_FLIP_H },
-    { .start_frame = 0, .frame_count = 2, .speed = 4, .flags = PART_FLAG_ANIM_LOOP },
-};
-
-/* TILT RIGHT: tilt_right frame normal */
-static const retro_part_anim_t ship_tilt_r[] = {
-    { .start_frame = 1, .frame_count = 1, .speed = 0, .flags = 0 },
-    { .start_frame = 0, .frame_count = 2, .speed = 4, .flags = PART_FLAG_ANIM_LOOP },
-};
-
-static const retro_anim_state_def_t ship_states[] = {
-    { .name = "idle",    .part_anims = ship_idle,   .duration = 0, .next_state = 0 },
-    { .name = "tilt_l",  .part_anims = ship_tilt_l, .duration = 0, .next_state = 0 },
-    { .name = "tilt_r",  .part_anims = ship_tilt_r, .duration = 0, .next_state = 0 },
-};
-
-static const retro_anim_set_t ship_anims = {
-    .states = ship_states,
-    .state_count = 3,
-    .default_state = 0
-};
-
-/*========================================================================
- * GAME CODE
- *========================================================================*/
-
-static retro_composite_actor_t g_player;
-
-void game_init(void) {
-    /* Initialize actor */
-    retro_composite_init(&g_player, &ship_def, &ship_anims);
-    
-    /* Set VRAM cache addresses (after loading sprites) */
-    retro_composite_set_part_cache(&g_player, 0, body_cache, body_scratch);
-    retro_composite_set_part_cache(&g_player, 1, exhaust_cache, exhaust_scratch);
-    
-    /* Initial position */
-    retro_composite_set_position(&g_player, 160, 180);
-    
-    /* Enable exhaust palette cycling (colors 64-79) */
-    retro_composite_set_palette_cycle(&g_player, 64, 16, 2);
-}
-
-void game_update(void) {
-    /* Movement */
-    if (key_left) {
-        retro_composite_move(&g_player, -4, 0);
-        retro_composite_set_state(&g_player, 1);  /* TILT_L */
-    } else if (key_right) {
-        retro_composite_move(&g_player, 4, 0);
-        retro_composite_set_state(&g_player, 2);  /* TILT_R */
-    } else {
-        retro_composite_set_state(&g_player, 0);  /* IDLE */
-    }
-    
-    /* Update visibility and animation */
-    retro_composite_update(&g_player, &viewport);
-    
-    /* Update palette animation */
-    retro_composite_update_palette(&g_player, base_palette);
-}
-
-void game_render(void) {
-    /* During VBLANK */
-    retro_composite_restore(&g_player, SCREEN_STRIDE);
-    retro_composite_render(&g_player, &tilemap, SCREEN_STRIDE);
-}
+retro_sprite_planar_to_strided(source,
+                               (uint8_t RETRO_FAR *)right_pixels,
+                               4U * 256U,
+                               0);
+retro_sprite_mirror_32x32((const uint8_t RETRO_FAR *)right_pixels,
+                          (uint8_t RETRO_FAR *)left_pixels);
 ```
 
-### Example 2: Walking Character (Platformer)
+Bind the four right- or left-facing quadrant pointers with
+`retro_composite_set_part_ram_vram_bg()` when the facing state changes. The
+mirroring helper swaps left/right quadrants and reverses pixels within each
+quadrant. It does no per-frame VGA work.
 
-```c
-/*
- * Character composed of:
- *   - Head (8x8) - can look left/right independently
- *   - Body (16x16) - main torso
- *   - Legs (16x16) - walk cycle animation
- *
- *       [head]        
- *       [body]        
- *       [legs]        
- */
+## Opaque Parts
 
-static const retro_part_def_t char_parts[] = {
-    { .offset_x = 4, .offset_y = -8, .size = VRAM_SIZE_8x8,
-      .frame_count = 2, .z_order = 20 },   /* head: forward, look_up */
-    { .offset_x = 0, .offset_y = 0, .size = VRAM_SIZE_16x16,
-      .frame_count = 1, .z_order = 10 },   /* body: static */
-    { .offset_x = 0, .offset_y = 16, .size = VRAM_SIZE_16x16,
-      .frame_count = 4, .z_order = 5 },    /* legs: 4-frame walk cycle */
-};
+Set `draw_mode` to `PART_DRAW_OPAQUE` for a solid RAM or VRAM COLOR0-format
+part. The batch renderer then uses the maskless opaque path. Keep these rules:
 
-/* WALK animation: legs cycle, body static, head forward */
-static const retro_part_anim_t walk_anim[] = {
-    { .start_frame = 0, .frame_count = 1, .speed = 0, .flags = 0 },       /* head */
-    { .start_frame = 0, .frame_count = 1, .speed = 0, .flags = 0 },       /* body */
-    { .start_frame = 0, .frame_count = 4, .speed = 6, .flags = PART_FLAG_ANIM_LOOP }, /* legs */
-};
+1. Every pixel in every frame is part of the sprite.
+2. The source has 256 COLOR0-format bytes per 16x16 frame, not a 320-byte
+   masked record.
+3. Background save and restore still run normally.
+4. A part that ever needs transparency must stay on the COLOR0 or masked path.
 
-/* Character facing: use ACTOR_FLAG_FLIP_H for left/right */
-if (facing_left) {
-    retro_composite_set_flip(&character, 1, 0);
-} else {
-    retro_composite_set_flip(&character, 0, 0);
-}
-```
+## Coordinate and Visibility Rules
 
-### Example 3: Boss with Destructible Parts
+- World-space actors subtract the viewport camera position.
+- Screen-space actors ignore camera movement.
+- Actor-wide flip mirrors part offsets within `bounding_width` and
+  `bounding_height`.
+- Each page stores its own VRAM address, clip rows, X offset, and saved flag.
+- Call `retro_composite_invalidate_backgrounds()` if external drawing makes a
+  page's saved backgrounds unusable.
 
-```c
-/*
- * Boss with arms that can be destroyed:
- *
- *       [head]
- *  [arm][body][arm]
- *       [legs]
- */
+## Practical Checklist
 
-static const retro_part_def_t boss_parts[] = {
-    { .offset_x = 0,   .offset_y = -24, .size = VRAM_SIZE_16x16, /* head */ },
-    { .offset_x = -20, .offset_y = 0,   .size = VRAM_SIZE_8x8,   /* left arm */
-      .flags = PART_FLAG_OPTIONAL },
-    { .offset_x = 0,   .offset_y = 0,   .size = VRAM_SIZE_16x16, /* body */ },
-    { .offset_x = 20,  .offset_y = 0,   .size = VRAM_SIZE_8x8,   /* right arm */
-      .flags = PART_FLAG_OPTIONAL },
-    { .offset_x = 0,   .offset_y = 24,  .size = VRAM_SIZE_16x16, /* legs */ },
-};
+Before rendering a composite actor:
 
-/* When arm is destroyed */
-void boss_destroy_arm(retro_composite_actor_t *boss, int arm_index) {
-    retro_composite_set_part_enabled(boss, arm_index, 0);
-    spawn_explosion(boss->world_x + boss->def->parts[arm_index].offset_x,
-                    boss->world_y + boss->def->parts[arm_index].offset_y);
-}
-```
+1. Keep its definition and animation tables alive.
+2. Set the stride used by the owning VRAM layout.
+3. Bind every visible part to a source and two page-specific backgrounds.
+4. Use the correct masked, COLOR0, RAM, or opaque data contract.
+5. Update the hidden page before building render work.
+6. Restore in reverse order and save all overlapping sprites before drawing.
+7. Commit only after the page is complete.
+8. Restore both pages before permanently removing an actor.
 
----
+Working references:
 
-## Memory Budget
-
-### Per-Actor Memory
-
-| Component | Size | Notes |
-|-----------|------|-------|
-| Base actor fields | 24 bytes | Position, velocity, pointers, flags |
-| Part instances (×8 max) | 96 bytes | 12 bytes × 8 parts |
-| Render order cache | 8 bytes | Sorted part indices |
-| Palette animation | 4 bytes | Cycle state |
-| **Total per actor** | **~132 bytes** | |
-
-### VRAM Budget (per part)
-
-| Asset Type | Size (16×16) | Notes |
-|------------|--------------|-------|
-| Normal sprite frame | 288 bytes | With mask |
-| Mirrored sprite frame | 320 bytes | With both masks |
-| Scratch slot | 64 bytes | Background save |
-
-**Example: Player ship (2 parts, 4 frames total)**
-- Body: 2 frames × 320 bytes = 640 bytes (mirrored for tilt)
-- Exhaust: 2 frames × 288 bytes = 576 bytes
-- Scratch: 2 × 64 bytes = 128 bytes
-- **Total VRAM: 1,344 bytes**
-
----
-
-## Integration Points
-
-### With VRAM Assets Manager
-
-```c
-/* Define sheets for composite actor parts */
-static const vram_sheet_def_t ship_body_sheet = {
-    .name = "ship_body",
-    .type = VRAM_ASSET_SPRITE_MIRROR,  /* Needs mirroring */
-    .size = VRAM_SIZE_16x16,
-    .count = 2,  /* center + tilt */
-    .data = ship_body_data,
-};
-
-static const vram_sheet_def_t ship_exhaust_sheet = {
-    .name = "ship_exhaust",
-    .type = VRAM_ASSET_SPRITE,  /* No mirroring needed */
-    .size = VRAM_SIZE_16x16,
-    .count = 2,
-    .data = ship_exhaust_data,
-};
-
-/* Load and wire up */
-retro_vram_assets_load_sheet(&assets, &ship_body_sheet);
-retro_vram_assets_load_sheet(&assets, &ship_exhaust_sheet);
-
-uint16_t body_cache = retro_vram_assets_get_offset(&assets, &ship_body_sheet, 0);
-uint16_t exhaust_cache = retro_vram_assets_get_offset(&assets, &ship_exhaust_sheet, 0);
-
-retro_composite_set_part_cache(&player, 0, body_cache, scratch0);
-retro_composite_set_part_cache(&player, 1, exhaust_cache, scratch1);
-```
-
-### With Collision System
-
-```c
-/* Use composite's bounding box for collision */
-retro_collision_box_t player_box;
-retro_collision_box_init(&player_box,
-                          g_player.world_x - g_player.def->origin_x,
-                          g_player.world_y - g_player.def->origin_y,
-                          g_player.def->bounding_width,
-                          g_player.def->bounding_height,
-                          COLLISION_LAYER_PLAYER,
-                          COLLISION_LAYER_ENEMY);
-```
-
-### With Camera System
-
-```c
-/* Camera follows composite actor */
-retro_camera_set_target(&camera, &g_player.world_x, &g_player.world_y);
-```
-
----
-
-## Future Extensions
-
-1. **Skeletal animation** - Parts connected by joints with rotation
-2. **Particle emitters** - Parts that spawn particle effects
-3. **Shadow casting** - Auto-generate shadow parts
-4. **Hit flash** - Palette manipulation on damage
-5. **Sprite scaling** - Zoom parts in/out (for depth or power-ups)
-
----
-
-## File Organization
-
-```
-engine/
-├── include/retro/
-│   ├── composite_actor.h      # Public API
-│   └── composite_types.h      # Type definitions
-└── src/composite/
-    ├── composite_actor.c      # Core implementation
-    ├── composite_anim.c       # Animation state machine
-    └── composite_render.c     # Rendering pipeline
-```
+- `demos/modex_demo/src/demo_1942.c` for custom page-aware RAM composites;
+- `demos/modex_demo/src/shmup_pageflip.c` for disk loading and RAM mirroring;
+- `engine/include/retro/composite_actor.h` for the complete public API;
+- `tests/test_composite_actor.c` for host-side lifecycle behavior.

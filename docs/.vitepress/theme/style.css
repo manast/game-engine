@@ -1,0 +1,101 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+:root {
+  --vp-font-family-base: 'Space Grotesk', sans-serif;
+  --vp-font-family-mono: 'IBM Plex Mono', monospace;
+  --vp-c-bg: #f4f1e8;
+  --vp-c-bg-alt: #e9e5da;
+  --vp-c-bg-elv: #fffdf7;
+  --vp-c-bg-soft: #e6e1d4;
+  --vp-c-text-1: #1a1916;
+  --vp-c-text-2: #565249;
+  --vp-c-text-3: #777166;
+  --vp-c-divider: #c9c3b5;
+  --vp-c-gutter: #d8d2c5;
+  --vp-c-brand-1: #006b5e;
+  --vp-c-brand-2: #00564c;
+  --vp-c-brand-3: #00443c;
+  --vp-c-brand-soft: rgba(0, 107, 94, 0.13);
+  --vp-c-tip-1: #006b5e;
+  --vp-c-tip-soft: rgba(0, 107, 94, 0.1);
+  --vp-c-warning-1: #9b4d00;
+  --vp-c-warning-soft: rgba(155, 77, 0, 0.1);
+  --vp-code-color: #b9342c;
+  --vp-code-bg: rgba(58, 50, 40, 0.08);
+  --vp-sidebar-bg-color: #e9e5da;
+  --vp-nav-bg-color: rgba(244, 241, 232, 0.92);
+  --vp-home-hero-name-color: #006b5e;
+}
+
+.dark {
+  --vp-c-bg: #11100d;
+  --vp-c-bg-alt: #191813;
+  --vp-c-bg-elv: #211f19;
+  --vp-c-bg-soft: #25231c;
+  --vp-c-text-1: #f2ecdc;
+  --vp-c-text-2: #c4bdad;
+  --vp-c-text-3: #938c7d;
+  --vp-c-divider: #3d3930;
+  --vp-c-gutter: #25231d;
+  --vp-c-brand-1: #55d6c2;
+  --vp-c-brand-2: #77e4d2;
+  --vp-c-brand-3: #9aebde;
+  --vp-c-brand-soft: rgba(85, 214, 194, 0.14);
+  --vp-c-tip-1: #55d6c2;
+  --vp-code-color: #ff8a7f;
+  --vp-code-bg: rgba(255, 255, 255, 0.07);
+  --vp-sidebar-bg-color: #191813;
+  --vp-nav-bg-color: rgba(17, 16, 13, 0.92);
+}
+
+body {
+  letter-spacing: 0;
+  background-image:
+    linear-gradient(rgba(74, 68, 57, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(74, 68, 57, 0.035) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.dark body {
+  background-image:
+    linear-gradient(rgba(244, 239, 224, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(244, 239, 224, 0.025) 1px, transparent 1px);
+}
+
+.VPNavBarTitle .title {
+  font-family: var(--vp-font-family-mono);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.VPDoc h1,
+.VPDoc h2,
+.VPDoc h3 {
+  letter-spacing: 0;
+}
+
+.VPDoc h1 {
+  border-bottom: 4px solid var(--vp-c-brand-1);
+  padding-bottom: 0.55rem;
+}
+
+.VPDoc table {
+  display: table;
+  width: 100%;
+}
+
+.VPDoc div[class*='language-'] {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 4px;
+}
+
+.VPSidebarItem .text,
+.VPDocAsideOutline .outline-link {
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .VPDoc table {
+    display: block;
+  }
+}

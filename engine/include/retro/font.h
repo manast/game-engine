@@ -126,9 +126,29 @@ void retro_text_draw_string_opaque(const retro_text_state_t *state,
                                     uint16_t dest_offset,
                                     const char *str);
 
+/*
+ * Draw byte-aligned opaque text in 256-color Mode X.
+ * dest_offset must start on a four-pixel boundary. Each 8-pixel character
+ * occupies two consecutive VRAM byte columns.
+ */
+void retro_text_draw_char_modex_opaque(const retro_text_state_t *state,
+                                        uint16_t dest_offset,
+                                        char ch);
+
+void retro_text_draw_string_modex_opaque(const retro_text_state_t *state,
+                                          uint16_t dest_offset,
+                                          const char *str);
+
 /* =========================================================================
  * ASM Blitter Functions (called by above, can also be used directly)
  * ========================================================================= */
+
+#ifdef __WATCOMC__
+#pragma aux retro_font_blit_char_wm3 parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux retro_font_blit_char_opaque parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux retro_font_blit_string_wm3 parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux retro_font_blit_string_wm3_vram parm caller [] modify [ax bx cx dx si di es ds]
+#endif
 
 /*
  * Fast character blit - Write Mode 3 (transparent)

@@ -34,6 +34,9 @@ uint16_t retro_modex_tilemap_calc_sprite_vram_screen(
     return (uint16_t)(y * 256 + x / 4);
 }
 
+/* Sprite batch stubs are provided by composite_actor.c under TEST_HOST */
+#include "retro/sprite_batch.h"
+
 /*============================================================================
  * TEST FRAMEWORK
  *============================================================================*/
@@ -131,6 +134,22 @@ static const retro_composite_def_t g_test_def_4part = {
     .origin_y = 16
 };
 
+static const retro_part_def_t g_test_opaque_part = {
+    .offset_x = 0,
+    .offset_y = 0,
+    .size = VRAM_SIZE_16x16,
+    .frame_count = 1,
+    .draw_mode = PART_DRAW_OPAQUE
+};
+
+static const retro_composite_def_t g_test_opaque_def = {
+    .name = "test_opaque",
+    .parts = &g_test_opaque_part,
+    .part_count = 1,
+    .bounding_width = 16,
+    .bounding_height = 16
+};
+
 /*============================================================================
  * INITIALIZATION TESTS
  *============================================================================*/
@@ -146,6 +165,8 @@ void test_init_basic(void)
     ASSERT_EQ(2, actor.def->part_count, "part_count mismatch");
     ASSERT_EQ(0, actor.world_x, "world_x should be 0");
     ASSERT_EQ(0, actor.world_y, "world_y should be 0");
+    ASSERT_EQ(ACTOR_COORD_WORLD, actor.coord_mode,
+              "coordinate mode should default to world");
     ASSERT_EQ(COMPOSITE_STATE_HIDDEN, actor.state, "initial state should be HIDDEN");
     ASSERT_EQ(0, actor.was_visible, "was_visible should be 0");
     
@@ -174,13 +195,16 @@ void test_set_part_cache(void)
     TEST("set_part_cache");
     
     retro_composite_init(&actor, &g_test_def_2part, NULL);
-    retro_composite_set_part_cache(&actor, 0, 0x1000, 0x2000);
-    retro_composite_set_part_cache(&actor, 1, 0x1100, 0x2100);
+    /* New API: sprite_cache, scratch_addr page0, scratch_addr page1 */
+    retro_composite_set_part_cache(&actor, 0, 0x1000, 0x2000, 0x2080);
+    retro_composite_set_part_cache(&actor, 1, 0x1100, 0x2100, 0x2180);
     
     ASSERT_EQ(0x1000, actor.parts[0].sprite_cache, "part 0 sprite_cache");
-    ASSERT_EQ(0x2000, actor.parts[0].scratch_addr, "part 0 scratch_addr");
+    ASSERT_EQ(0x2000, actor.parts[0].scratch_addr[0], "part 0 scratch_addr[0]");
+    ASSERT_EQ(0x2080, actor.parts[0].scratch_addr[1], "part 0 scratch_addr[1]");
     ASSERT_EQ(0x1100, actor.parts[1].sprite_cache, "part 1 sprite_cache");
-    ASSERT_EQ(0x2100, actor.parts[1].scratch_addr, "part 1 scratch_addr");
+    ASSERT_EQ(0x2100, actor.parts[1].scratch_addr[0], "part 1 scratch_addr[0]");
+    ASSERT_EQ(0x2180, actor.parts[1].scratch_addr[1], "part 1 scratch_addr[1]");
     
     PASS();
 }
@@ -583,6 +607,148 @@ void test_get_screen_bounds(void)
     PASS();
 }
 
+void test_screen_coordinate_mode(void)
+{
+    retro_composite_actor_t actor;
+    int16_t out_x, out_y, out_w, out_h;
+
+    TEST("screen coordinate mode ignores camera");
+
+    retro_composite_init(&actor, &g_test_def_4part, NULL);
+    retro_composite_set_coord_mode(&actor, ACTOR_COORD_SCREEN);
+    retro_composite_set_position(&actor, 200, 100);
+
+    retro_composite_get_screen_bounds(&actor, 50, 25,
+                                      &out_x, &out_y, &out_w, &out_h);
+
+    ASSERT_EQ(200, out_x, "screen x should ignore camera");
+    ASSERT_EQ(100, out_y, "screen y should ignore camera");
+    ASSERT_EQ(48, out_w, "width");
+    ASSERT_EQ(32, out_h, "height");
+
+    PASS();
+}
+
+void test_screen_coordinate_update_ignores_camera(void)
+{
+    retro_composite_actor_t actor;
+    retro_modex_tilemap_t tilemap;
+    retro_viewport_t viewport;
+    uint16_t initial_vram;
+
+    TEST("screen coordinate update ignores camera");
+
+    memset(&tilemap, 0, sizeof(tilemap));
+    retro_composite_init(&actor, &g_test_def_2part, NULL);
+    retro_composite_set_coord_mode(&actor, ACTOR_COORD_SCREEN);
+    retro_composite_set_position(&actor, 100, 80);
+    retro_viewport_init(&viewport, 0, 0, 320, 200);
+
+    retro_composite_update(&actor, 0, &viewport, &tilemap);
+    initial_vram = actor.parts[0].vram_addr[0];
+
+    retro_viewport_set_position(&viewport, 48, 24);
+    retro_composite_update(&actor, 0, &viewport, &tilemap);
+
+    ASSERT_EQ(initial_vram, actor.parts[0].vram_addr[0],
+              "screen-space part VRAM should ignore camera");
+
+    PASS();
+}
+
+/*============================================================================
+ * BATCH DISPATCH TESTS
+ *============================================================================*/
+
+void test_batch_dispatch_default_masked(void)
+{
+    retro_composite_actor_t actor;
+    retro_sprite_batch_entry_t entries[1];
+    retro_sprite_batch_t batch;
+
+    TEST("batch dispatch defaults to masked");
+
+    memset(&batch, 0, sizeof(batch));
+    batch.entries = entries;
+    batch.capacity = 1;
+    retro_composite_init(&actor, &g_test_def_2part, NULL);
+    retro_composite_set_part_cache(&actor, 0, 0x4000, 0x5000, 0x5100);
+    actor.parts[0].runtime_flags |= PART_RT_VISIBLE;
+    actor.parts[0].vram_addr[0] = 0x1234;
+
+    ASSERT_EQ(1, retro_composite_add_to_batch(&actor, 0, &batch),
+              "one visible part should be added");
+    ASSERT_EQ(1, batch.count, "batch entry count");
+    ASSERT_EQ(SPRITE_TYPE_NORMAL, entries[0].sprite_type,
+              "default draw mode should use masked sprite");
+    ASSERT_EQ(0x4000, entries[0].sprite_cache, "masked sprite cache");
+
+    PASS();
+}
+
+void test_batch_dispatch_opaque(void)
+{
+    retro_composite_actor_t actor;
+    retro_sprite_batch_entry_t entries[1];
+    retro_sprite_batch_t batch;
+
+    TEST("batch dispatches explicit opaque part");
+
+    memset(&batch, 0, sizeof(batch));
+    batch.entries = entries;
+    batch.capacity = 1;
+    retro_composite_init(&actor, &g_test_opaque_def, NULL);
+    retro_composite_set_part_cache(&actor, 0, 0x4200, 0x5200, 0x5300);
+    actor.parts[0].runtime_flags |= PART_RT_VISIBLE;
+    actor.parts[0].vram_addr[0] = 0x2345;
+    actor.parts[0].x_offset = 2;
+
+    ASSERT_EQ(1, retro_composite_add_to_batch(&actor, 0, &batch),
+              "opaque part should be added");
+    ASSERT_EQ(1, batch.count, "batch entry count");
+    ASSERT_EQ(SPRITE_TYPE_OPAQUE, entries[0].sprite_type,
+              "opaque draw mode should use opaque sprite");
+    ASSERT_EQ(0x2345, entries[0].new_vram, "opaque destination");
+    ASSERT_EQ(0x5200, entries[0].scratch, "opaque page scratch");
+    ASSERT_EQ(0x4200, entries[0].sprite_cache, "opaque sprite cache");
+    ASSERT_EQ(2, entries[0].x_offset, "opaque x offset");
+    ASSERT_EQ(BATCH_ENTER, entries[0].flags, "opaque enter flags");
+
+    PASS();
+}
+
+void test_part_batch_dispatch_opaque_ram(void)
+{
+    static uint8_t sprite_pixels[256];
+    retro_composite_actor_t actor;
+    retro_sprite_batch_entry_ram_t entries[1];
+    retro_sprite_batch_t batch;
+
+    TEST("per-part batch dispatches opaque RAM draw");
+
+    memset(&batch, 0, sizeof(batch));
+    batch.ram_entries = entries;
+    batch.ram_capacity = 1;
+    retro_composite_init(&actor, &g_test_opaque_def, NULL);
+    retro_composite_set_part_ram_vram_bg(
+        &actor, 0, sprite_pixels, 0x6000, 0x6100);
+
+    retro_composite_part_add_to_batch(
+        &actor, 0, &batch, 0, 0x3456, 3, 2, 1);
+
+    ASSERT_EQ(1, batch.ram_count, "opaque RAM batch entry count");
+    ASSERT_EQ(0x3456, entries[0].new_vram, "opaque RAM destination");
+    ASSERT_EQ(0x6000, entries[0].background_vram,
+              "opaque RAM page scratch");
+    ASSERT_EQ(3, entries[0].x_offset, "opaque RAM x offset");
+    ASSERT_EQ(2, entries[0].clip_top, "opaque RAM top clip");
+    ASSERT_EQ(1, entries[0].clip_bottom, "opaque RAM bottom clip");
+    ASSERT_EQ(BATCH_SAVE | BATCH_DRAW | BATCH_OPAQUE,
+              entries[0].flags, "opaque RAM draw flags");
+
+    PASS();
+}
+
 /*============================================================================
  * COMMIT TEST
  *============================================================================*/
@@ -600,13 +766,13 @@ void test_commit_updates_was_visible(void)
     
     /* Simulate becoming visible */
     actor.state = COMPOSITE_STATE_VISIBLE;
-    retro_composite_commit(&actor);
+    retro_composite_commit(&actor, 0);  /* Page 0 - doesn't affect was_visible test */
     
     ASSERT_EQ(1, actor.was_visible, "was_visible after commit when visible");
     
     /* Simulate becoming hidden */
     actor.state = COMPOSITE_STATE_HIDDEN;
-    retro_composite_commit(&actor);
+    retro_composite_commit(&actor, 0);  /* Page 0 */
     
     ASSERT_EQ(0, actor.was_visible, "was_visible after commit when hidden");
     
@@ -663,6 +829,11 @@ int main(void)
     
     printf("\nMiscellaneous Tests:\n");
     test_get_screen_bounds();
+    test_screen_coordinate_mode();
+    test_screen_coordinate_update_ignores_camera();
+    test_batch_dispatch_default_masked();
+    test_batch_dispatch_opaque();
+    test_part_batch_dispatch_opaque_ram();
     test_commit_updates_was_visible();
     
     printf("\n");

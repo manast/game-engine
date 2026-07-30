@@ -11,17 +11,13 @@
 #include <i86.h>
 #include <stdint.h>
 #include "retro/modex_blit.h"
+#include "retro/vga.h"
 
 /* For now, inline the scroll logic until scroll subsystem is complete */
 
-/* VGA Ports */
-#define VGA_SEQ_INDEX     0x3C4
-#define VGA_SEQ_DATA      0x3C5
+/* VGA Ports (aliases not in retro/vga.h) */
 #define VGA_GC_INDEX      0x3CE
 #define VGA_GC_DATA       0x3CF
-#define VGA_CRTC_INDEX    0x3D4
-#define VGA_CRTC_DATA     0x3D5
-#define VGA_AC_INDEX      0x3C0
 
 /* Constants */
 #define SCREEN_WIDTH     320
@@ -264,16 +260,7 @@ static void scroll_apply(void)
     uint8_t pel_pan = buf_pixel_x & 3;
     uint16_t start_addr = (g_scroll.scroll_y * MODEX_STRIDE_MIRRORED) + byte_x;
     
-    /* CRTC Start Address */
-    outp(VGA_CRTC_INDEX, 0x0C);
-    outp(VGA_CRTC_DATA, start_addr >> 8);
-    outp(VGA_CRTC_INDEX, 0x0D);
-    outp(VGA_CRTC_DATA, start_addr & 0xFF);
-    
-    /* Pel panning (shift 0-3 pixels) */
-    inp(0x3DA);
-    outp(VGA_AC_INDEX, 0x33);
-    outp(VGA_AC_INDEX, (pel_pan << 1));
+    retro_vga_set_scroll_modex(start_addr, pel_pan);
 }
 
 /* Draw a column of tiles to both primary and mirror */

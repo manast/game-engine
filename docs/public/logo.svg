@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Retro Game Engine">
+  <rect width="32" height="32" rx="4" fill="#11100d"/>
+  <path fill="#55d6c2" d="M6 7h16v4H10v4h10v4H10v6H6z"/>
+  <path fill="#ff8a7f" d="M22 15h4v10h-4z"/>
+</svg>

@@ -140,6 +140,7 @@ typedef struct {
     /* State */
     int16_t last_scroll_y;             /* Previous frame's scroll */
     uint8_t spawning_enabled;          /* Master enable for spawning */
+    uint8_t reverse_scroll;            /* 1 if scroll decreases (upward shmup) */
     
     /* Callbacks */
     retro_spawn_callback_t on_spawn;
@@ -197,6 +198,20 @@ void retro_spawn_manager_set_update_callback(retro_spawn_manager_t *mgr,
  * @param enabled  1 to enable, 0 to disable
  */
 void retro_spawn_manager_enable(retro_spawn_manager_t *mgr, uint8_t enabled);
+
+/**
+ * Set reverse scroll mode for upward-scrolling games.
+ * 
+ * In normal mode, spawns trigger when scroll_y >= trigger_y (scroll increases).
+ * In reverse mode, spawns trigger when scroll_y <= trigger_y (scroll decreases).
+ * 
+ * For vertical shmups that scroll upward (from max_scroll_y toward 0),
+ * set reverse_scroll=1 and use trigger_y values counting down from max_scroll_y.
+ * 
+ * @param mgr      Manager
+ * @param reverse  1 for reverse scroll (upward shmup), 0 for normal
+ */
+void retro_spawn_manager_set_reverse_scroll(retro_spawn_manager_t *mgr, uint8_t reverse);
 
 /**
  * Update spawn manager. Call once per frame.

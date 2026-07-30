@@ -37,12 +37,33 @@ void retro_vga_wait_vsync(void);
  * offset is in bytes from the start of VRAM. */
 void retro_vga_set_display_start(uint16_t offset);
 
-/* Set horizontal pixel pan (0-7 for planar modes) */
+/* Page flip with correct CRTC latching timing.
+ * Sets the display start address and waits for the VGA to actually latch it.
+ * The VGA latches start address at the BEGINNING of vsync, so:
+ * 1. Wait for current vsync
+ * 2. Set CRTC registers
+ * 3. Wait for vsync to end
+ * 4. Wait for NEXT vsync start (NOW the flip is complete)
+ * Returns after the flip is truly complete - safe to draw to the old page. */
+void retro_vga_flip_to_page(uint16_t start_addr);
+
+/* Set horizontal pixel pan (0-7 for 16-color planar modes only).
+ * For Mode X (256-color), use retro_vga_set_pel_pan_modex() instead. */
 void retro_vga_set_pixel_pan(uint8_t pixels);
 
+/* Set horizontal pixel pan for Mode X (256-color).
+ * pel_pan is 0-3 pixel offset. Hardware transform is applied internally
+ * so all callers just pass logical pixel offset 0-3. */
+void retro_vga_set_pel_pan_modex(uint8_t pel_pan);
+
 /* Atomically set display start and pixel pan during VBLANK.
- * This avoids tearing by waiting for hblank between register writes. */
+ * This avoids tearing by waiting for hblank between register writes.
+ * For 16-color planar modes; pel_pan is 0-7. */
 void retro_vga_set_scroll(uint16_t start_addr, uint8_t pel_pan);
+
+/* Atomically set display start and pixel pan for Mode X (256-color).
+ * pel_pan is 0-3 pixel offset. Hardware transform is applied internally. */
+void retro_vga_set_scroll_modex(uint16_t start_addr, uint8_t pel_pan);
 
 /* Clear the visible screen to a given 4-bit color index */
 void retro_vga_clear_screen(uint8_t color_index);

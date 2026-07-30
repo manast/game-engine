@@ -1,197 +1,222 @@
-/*
- * Mode X Game Loop Architecture
- * =============================
- * 
- * This document explains the frame timing and subsystem coordination for
- * Mode X games with scrolling backgrounds and sprites.
- * 
- * FRAME TIMELINE
- * ==============
- * 
- * Each frame (60Hz = 16.67ms) is divided into critical sections:
- * 
- * ┌─────────────────────────────────────────────────────────────────────────┐
- * │ VBLANK PERIOD (~1.3ms)                                                  │
- * │ ┌─────────────────────────────────────────────────────────────────────┐ │
- * │ │ 1. Apply scroll registers (CRTC) - MUST be here!                    │ │
- * │ │    - Set Start Address (CRTC 0x0C/0x0D)                             │ │
- * │ │    - Set Pel Panning (AC 0x13)                                      │ │
- * │ │    If done during display, causes tearing!                          │ │
- * │ └─────────────────────────────────────────────────────────────────────┘ │
- * │ ┌─────────────────────────────────────────────────────────────────────┐ │
- * │ │ 2. Restore sprite backgrounds (top→bottom)                         │ │
- * │ │    Write Mode 1 copy from scratch VRAM to screen.                   │ │
- * │ │    Must complete before beam reaches sprite positions!              │ │
- * │ └─────────────────────────────────────────────────────────────────────┘ │
- * │ ┌─────────────────────────────────────────────────────────────────────┐ │
- * │ │ 3. Save new backgrounds (top→bottom)                                │ │
- * │ │    Write Mode 1 copy from screen to scratch VRAM.                   │ │
- * │ │    Captures current background (tiles + overlapping sprites).       │ │
- * │ └─────────────────────────────────────────────────────────────────────┘ │
- * │ ┌─────────────────────────────────────────────────────────────────────┐ │
- * │ │ 4. Draw sprites (top→bottom)                                        │ │
- * │ │    Blits from VRAM cache with transparency masking.                 │ │
- * │ │    Racing the beam - must finish row before beam reaches it!        │ │
- * │ └─────────────────────────────────────────────────────────────────────┘ │
- * └─────────────────────────────────────────────────────────────────────────┘
- * 
- * ┌─────────────────────────────────────────────────────────────────────────┐
- * │ DISPLAY PERIOD (~15.4ms)                                                │
- * │ ┌─────────────────────────────────────────────────────────────────────┐ │
- * │ │ 5. Process input                                                    │ │
- * │ │    Keyboard, joystick, etc.                                         │ │
- * │ └─────────────────────────────────────────────────────────────────────┘ │
- * │ ┌─────────────────────────────────────────────────────────────────────┐ │
- * │ │ 6. Update game logic                                                │ │
- * │ │    Player movement, AI, physics, collision detection.               │ │
- * │ └─────────────────────────────────────────────────────────────────────┘ │
- * │ ┌─────────────────────────────────────────────────────────────────────┐ │
- * │ │ 7. Stream tiles (safe - new tiles are off-screen)                   │ │
- * │ │    Draw new columns/rows to circular buffer.                        │ │
- * │ │    These tiles won't be visible until NEXT frame's scroll.          │ │
- * │ └─────────────────────────────────────────────────────────────────────┘ │
- * │ ┌─────────────────────────────────────────────────────────────────────┐ │
- * │ │ 8. Sort sprites by Y                                                │ │
- * │ │    Prepare for next frame's top→bottom rendering.                   │ │
- * │ └─────────────────────────────────────────────────────────────────────┘ │
- * └─────────────────────────────────────────────────────────────────────────┘
- * 
- * 
- * VRAM LAYOUT (Mode X 320×200, Horizontal Scroller)
- * =================================================
- * 
- * Total: 64KB × 4 planes = 256KB, but we address only 64KB at 0xA000.
- * Effective storage per address = 4 bytes (one per plane).
- * 
- * With stride 168 (84 primary + 84 mirror):
- * 
- * 0x0000 ┌──────────────────────────────────────────┐
- *        │ SCROLL BUFFER                            │
- *        │ 168 bytes/row × 200 rows = 33,600 bytes  │
- *        │                                          │
- *        │ ┌───────────────┬───────────────┐        │
- *        │ │   PRIMARY     │    MIRROR     │ ←row 0 │
- *        │ │  (84 bytes)   │  (84 bytes)   │        │
- *        │ ├───────────────┼───────────────┤        │
- *        │ │               │               │ ←row 1 │
- *        │ :     ...       :     ...       :        │
- *        │ :               :               :        │
- *        │ ├───────────────┼───────────────┤        │
- *        │ │               │               │ ←row 199│
- *        │ └───────────────┴───────────────┘        │
- * 0x8340 ├──────────────────────────────────────────┤
- *        │ SPRITE SCRATCH (Background Saves)        │
- *        │ ~12KB for sprite background restore      │
- *        │                                          │
- *        │ Each 16×16 sprite background = 64 bytes  │
- *        │ Can store ~190 sprite backgrounds        │
- * 0xB000 ├──────────────────────────────────────────┤
- *        │ TILE CACHE                               │
- *        │ ~20KB for tile graphics                  │
- *        │                                          │
- *        │ Each 16×16 tile = 64 bytes (packed)      │
- *        │ Can cache ~320 tiles                     │
- * 0xFFFF └──────────────────────────────────────────┘
- * 
- * Note: Sprite graphics can be stored in tile cache area.
- * Games typically have 50-150 unique tiles/sprites.
- * 
- * 
- * SUBSYSTEM RESPONSIBILITIES
- * ==========================
- * 
- * SCROLL SUBSYSTEM (modex_scroll.h)
- * - Manages circular tile buffer
- * - Tracks scroll position and tile boundaries
- * - Streams new columns/rows as needed
- * - Sets CRTC/pel pan registers
- * 
- * FRAME SUBSYSTEM (modex_frame.h)
- * - Coordinates timing between subsystems
- * - Manages sprite instances for current frame
- * - Handles background save/restore
- * - Sorts sprites by Y coordinate
- * - Calls scroll apply/update at correct times
- * 
- * SPRITE CACHE (future: modex_sprite.h)
- * - Manages sprite graphics in VRAM cache
- * - Handles sprite upload/eviction
- * - Provides blitter interface
- * 
- * 
- * GAME CODE PATTERN
- * =================
- * 
- * ```c
- * int main(void) {
- *     // Initialize subsystems
- *     retro_modex_scroll_init(&scroll_cfg, &layout, &scroll);
- *     retro_modex_frame_init(&frame, &scroll);
- *     
- *     // Fill initial screen
- *     retro_modex_scroll_fill_buffer(&scroll);
- *     
- *     while (!done) {
- *         // === GAME LOGIC (safe - not time critical) ===
- *         handle_input();
- *         update_player(&player);
- *         update_enemies(enemies, enemy_count);
- *         update_scroll(&scroll, player.x, player.y);
- *         
- *         // Submit sprites for this frame
- *         retro_modex_frame_add_sprite(&frame, player.sprite_id,
- *                                      player.x - scroll.x,
- *                                      player.y - scroll.y, 0);
- *         for (i = 0; i < enemy_count; i++) {
- *             retro_modex_frame_add_sprite(&frame, enemies[i].sprite_id,
- *                                          enemies[i].x - scroll.x,
- *                                          enemies[i].y - scroll.y, 0);
- *         }
- *         
- *         // === EXECUTE FRAME (handles all timing) ===
- *         retro_modex_frame_execute(&frame);
- *     }
- *     
- *     retro_modex_scroll_shutdown();
- *     return 0;
- * }
- * ```
- * 
- * 
- * WHY TOP-TO-BOTTOM ORDER?
- * ========================
- * 
- * The VGA beam scans top-to-bottom. By processing sprites in Y order:
- * 
- * 1. RESTORE: We restore the top background first, which is displayed first.
- *    By the time we restore lower sprites, the beam hasn't reached them yet.
- * 
- * 2. SAVE: We save top backgrounds first (they'll be overwritten by sprites).
- *    The beam is still at the top, so we have time before it reaches bottom.
- * 
- * 3. DRAW: We draw top sprites first. The beam displays them correctly.
- *    Lower sprites are drawn before the beam reaches their position.
- * 
- * This "racing the beam" technique was used extensively on Amiga, Atari ST,
- * and arcade hardware. It allows more sprites than VBLANK alone would permit.
- * 
- * 
- * TIMING BUDGET (VGA 320×200, 70Hz)
- * =================================
- * 
- * Frame period: 14.28ms (70Hz)
- * VBLANK: ~1.3ms (45 scanlines × 31.8µs)
- * Display: ~6.4ms (200 scanlines × 31.8µs)
- * Overscan: ~6.5ms (remaining time)
- * 
- * In VBLANK alone, at 8MHz 286:
- * - ~10,400 cycles available
- * - Write Mode 1 copy: ~10 cycles/byte
- * - Can copy ~1KB during VBLANK
- * 
- * With beam racing, effective sprite budget:
- * - Top-of-screen sprites: Must be done in VBLANK
- * - Middle sprites: ~3ms extra time
- * - Bottom sprites: ~6ms extra time
- * - Total effective: 20-30 sprites (depending on size)
- */
+# Mode X Game Loop
+
+## One Engine, Several Frame Contracts
+
+The engine does not impose one universal render loop. Pick the loop that owns
+the game's VRAM layout and preserve its order:
+
+| Renderer | Presentation rule | Reference |
+|----------|-------------------|-----------|
+| Standard page flip | Finish the built-in hidden page, then present it | `demos/starter_game/src/main.c` |
+| Single-page scrolling | Apply scroll in VBlank, then update off-screen data and race the raster | `demos/modex_demo/src/test_tilemap.c` |
+| Explicit page-aware rendering | Restore, stream, save, and draw one hidden page before presenting it | `demos/modex_demo/src/demo_1942.c` |
+| Hybrid page and split | Present the hidden upper page, then update fixed lower bands in the same retrace | `demos/modex_demo/src/parallax_demo.c` |
+
+VBlank is the synchronization point for display start, Pel Pan, and page
+presentation. It is not a requirement that every sprite operation fit inside
+the retrace interval.
+
+## Common Update Phase
+
+All architectures begin with non-blocking input and world simulation:
+
+```c
+retro_keyboard_update();
+
+handle_input();
+update_entities();
+update_collision();
+update_camera();
+update_animation();
+```
+
+After gameplay is final for the frame, calculate visibility, screen positions,
+VRAM addresses, clipping, and batch descriptors. Do not change actor positions
+halfway through rendering a page.
+
+## Standard Page Flip
+
+`retro_modex_init()` configures two standard pages for 320x200 or 320x240.
+Drawing primitives target the current hidden page; `retro_modex_flip()` waits
+for VBlank, presents that page, and swaps draw/display ownership.
+
+```c
+while (running) {
+    retro_keyboard_update();
+    update_gameplay();
+
+    retro_modex_clear(background_color);
+    draw_background();
+    draw_sprites();
+    draw_overlay();
+
+    retro_modex_flip();
+}
+```
+
+Because the next draw page was displayed two frames earlier, clear it or redraw
+every pixel that must not persist. This loop is the simplest starting point for
+a static-screen game.
+
+## Single-Page Scrolling
+
+The horizontal stride-168 and vertical stride-256 tilemap demos can render into
+one visible circular buffer. Their required core order is:
+
+```c
+while (running) {
+    retro_keyboard_update();
+    update_gameplay();
+    update_camera();
+
+    retro_modex_tilemap_set_scroll(&tilemap, camera_x, camera_y);
+    prepare_sprite_actions();
+
+    retro_vga_wait_vsync();
+    retro_modex_tilemap_apply_scroll(&tilemap);
+    retro_modex_tilemap_stream_tiles(&tilemap);
+
+    restore_sprite_backgrounds();
+    save_sprite_backgrounds();
+    draw_sprites();
+
+    commit_sprite_state();
+    retro_modex_tilemap_commit_frame(&tilemap);
+}
+```
+
+The order is deliberate:
+
+1. `retro_modex_tilemap_set_scroll()` computes the new CRTC start and logical
+   Pel Pan before the timing-critical section.
+2. `retro_vga_wait_vsync()` enters vertical retrace.
+3. `retro_modex_tilemap_apply_scroll()` changes display addressing while the
+   screen is blanked.
+4. `retro_modex_tilemap_stream_tiles()` writes the newly exposed circular-buffer
+   edge after the scroll has moved it outside the visible window.
+5. Background saves therefore capture fresh tile data.
+6. All backgrounds are saved before any overlapping sprites are drawn.
+
+The renderer must stay ahead of the raster. Process visible work top to bottom
+when the owning demo relies on beam timing, and keep hot sprite paths batched.
+
+## Explicit Page-Aware Rendering
+
+A custom page-flipped scroller keeps independent tile trackers, sprite drawn
+flags, old VRAM addresses, and background slots for both pages. On each frame,
+render the page returned by `retro_pageflip_get_draw_page()`:
+
+```c
+while (running) {
+    int render_page;
+
+    retro_keyboard_update();
+    update_gameplay();
+    update_camera();
+
+    render_page = retro_pageflip_get_draw_page(&pageflip);
+    retro_modex_tilemap_set_scroll(&tilemap, scroll_x, scroll_y);
+    build_sprite_batch(render_page);
+
+    retro_sprite_batch_execute_restore(&batch);
+    retro_modex_tilemap_stream_tiles_page(&tilemap,
+                                           render_page,
+                                           &pageflip);
+    retro_sprite_batch_execute_save_draw(&batch);
+
+    retro_modex_tilemap_commit_frame_page(&tilemap, render_page);
+    retro_pageflip_flip(&pageflip, scroll_x, scroll_y);
+}
+```
+
+The optimized demos may split the batch further and share one Write Mode 1
+session with tile streaming:
+
+```c
+retro_sprite_batch_execute_restore_ram(&batch);
+modex_set_write_mode_1();
+retro_sprite_batch_execute_restore_no_mode(&batch);
+retro_modex_tilemap_stream_tiles_page_no_mode(&tilemap,
+                                               render_page,
+                                               &pageflip);
+retro_sprite_batch_execute_save_no_mode(&batch);
+modex_restore_write_mode_0();
+retro_sprite_batch_execute_save_ram(&batch);
+retro_sprite_batch_execute_draw(&batch);
+```
+
+Use the split form only when you understand the mode preconditions. The
+high-level invariant remains restore, stream, save all, draw all, present.
+
+The generic `retro_render_pipeline_end_frame()` implements that invariant for
+callback-driven page-flipped sprites. The production demos also use the lower
+level page, tilemap, composite, and sprite-batch APIs directly when they need a
+custom layout or fewer register transitions.
+
+## Restore and Draw Order
+
+For overlapping sprites, restore in reverse draw order and draw in forward
+layer order. More importantly, save every new background before drawing any
+sprite that could overlap it:
+
+```text
+restore top layer ... restore bottom layer
+stream fresh tiles
+save bottom layer ... save top layer
+draw bottom layer ... draw top layer
+```
+
+Interleaving `save A, draw A, save B, draw B` lets B capture A's pixels. When
+the sprites separate, those captured pixels return as trails.
+
+## Hybrid Split-Screen Loop
+
+The parallax demo page-flips only its upper playfield. Line Compare restarts
+display addressing for fixed lower bands and the HUD. Its frame contract is:
+
+1. Prepare lower-band cadence and edge descriptors before VBlank.
+2. Restore upper-page sprites in reverse draw order.
+3. Stream upper-page tiles.
+4. Save all upper-page sprite backgrounds.
+5. Draw all upper-page sprites in layer order.
+6. Commit upper-page state.
+7. Queue and present that page through `retro_pageflip_flip()`.
+8. Immediately call `retro_modex_band_scroller_apply()` for the fixed lower
+   region during the same retrace.
+
+Never add the page column to the lower region. Line Compare resets its display
+address to zero.
+
+## Palette, Audio, and HUD Work
+
+- Call `retro_palette_update()` during VBlank when palette effects are active.
+- Keep fixed HUD updates inside the region and timing contract owned by the
+  split-screen renderer.
+- RAD and A2M advance through their timer handlers. For Sound Blaster MOD/SFX,
+   call `retro_mod_service()` after presentation-critical work and again before
+   a long hidden-page render. Check `retro_mod_get_refill_overruns()` while
+   tuning the frame budget.
+- Do not poll blocking BIOS input in a real-time frame loop.
+
+## Frame Completion
+
+Commit state only after its render work succeeds. For a page-aware renderer,
+commit the page that was just drawn, not the page currently displayed. On
+shutdown, stop audio and interrupt-driven input before restoring text mode.
+
+## Diagnostics
+
+When a frame flickers or tears, check these in order:
+
+1. Was CRTC/Pel Pan or page presentation performed during VBlank?
+2. Did a restore overwrite tiles that were streamed too early?
+3. Were all backgrounds saved before any overlapping draw?
+4. Is state independent for both pages?
+5. Do page, cache, scratch, split, and HUD regions overlap?
+6. Did a low-level routine leave the wrong VGA write mode or plane mask?
+7. Did rendering miss the raster deadline even though isolated pixel output is
+   correct?
+
+Continue with [Mode X Scrolling](MODE_X_SCROLLING.md),
+[Render Pipeline](RENDER_PIPELINE.md), and
+[Scanline Pipeline](SCANLINE_PIPELINE.md).

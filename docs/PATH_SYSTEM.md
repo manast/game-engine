@@ -287,7 +287,9 @@ static const int16_t formation_offsets[] = {
 };
 
 void spawn_v_formation(void) {
-    for (int i = 0; i < 5; i++) {
+    int i;
+
+    for (i = 0; i < 5; i++) {
         spawn_enemy_with_offset(dive_path, formation_offsets[i], i * 5);
     }
 }
@@ -298,7 +300,9 @@ void spawn_v_formation(void) {
 ```c
 /* Pause all enemy paths during cutscene */
 void on_cutscene_start(void) {
-    for (int i = 0; i < RETRO_SPAWN_MAX_ACTIVE; i++) {
+    int i;
+
+    for (i = 0; i < RETRO_SPAWN_MAX_ACTIVE; i++) {
         if (spawn_mgr.enemies[i].state == ENEMY_STATE_ACTIVE) {
             retro_path_pause(&enemy_paths[i]);
         }
@@ -306,7 +310,9 @@ void on_cutscene_start(void) {
 }
 
 void on_cutscene_end(void) {
-    for (int i = 0; i < RETRO_SPAWN_MAX_ACTIVE; i++) {
+    int i;
+
+    for (i = 0; i < RETRO_SPAWN_MAX_ACTIVE; i++) {
         if (spawn_mgr.enemies[i].state == ENEMY_STATE_ACTIVE) {
             retro_path_resume(&enemy_paths[i]);
         }

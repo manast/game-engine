@@ -7,6 +7,7 @@ The palette animation system provides hardware-level palette manipulation for VG
 - **Palette cycling** - Animated water, fire, lava, energy effects
 - **Fade in/out** - Screen transitions, death effects
 - **Flash effects** - Damage feedback, explosions, power-ups
+- **File-based loading** - Load .pal files with automatic bank allocation
 
 All operations use the VGA DAC registers directly for zero CPU overhead during display.
 
@@ -15,9 +16,42 @@ All operations use the VGA DAC registers directly for zero CPU overhead during d
 | File | Description |
 |------|-------------|
 | `engine/include/retro/palette.h` | API header with full documentation |
-| `engine/src/palette/palette.c` | Implementation (~300 lines) |
+| `engine/src/palette/palette.c` | Implementation (~650 lines) |
 
 ## Quick Start
+
+### Loading Palettes from Disk
+
+The recommended way to load palettes from asset files:
+
+```c
+#include <retro/palette.h>
+
+/* Your 768-byte work palette buffer */
+uint8_t work_palette[768];
+retro_palette_t pal;
+retro_palette_bank_t tiles_bank, player_bank;
+
+/* Initialize palette system */
+memset(work_palette, 0, sizeof(work_palette));
+retro_palette_init(&pal, work_palette);
+
+/* Load tiles palette at index 0 (auto-detects color count) */
+uint16_t tiles_colors = retro_palette_load_file(&pal, "TILES.PAL", 0, &tiles_bank);
+if (tiles_colors == 0) {
+    /* Error loading palette */
+}
+
+/* Load player palette at index 16 */
+uint16_t player_colors = retro_palette_load_file(&pal, "PLAYER.PAL", 16, &player_bank);
+
+/* Apply to VGA */
+retro_palette_upload(&pal);
+```
+
+### Hardcoded Palette
+
+If your palette is embedded in code:
 
 ```c
 #include <retro/palette.h>
@@ -44,6 +78,68 @@ while (running) {
     
     /* ... rendering ... */
 }
+```
+
+## File-Based Palette Loading
+
+### `retro_palette_load_file()`
+
+The primary function for loading palette files. It handles:
+1. Opening the file and detecting color count from file size
+2. Allocating a palette bank at the specified index
+3. Loading palette data into the work buffer
+
+```c
+/**
+ * Load a palette file and automatically allocate a bank for it.
+ *
+ * @param pal         Palette state (must be initialized)
+ * @param filename    Path to .pal file
+ * @param bank_start  Starting color index (0-255)
+ * @param bank        Output: allocated bank info
+ * @return            Number of colors loaded, or 0 on error
+ */
+uint16_t retro_palette_load_file(retro_palette_t *pal, const char *filename,
+                                  uint8_t bank_start, retro_palette_bank_t *bank);
+```
+
+### Palette File Format
+
+Palette files (.pal) are raw binary:
+- 3 bytes per color (R, G, B)
+- 6-bit VGA values (0-63)
+- Variable size (file_size / 3 = color count)
+- Maximum 256 colors (768 bytes)
+
+### Multiple Palette Banks
+
+Games typically load multiple palettes for different asset types:
+
+```c
+retro_palette_bank_t tiles_bank;
+retro_palette_bank_t player_bank;
+retro_palette_bank_t enemies_bank;
+retro_palette_bank_t effects_bank;
+
+/* Load each at non-overlapping indices */
+retro_palette_load_file(&pal, "TILES.PAL",   0,   &tiles_bank);   /* Colors 0-15 */
+retro_palette_load_file(&pal, "PLAYER.PAL",  16,  &player_bank);  /* Colors 16-31 */
+retro_palette_load_file(&pal, "ENEMIES.PAL", 32,  &enemies_bank); /* Colors 32-47 */
+retro_palette_load_file(&pal, "EFFECTS.PAL", 48,  &effects_bank); /* Colors 48-63 */
+
+/* Upload all at once */
+retro_palette_upload(&pal);
+```
+
+### Legacy API
+
+For cases where you need more control:
+
+```c
+/* Manually allocate bank, then load */
+retro_palette_bank_t bank;
+retro_palette_bank_alloc_at(&pal, 0, 16, &bank);  /* 16 colors at index 0 */
+retro_palette_bank_load(&pal, "TILES.PAL", &bank);
 ```
 
 ## Palette Cycling
@@ -124,7 +220,7 @@ retro_palette_fade_out(&pal, 4);  /* Speed 1-8 */
 retro_palette_fade_in(&pal, 4);
 
 /* Check if fade complete */
-if (!retro_palette_fade_active(&pal)) {
+if (!retro_palette_is_fading(&pal)) {
     /* Transition complete */
 }
 ```
@@ -149,12 +245,11 @@ retro_palette_flash(&pal, 63, 63, 63, 32, 8);
 
 /* Red flash on hit */
 retro_palette_flash(&pal, 63, 0, 0, 48, 4);
-
-/* Check if flash complete */
-if (!retro_palette_flash_active(&pal)) {
-    /* Flash finished */
-}
 ```
+
+There is no public flash-status query. Call `retro_palette_update()` once per
+frame; it reduces the flash intensity by `decay` and stops the effect
+automatically.
 
 ### Flash Parameters
 

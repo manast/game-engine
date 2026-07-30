@@ -10,6 +10,7 @@
 #define RETRO_COMPOSITE_TYPES_H
 
 #include <stdint.h>
+#include "retro/base_types.h"
 
 /*============================================================================
  * CONSTANTS
@@ -32,6 +33,12 @@
 #define PART_FLAG_ANIM_LOOP     0x08  /**< Animation loops */
 #define PART_FLAG_ANIM_PINGPONG 0x10  /**< Animation ping-pongs */
 #define PART_FLAG_BEHIND        0x20  /**< Render behind other parts at same Y */
+#define PART_FLAG_COLOR0        0x40  /**< Sprite stored in COLOR0 format (no mask) */
+#define PART_FLAG_RAM_SPRITE    0x80  /**< Sprite data is in RAM (not VRAM cache) */
+
+/* Part draw modes. Zero preserves the existing masked/COLOR0 behavior. */
+#define PART_DRAW_DEFAULT       0
+#define PART_DRAW_OPAQUE        1     /**< Maskless data; copy every pixel */
 
 /*============================================================================
  * PART RUNTIME FLAGS
@@ -78,7 +85,7 @@ typedef struct retro_part_def {
     uint8_t anim_speed;       /**< Default ticks per frame (0 = no auto-anim) */
     uint8_t flags;            /**< PART_FLAG_* */
     uint8_t z_order;          /**< Render priority (lower = behind) */
-    uint8_t _reserved;        /**< Padding for alignment */
+    uint8_t draw_mode;        /**< PART_DRAW_* */
 } retro_part_def_t;
 
 /*============================================================================
@@ -136,24 +143,55 @@ typedef struct retro_anim_set {
 } retro_anim_set_t;
 
 /*============================================================================
+ * PAGE FLIP CONSTANTS
+ *============================================================================*/
+
+/** Number of pages for page flipping (always 2) */
+#define COMPOSITE_NUM_PAGES     2
+
+/*============================================================================
  * SPRITE PART INSTANCE (Runtime)
+ * 
+ * Page-flip aware: Each part tracks VRAM state independently for each page.
+ * When rendering to page N, use vram_addr[N], scratch_addr[N], etc.
  *============================================================================*/
 
 /**
  * Runtime state for one sprite part.
+ * 
+ * Per-page state: vram_addr, background storage, and bg_saved are arrays[2] because
+ * page flipping requires independent tracking for each page. When we return
+ * to a page after 2 frames, we restore from that page's saved address.
+ * 
+ * Sprite data location:
+ *   - VRAM cache: sprite_cache holds VRAM offset (traditional approach)
+ *   - RAM sprites: sprite_ram holds far pointer (faster RAM→VRAM blit)
+ *   
+ * Use PART_FLAG_RAM_SPRITE in part definition to indicate RAM-based sprites.
+ * RAM sprites use sprite_ram pointer; VRAM sprites use sprite_cache offset.
  */
 typedef struct retro_part_instance {
-    uint16_t sprite_cache;    /**< VRAM cache base for this part's frames */
-    uint16_t sprite_mirror;   /**< VRAM mirror offset (for FLIP_H) */
-    uint16_t scratch_addr;    /**< Background save slot */
-    uint16_t vram_addr;       /**< Current rendered screen position */
-    uint16_t prev_vram_addr;  /**< Previous frame's VRAM address */
+    /* Shared state (same for both pages) */
+    uint16_t sprite_cache;        /**< VRAM cache base for this part's frames (if VRAM) */
+    uint16_t sprite_mirror;       /**< VRAM mirror offset (for FLIP_H) */
+    uint8_t RETRO_FAR *sprite_ram;    /**< RAM sprite data pointer (if RAM-based) */
+    
+    /* Per-page state: arrays indexed by page (0 or 1) */
+    uint16_t scratch_addr[COMPOSITE_NUM_PAGES];  /**< Background save slot per page */
+    uint8_t RETRO_FAR *background_ram[COMPOSITE_NUM_PAGES]; /**< RAM background per page */
+    uint16_t vram_addr[COMPOSITE_NUM_PAGES];     /**< Rendered screen position per page */
+    uint8_t  bg_saved[COMPOSITE_NUM_PAGES];      /**< Was background saved on this page? */
+    uint8_t  clip_top[COMPOSITE_NUM_PAGES];      /**< Top clip rows when bg was saved */
+    uint8_t  clip_bottom[COMPOSITE_NUM_PAGES];   /**< Bottom clip rows when bg was saved */
+    uint8_t  bg_x_offset[COMPOSITE_NUM_PAGES];   /**< X offset when bg was saved */
+    
+    /* Animation state (shared - animation is frame-based, not page-based) */
+    uint8_t x_offset;         /**< Sub-pixel X offset (0-3) for unaligned blitters */
     uint8_t current_frame;    /**< Active frame index */
     uint8_t anim_timer;       /**< Countdown to next frame */
     uint8_t anim_dir;         /**< Animation direction for pingpong */
-    uint8_t runtime_flags;    /**< PART_RT_* flags */
+    uint8_t runtime_flags;    /**< PART_RT_* flags (visibility, dirty - shared) */
     uint8_t flip_flags;       /**< Runtime flip state */
-    uint8_t _reserved;
 } retro_part_instance_t;
 
 /*============================================================================
@@ -164,9 +202,10 @@ typedef struct retro_part_instance {
  * Runtime state for a complete composite actor.
  */
 typedef struct retro_composite_actor {
-    /* World position */
+    /* Position (interpretation depends on coord_mode) */
     int16_t world_x;
     int16_t world_y;
+    uint8_t coord_mode;       /**< ACTOR_COORD_WORLD or ACTOR_COORD_SCREEN */
     
     /* Velocity (for physics/movement) */
     int16_t vel_x;
