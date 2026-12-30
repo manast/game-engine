@@ -20,3 +20,17 @@ docs/.vitepress/dist/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Third-party art and code, kept on developer machines only
+/tools/Space_Shooter_Assets_Pack
+/tools/output_spritesheets
+/tools/assets/EXPLODE.BIN
+/tools/shipyel.bin
+/tools/shipyel.h
+/tools/shipyel.png
+/tools/tiles.bin
+/tools/tiles.h
+/tools/tiles.png
+/demos/blacktiger
+/demos/shmup_pack/assets
+/engine/src/jpeg

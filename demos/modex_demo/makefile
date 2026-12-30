@@ -3,6 +3,8 @@ ROOT = .
 
 OBJDIR_DEMO = $(OBJDIR)/demos/modex_demo
 ENGINE_LIB = $(LIBDIR)/retro_sprite.lib
+# Third-party art that is not in the repository. Without it pageflip builds but
+# needs its files in build/bin/ASSETS.
 SHMUP_ASSETS = demos/shmup_pack/assets
 ASSETS_DST = $(BINDIR_OUT)/ASSETS
 MODTEST_ASSET = $(ASSETS_DST)/MODTEST.MOD
@@ -108,10 +110,10 @@ OBJ_PAGEFLIP = $(OBJDIR_DEMO)/shmup_pageflip.obj
 
 pageflip: .SYMBOLIC prebuild $(BINARY_PAGEFLIP)
 	-mkdir -p $(ASSETS_DST)
-	cp $(SHMUP_ASSETS)/tiles.bin $(ASSETS_DST)/TILES.BIN
-	cp $(SHMUP_ASSETS)/tiles.pal $(ASSETS_DST)/TILES.PAL
-	cp $(SHMUP_ASSETS)/stars.bin $(ASSETS_DST)/STARS.BIN
-	cp $(SHMUP_ASSETS)/stars.pal $(ASSETS_DST)/STARS.PAL
+	-cp $(SHMUP_ASSETS)/tiles.bin $(ASSETS_DST)/TILES.BIN
+	-cp $(SHMUP_ASSETS)/tiles.pal $(ASSETS_DST)/TILES.PAL
+	-cp $(SHMUP_ASSETS)/stars.bin $(ASSETS_DST)/STARS.BIN
+	-cp $(SHMUP_ASSETS)/stars.pal $(ASSETS_DST)/STARS.PAL
 
 $(OBJDIR_DEMO)/shmup_pageflip.obj: demos/modex_demo/src/shmup_pageflip.c &
 	engine/include/retro/modex_tilemap.h engine/include/retro/sprite_batch.h &
