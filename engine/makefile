@@ -37,7 +37,8 @@ OBJS = $(OBJDIR_ENGINE)/sprite_engine.obj $(OBJDIR_ENGINE)/sprite_cache.obj &
 	$(OBJDIR_ENGINE)/pageflip_sprite.obj &
 	$(OBJDIR_ENGINE)/render_pipeline.obj $(OBJDIR_ENGINE)/depth_scene.obj &
 	$(OBJDIR_ENGINE)/depth_sprite.obj $(OBJDIR_ENGINE)/sprite_load.obj &
-	$(OBJDIR_ENGINE)/mod_player.obj $(OBJDIR_ENGINE)/mod_mixer.obj &
+	$(OBJDIR_ENGINE)/mod_player.obj $(OBJDIR_ENGINE)/mod_mixer.obj $(OBJDIR_ENGINE)/mod_tracker.obj &
+	$(OBJDIR_ENGINE)/gus.obj $(OBJDIR_ENGINE)/gus_update.obj &
 	$(OBJDIR_ENGINE)/opl.obj $(OBJDIR_ENGINE)/lzh.obj &
 	$(OBJDIR_ENGINE)/apack.obj &
 	$(OBJDIR_ENGINE)/a2m_loader.obj $(OBJDIR_ENGINE)/a2m_player.obj &
@@ -274,6 +275,15 @@ $(OBJDIR_ENGINE)/mod_player.obj: engine/src/audio/mod_player.c
 
 $(OBJDIR_ENGINE)/mod_mixer.obj: engine/asm/audio/mod_mixer.asm
 	$(NASM) $(ASMFLAGS) -o $@ engine/asm/audio/mod_mixer.asm
+
+$(OBJDIR_ENGINE)/mod_tracker.obj: engine/asm/audio/mod_tracker.asm
+	$(NASM) $(ASMFLAGS) -o $@ engine/asm/audio/mod_tracker.asm
+
+$(OBJDIR_ENGINE)/gus.obj: engine/src/audio/gus.c engine/include/retro/gus.h
+	$(CC) $(CFLAGS) -zu -fo=$@ engine/src/audio/gus.c
+
+$(OBJDIR_ENGINE)/gus_update.obj: engine/asm/audio/gus_update.asm
+	$(NASM) $(ASMFLAGS) -o $@ engine/asm/audio/gus_update.asm
 
 $(OBJDIR_ENGINE)/opl.obj: engine/src/audio/opl.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/audio/opl.c
