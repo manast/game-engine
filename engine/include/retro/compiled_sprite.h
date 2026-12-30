@@ -90,6 +90,10 @@ void retro_sprite_pool_free(retro_sprite_pool_t *pool);
  * POP DI and RETF, so it goes straight to the next one and there is no loop
  * and no call. Interrupts push below SP, over links that are already used,
  * and the slack in front of the first chain gives them room at the start.
+ *
+ * So an interrupt handler can run with SS outside DGROUP. Compile handlers and
+ * all they call with -zu (build/toolchain.mk does), or they look for their
+ * variables in the draw list. They must also fit in RETRO_DRAW_LIST_SLACK.
  *--------------------------------------------------------------------------*/
 
 #define RETRO_DRAW_LINK_BYTES  6
