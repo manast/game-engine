@@ -6,8 +6,11 @@ the [Game Authoring Guide](GAME_AUTHORING_GUIDE.md).
 
 ## 1. Prerequisites
 
-The repository bundles Open Watcom v2 under `open-watcom-v2/`. The top-level
-build script configures it automatically.
+Open Watcom v2 is not included in the repository. Unpack it into
+`open-watcom-v2/rel` as shown in
+[Get Started](https://github.com/manast/game-engine#get-started), which also
+covers Linux and Intel Macs. The top-level build script then configures it
+automatically.
 
 Install these host tools:
 
@@ -22,8 +25,7 @@ brew install nasm dosbox-x
 python3 -m pip install -r tools/requirements.txt
 ```
 
-You do not need to install a second copy of Open Watcom or source an environment
-script before using `build.sh`.
+You do not need to source an environment script before using `build.sh`.
 
 ## 2. Build the Starter
 
@@ -33,7 +35,7 @@ From the repository root:
 ./build.sh starter
 ```
 
-This builds the engine library and the minimal game with the bundled compiler:
+This builds the engine library and the minimal game:
 
 ```text
 build/lib/retro_sprite.lib
