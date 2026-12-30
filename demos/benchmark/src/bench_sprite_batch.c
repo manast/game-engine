@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdint.h>
 
+#include <retro/compiled_sprite.h>
 #include <retro/modex.h>
 #include <retro/modex_sprite_blit.h>
 #include <retro/sprite_batch.h>
@@ -36,6 +37,8 @@ static retro_batch_bg_ram_desc_t g_bg_descriptors[MAX_SPRITES];
 static retro_batch_bg_vram_desc_t g_bg_vram_descriptors[MAX_SPRITES];
 static uint8_t __far g_sprite[256];
 static uint8_t __far g_opaque_sprite[16][16];
+static uint8_t __far g_compiled[2048];
+static retro_draw_item_t g_items[MAX_SPRITES];
 static retro_sprite_batch_entry_t g_opaque_vram_entries[OPAQUE_TEST_COUNT];
 static retro_sprite_batch_entry_ram_t
     g_opaque_ram_entries[OPAQUE_TEST_COUNT + 1];
@@ -285,6 +288,40 @@ static int validate_add_order(void)
         retro_sprite_batch_execute_draw(&batch);
         if (read_vram_pixel(dest, 0) != 0x22) return 0;
         if (read_vram_pixel(dest, 5) != (masked_last ? 0x11 : 0x22)) return 0;
+    }
+    return 1;
+}
+
+/* Compiled sprites, whole and clipped, must match the pixel path. */
+static int validate_compiled(void)
+{
+    retro_sprite_batch_t batch;
+    retro_sprite_batch_entry_t unused_vram_entry;
+    uint16_t index;
+
+    if (!retro_compile_sprite(g_compiled, sizeof(g_compiled),
+                              (uint8_t __far *)g_opaque_sprite, 16, 16,
+                              SCREEN_STRIDE)) return 0;
+    retro_sprite_batch_init(&batch, &unused_vram_entry,
+                            1, SCREEN_STRIDE, 5);
+    retro_sprite_batch_init_ram(&batch, g_opaque_ram_entries,
+                                OPAQUE_TEST_COUNT);
+    for (index = 0; index < OPAQUE_TEST_COUNT; index++) {
+        uint16_t dest = opaque_test_dest(OPAQUE_RAM_ROW, index);
+
+        fill_test_span(dest);
+        if (!retro_sprite_batch_add_ram_clipped(
+                &batch, 0, dest, g_backgrounds[index], g_compiled,
+                (uint8_t)(3 - index), BATCH_DRAW | BATCH_COMPILED,
+                g_clip_top[index], g_clip_bottom[index])) return 0;
+    }
+    retro_sprite_batch_execute_draw(&batch);
+    for (index = 0; index < OPAQUE_TEST_COUNT; index++) {
+        uint8_t rows = (uint8_t)(
+            16 - g_clip_top[index] - g_clip_bottom[index]);
+        if (!verify_test_span(opaque_test_dest(OPAQUE_RAM_ROW, index),
+                              (uint8_t)(3 - index), g_clip_top[index],
+                              rows, 1)) return 0;
     }
     return 1;
 }
@@ -548,6 +585,11 @@ static void draw_monolithic(uint16_t count)
         count, SCREEN_STRIDE, 16);
 }
 
+static void draw_compiled(uint16_t count)
+{
+    modex_draw_list((retro_draw_item_t __far *)g_items, count);
+}
+
 static uint32_t measure(void (*draw)(uint16_t), uint16_t count)
 {
     uint32_t total = 0;
@@ -577,8 +619,10 @@ static void report_case(FILE *log, uint16_t count, uint8_t mixed_offsets)
     uint32_t complete_forced_ticks;
     uint32_t restore_vram_ticks;
     uint32_t save_vram_ticks;
+    uint32_t compiled_ticks;
     uint32_t gain;
     uint32_t ratio;
+    uint16_t index;
 
     setup_descriptors(count, mixed_offsets);
     set_background_widths(count, 1);
@@ -590,6 +634,13 @@ static void report_case(FILE *log, uint16_t count, uint8_t mixed_offsets)
     save_ticks = measure(save_backgrounds, count);
     split_ticks = measure(draw_split, count);
     monolithic_ticks = measure(draw_monolithic, count);
+    for (index = 0; index < count; index++) {
+        g_items[index].dest_vram = g_descriptors[index].dest_vram;
+        g_items[index].x_offset = g_descriptors[index].x_offset;
+        g_items[index].clipped = 0;
+        g_items[index].sprite = (retro_compiled_sprite_t __far *)g_compiled;
+    }
+    compiled_ticks = measure(draw_compiled, count);
     /* Add the phases instead of timing them together: a full frame of 16
      * sprites can outlast the 16-bit timer. */
     complete_ticks = restore_ticks + save_ticks + split_ticks;
@@ -607,7 +658,7 @@ static void report_case(FILE *log, uint16_t count, uint8_t mixed_offsets)
 
     fprintf(log, "%2u sprites, %-7s: restore=%5lu/%5lu save=%5lu/%5lu "
              "vram=%5lu/%5lu total=%5lu/%5lu gain=%2lu%% "
-             "draw=%5lu mono=%3lu%%\n",
+             "draw=%5lu mono=%3lu%% compiled=%5lu\n",
             count,
             mixed_offsets ? "mixed" : "aligned",
             restore_ticks / SAMPLES,
@@ -620,7 +671,8 @@ static void report_case(FILE *log, uint16_t count, uint8_t mixed_offsets)
             complete_forced_ticks / SAMPLES,
             gain,
             split_ticks / SAMPLES,
-            ratio);
+            ratio,
+            compiled_ticks / SAMPLES);
 }
 
 int main(void)
@@ -636,6 +688,7 @@ int main(void)
     int color0_ram_valid = 0;
     int order_valid;
     int capacity_valid;
+    int compiled_valid;
 
     build_sparse_sprite();
     build_opaque_test_sprite();
@@ -653,6 +706,7 @@ int main(void)
     opaque_ram_valid = validate_opaque_ram_draw(&color0_ram_valid);
     order_valid = validate_add_order();
     capacity_valid = validate_capacity_limit();
+    compiled_valid = validate_compiled();
 
     log = fopen("BATCH.LOG", "w");
     if (!log) {
@@ -673,9 +727,10 @@ int main(void)
         opaque_vram_valid ? "PASS" : "FAIL",
         opaque_ram_valid ? "PASS" : "FAIL",
         color0_ram_valid ? "PASS" : "FAIL");
-    fprintf(log, "Batch validation: add-order=%s capacity=%s\n\n",
+    fprintf(log, "Batch validation: add-order=%s capacity=%s compiled=%s\n\n",
         order_valid ? "PASS" : "FAIL",
-        capacity_valid ? "PASS" : "FAIL");
+        capacity_valid ? "PASS" : "FAIL",
+        compiled_valid ? "PASS" : "FAIL");
     if (!aligned_valid || !precise_valid ||
         !vram_aligned_valid || !vram_precise_valid) {
         fclose(log);
@@ -683,11 +738,14 @@ int main(void)
         return 3;
     }
     if (!opaque_vram_valid || !opaque_ram_valid || !color0_ram_valid ||
-        !order_valid || !capacity_valid) {
+        !order_valid || !capacity_valid || !compiled_valid) {
         fclose(log);
         retro_modex_shutdown();
         return 4;
     }
+    retro_sprite_linear_to_plane_major(g_sprite, 256);
+    retro_compile_sprite(g_compiled, sizeof(g_compiled), g_sprite, 16, 16,
+                         SCREEN_STRIDE);
     set_timer_mode(PIT_MODE_2);
     report_case(log, 4, 0);
     report_case(log, 4, 1);

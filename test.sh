@@ -61,6 +61,12 @@ run_camera_test() {
         "tests/test_camera.c engine/src/camera/camera.c"
 }
 
+run_compiled_sprite_test() {
+    run_test "test_compiled_sprite" \
+        "tests/test_compiled_sprite.c engine/src/sprite/compiled_sprite.c" \
+        "-fpack-struct=1"
+}
+
 run_viewport_test() {
     run_test "test_viewport" \
         "tests/test_viewport.c engine/src/viewport/viewport.c"
@@ -193,6 +199,7 @@ echo ""
 if [ $# -eq 0 ]; then
     # Run all tests
     run_camera_test
+    run_compiled_sprite_test
     run_viewport_test
     run_collision_test
     run_fast_collide_test
@@ -220,6 +227,9 @@ else
     case "$1" in
         camera)
             run_camera_test
+            ;;
+        compiled|compiled_sprite)
+            run_compiled_sprite_test
             ;;
         viewport|room_viewport)
             run_viewport_test
