@@ -59,6 +59,11 @@ static const retro_compiled_sprite_t __far *g_sprites[ART_SPRITE_COUNT];
 static uint16_t g_time;             /* 70 Hz steps since the start */
 static uint32_t g_travel;           /* front of the terrace, 1/256 pixels */
 
+/* The front moves 4 pixels per step. The mountains and the lake move exactly
+ * one, so they advance on every frame. */
+#define FRONT_SPEED   (4 * 256)
+#define SKY_SHIFT     10
+
 #define SIN(a) (art_sine[(uint8_t)(a)])
 #define COS(a) (art_sine[(uint8_t)((a) + 64)])
 
@@ -238,11 +243,12 @@ static void init_lines(void)
     }
 }
 
-static void update_lines(uint16_t sky_x)
+/* The page itself is shown `pan` pixels further left, so every line starts
+ * that much earlier. */
+static void update_lines(uint16_t sky_x, uint8_t pan)
 {
     /* Terrace position inside its 512-pixel tile period, 17 bits. */
     uint32_t inside = g_travel & 0x1FFFFUL;
-    uint16_t base = sky_x % ART_WORLD_WIDTH;
     uint8_t phase = (uint8_t)(g_time * 2);
     uint8_t slow = (uint8_t)g_time;
     uint16_t r;
@@ -252,7 +258,7 @@ static void update_lines(uint16_t sky_x)
         /* Waves get wider and stronger toward the viewer. */
         int16_t wave = SIN(phase - r * 23 + ((r * r) >> 3)) * (int16_t)(r + 8)
                      + SIN(slow + r * 9) * (int16_t)(r + 4);
-        int16_t x = base + (wave >> 10);
+        int16_t x = (int16_t)(sky_x - pan) + (wave >> 10);
 
         if (x < 0) x += ART_WORLD_WIDTH;
         else if (x >= ART_WORLD_WIDTH) x -= ART_WORLD_WIDTH;
@@ -260,8 +266,10 @@ static void update_lines(uint16_t sky_x)
     }
     for (r = 0; r < ART_GROUND_ROWS; r++, line++) {
         uint16_t period = art_ground_rows[r][0];
-        uint16_t x = (uint16_t)((inside * period) >> 17) + g_ground_center[r];
-        if (x >= period) x -= period;
+        int16_t x = (int16_t)((inside * period) >> 17) + g_ground_center[r] -
+                    pan;
+        if (x < 0) x += period;
+        else if (x >= (int16_t)period) x -= period;
         line->x = x;
     }
 }
@@ -875,9 +883,11 @@ static void draw_message(void)
         running = 1;
         last_time = g_time;
     }
-    offset -= (int16_t)((g_time - last_time) * 3 >> 1);
-    last_time = g_time - (((g_time - last_time) * 3) & 1);
+    offset -= (int16_t)(g_time - last_time) * 2;
+    last_time = g_time;
 
+    /* The wave runs against the text. If it ran along with it, every letter
+     * would keep its height and the line would look frozen. */
     x = offset;
     i = first;
     while (x < 320) {
@@ -886,7 +896,7 @@ static void draw_message(void)
 
         if (glyph >= 0) {
             advance = put_letter(SPR_SCROLL + glyph, x,
-                                 8 + (SIN(x + g_time * 2) >> 4)) + 1;
+                                 10 + (SIN(x - g_time) * 5 >> 6)) + 1;
         }
         if (x + advance < -24) {
             first = i + 1;
@@ -942,19 +952,19 @@ static void run(void)
 
         for (i = 0; i < steps; i++) {
             g_time++;
-            g_travel += 4 * 256;
+            g_travel += FRONT_SPEED;
             step_dragon();
             step_particles();
             step_balls();
         }
         place_dragon();
         place_balls();
-        sky_x = (uint16_t)((g_travel >> 11) % ART_WORLD_WIDTH);
+        sky_x = (uint16_t)((g_travel >> SKY_SHIFT) % ART_WORLD_WIDTH);
 
         spent_on(T_LOGIC);
-        retro_ring_scroll(&g_ring, g_travel >> 11);
+        retro_ring_scroll(&g_ring, g_travel >> SKY_SHIFT);
         spent_on(T_SCROLL);
-        update_lines(sky_x);
+        update_lines(sky_x, g_ring.pan);
         modex_draw_lines(g_lines, ART_WATER_ROWS + ART_GROUND_ROWS,
                          RETRO_RING_ADDRESS(&g_ring, WATER_TOP),
                          RETRO_RING_STRIDE, RETRO_RING_COLUMNS);
@@ -1000,17 +1010,16 @@ static void run(void)
             frames = 0;
             second = now;
         }
-        /* Catch up in whole 70 Hz steps, so speed does not depend on the
-         * machine. */
-        if (now - last > (uint32_t)FRAME_CLOCKS * MAX_STEPS) {
-            last = now - (uint32_t)FRAME_CLOCKS * MAX_STEPS;
-        }
-        steps = 0;
-        now += FRAME_CLOCKS / 2;
-        while (now - last >= FRAME_CLOCKS && steps < MAX_STEPS) {
-            last += FRAME_CLOCKS;
+        /* Whole 70 Hz steps since the last frame, so speed does not depend on
+         * the machine. The flip waits for the retrace, so each frame is a
+         * whole number of steps and nothing has to be carried over. Carrying
+         * the remainder could turn an even 1, 1, 1 into 0, 2, 0, 2. */
+        steps = 1;
+        while (steps < MAX_STEPS &&
+               now - last > FRAME_CLOCKS * (uint32_t)steps + FRAME_CLOCKS / 2) {
             steps++;
         }
+        last = now;
         palette_step(steps);
         spent_on(T_WAIT);
         if (g_timing && g_time >= 2400) break;
