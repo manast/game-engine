@@ -89,6 +89,25 @@ Changing architecture means recalculating page, scroll-buffer, cache, scratch,
 split, and per-page sprite ownership. Preserve the reference loop order until
 the replacement layout has been measured and validated in DOS.
 
+## Dragon Lake Showcase
+
+Dragon Lake shows the engine at full stretch: a hardware-scrolled sky, a lake
+and floor that scroll every line at its own speed, and about 250 compiled
+sprites per frame.
+
+```bash
+./build.sh dragon      # build/bin/dragon.exe
+```
+
+Arrows steer the dragon, Space breathes fire, `+` and `-` change the number of
+balls, T moves on to the next time of day, H hides the counters. `DRAGON /T`
+writes the time spent in each part of a frame to `DRAGON.LOG`. It needs a 386,
+VGA and about 560 KB of free conventional memory.
+
+The parts are reusable: [compiled sprites](engine/include/retro/compiled_sprite.h),
+[ring scroll](engine/include/retro/ring_scroll.h) and
+[line scroll](engine/include/retro/line_scroll.h).
+
 ## Parallax Showcase
 
 Build the horizontal parallax technical demo with:
