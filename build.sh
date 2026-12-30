@@ -4,6 +4,7 @@
 #
 # Targets:
 #   engine      - Build the engine library
+#   dragon      - Build the Dragon Lake showcase demo
 #   starter     - Build the minimal starter game
 #   filetest    - Build the file-loader demo
 #   tilescrl    - Build the file-backed tilemap demo
@@ -42,6 +43,11 @@ case "$TARGET" in
     engine)
         echo "Building engine..."
         wmake -f engine/makefile
+        ;;
+    dragon)
+        echo "Building the Dragon Lake demo..."
+        wmake -f engine/makefile
+        wmake -f demos/dragon_lake/makefile
         ;;
     starter)
         echo "Building starter game..."
@@ -123,11 +129,12 @@ case "$TARGET" in
         wmake -f engine/makefile
         wmake -f demos/modex_demo/makefile demos
         wmake -f demos/starter_game/makefile
+        wmake -f demos/dragon_lake/makefile
         ./test.sh
         ;;
     *)
         echo "Unknown target: $TARGET"
-        echo "Usage: ./build.sh [engine|starter|filetest|tilescrl|pageflip|demo1942|parallax|rpg|modtest|rad|pflip|modex|tests|bench|benchvram|clean|all]"
+        echo "Usage: ./build.sh [engine|dragon|starter|filetest|tilescrl|pageflip|demo1942|parallax|rpg|modtest|rad|pflip|modex|tests|bench|benchvram|clean|all]"
         exit 1
         ;;
 esac
