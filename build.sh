@@ -13,9 +13,8 @@
 #   pageflip    - Build the page-flipped shooter demo
 #   demo1942    - Build the complete 1942 demo
 #   parallax    - Build horizontal parallax technical demo
-#   modtest     - Build the MOD/SFX GUS and Sound Blaster validation harness
-#   gusdemo     - Build the native GUS MOD playback demo
-#   sbdemo      - Build the native Sound Blaster MOD playback demo
+#   rpg         - Build top-down page-flipped 2.5D depth demo
+#   modtest     - Build the MOD/SFX Sound Blaster validation harness
 #   rad         - Build the RAD music player demo
 #   pflip       - Build the minimal page-flip test
 #   tile        - Build tile_demo
@@ -93,20 +92,15 @@ case "$TARGET" in
         wmake -f engine/makefile
         wmake -f demos/modex_demo/makefile parallax
         ;;
+    rpg|rpgdepth)
+        echo "Building top-down 2.5D RPG depth demo..."
+        wmake -f engine/makefile
+        wmake -f demos/modex_demo/makefile rpgdepth
+        ;;
     modtest)
         echo "Building MOD/SFX validation harness..."
         wmake -f engine/makefile
         wmake -f demos/modex_demo/makefile modtest
-        ;;
-    gusdemo)
-        echo "Building native GUS MOD demo..."
-        wmake -f engine/makefile
-        wmake -f demos/gus_demo/makefile
-        ;;
-    sbdemo)
-        echo "Building native Sound Blaster MOD demo..."
-        wmake -f engine/makefile
-        wmake -f demos/sb_demo/makefile
         ;;
     rad)
         echo "Building RAD music player demo..."
@@ -147,8 +141,6 @@ case "$TARGET" in
         echo "Cleaning..."
         wmake -f engine/makefile clean
         wmake -f demos/modex_demo/makefile clean
-        wmake -f demos/gus_demo/makefile clean
-        wmake -f demos/sb_demo/makefile clean
         wmake -f demos/rad_demo/makefile clean
         wmake -f demos/tile_demo/makefile clean
         wmake -f demos/sprite_demo/makefile clean
@@ -164,7 +156,7 @@ case "$TARGET" in
         ;;
     *)
         echo "Unknown target: $TARGET"
-        echo "Usage: ./build.sh [engine|starter|shmup2|shmup_pack|pathtest|filetest|tilescrl|pageflip|demo1942|parallax|modtest|gusdemo|sbdemo|rad|pflip|tile|sprite|modex|tests|bench|benchvram|clean|all]"
+        echo "Usage: ./build.sh [engine|starter|shmup2|shmup_pack|pathtest|filetest|tilescrl|pageflip|demo1942|parallax|rpg|modtest|rad|pflip|tile|sprite|modex|tests|bench|benchvram|clean|all]"
         exit 1
         ;;
 esac

@@ -2,7 +2,8 @@
 
 ## Overview
 
-The level system provides structured game progression with flexible goal tracking. Key features:
+The level system provides structured game progression, flexible goal tracking,
+and synchronous room ownership. Key features:
 
 - **Multiple goal types**: Kill, collect, reach, survive, destroy, protect, custom
 - **Flexible completion**: "Complete X of Y goals" or "all required goals"
@@ -10,6 +11,7 @@ The level system provides structured game progression with flexible goal trackin
 - **Time-based goals**: Survive/protect with automatic frame counting
 - **Hidden goals**: Discover during gameplay
 - **Callbacks**: React to goal/level completion events
+- **Level-owned rooms**: Immutable metadata with synchronous load/unload hooks
 
 ## Quick Start
 
@@ -79,6 +81,44 @@ while (retro_level_is_playing(&level)) {
 | `GOAL_TYPE_DESTROY` | `retro_goal_init_destroy(goal, N)` | Manual | Destroy N objects |
 | `GOAL_TYPE_PROTECT` | `retro_goal_init_protect(goal, frames)` | Auto | Keep entity alive |
 | `GOAL_TYPE_CUSTOM` | `retro_goal_init_custom(goal, target)` | Manual | Custom logic |
+
+## Rooms
+
+A level may own a caller-allocated array of `retro_level_room_t` definitions.
+Room transitions do not reset the level timer, goals, or completion state. The
+room's `content` pointer is intentionally untyped so each game can attach its
+tilemap, depth objects, encounters, triggers, and asset manifest.
+
+```c
+typedef struct {
+    const uint8_t *tilemap;
+    const spawn_def_t *spawns;
+    uint8_t spawn_count;
+} game_room_content_t;
+
+static const retro_level_room_t rooms[] = {
+    { 1, 0, 0, 352, 512, 160, 72, &garden },
+    { 2, 0, 0, 352, 512, 176, 400, &hall }
+};
+
+retro_level_set_rooms(&level, rooms, 2,
+                      load_room, unload_room, game_state);
+
+if (!retro_level_enter_room(&level, 1)) {
+    /* Loading failed; no room is current. */
+}
+```
+
+Transitions are synchronous. `retro_level_enter_room()` unloads the old room,
+then invokes the new room's load callback while
+`retro_level_is_room_transitioning()` is true. Entering the current room is a
+successful no-op. If loading fails, `retro_level_get_current_room()` returns
+`NULL`.
+
+This callback is the intended boundary for expensive room work: rebuild depth
+order, initialize the tilemap, upload room assets, draw both hidden/display
+pages, and establish page-specific sprite state. See
+[Top-Down 2.5D Depth](DEPTH_SCENE.md) for the complete rendering contract.
 
 ### Manual vs Auto Progress
 
@@ -314,6 +354,12 @@ retro_level_init(&level, goals, 5, 3);
 | `retro_level_is_failed(level)` | Check if failed |
 | `retro_level_get_goals_completed(level)` | Count completed |
 | `retro_level_get_time_remaining(level)` | Time left (frames) |
+| `retro_level_set_rooms(level, rooms, count, load, unload, data)` | Configure room metadata and callbacks |
+| `retro_level_enter_room(level, id)` | Synchronously unload old and load new room |
+| `retro_level_leave_room(level)` | Unload the current room |
+| `retro_level_find_room(level, id)` | Find immutable room metadata by ID |
+| `retro_level_get_current_room(level)` | Get current metadata or `NULL` |
+| `retro_level_is_room_transitioning(level)` | Check callback transition state |
 
 ## Files
 
@@ -324,8 +370,7 @@ retro_level_init(&level, goals, 5, 3);
 
 ## Memory Usage
 
-- `retro_goal_t`: 24 bytes
-- `retro_level_t`: 26 bytes + pointer to goals array
-- Goals array: 24 × N bytes (user-allocated)
-
-Total for 8-goal level: ~220 bytes
+Goals and rooms are caller-owned arrays. `retro_level_t` stores only progress,
+configuration, callbacks, and pointers to those arrays; it performs no dynamic
+allocation. Exact structure sizes depend on the compiler memory model and
+packing flags, so use the Watcom map for a release build instead of host sizes.

@@ -64,9 +64,10 @@ authority. The owning demo is the authority for frame order and VRAM layout.
 - Single-page raster-aware, full page-flip, and hybrid split-screen rendering
 - Masked, COLOR0-transparent, opaque, RAM, and VRAM sprite paths
 - Batched background restore, save, and draw operations
+- Persistent feet-based painter ordering for top-down 2.5D games
 - Tilemaps, animation, composite actors, camera, and viewport systems
 - AABB, tile, spatial-grid, and shooter-oriented collision systems
-- Static projectile, enemy, path, power-up, entity, and level systems
+- Static projectile, enemy, path, power-up, entity, and level-owned room systems
 - Bitmap fonts, fixed HUD regions, palette cycles, fades, and flashes
 - RAD and A2M OPL music plus MOD and Sound Blaster sample playback
 - PNG conversion, VRAM allocation, host tests, DOS smoke tests, and benchmarks
@@ -81,6 +82,7 @@ Rendering is selected per game. No one architecture is mandatory.
 | Single-page horizontal scroll | Platformers and metroidvanias | [tilemap test](demos/modex_demo/src/test_tilemap.c) |
 | Single-page vertical scroll | Shoot 'em ups with a large interleaved cache | [shmup2](demos/modex_demo/src/shmup_demo2.c) |
 | Full page flip | Dense action and overlapping actors | [1942 demo](demos/modex_demo/src/demo_1942.c) |
+| Full page flip with retained depth | Top-down RPGs and 2.5D rooms | [top-down depth demo](demos/modex_demo/src/topdown_depth.c) |
 | Hybrid page flip and split | Parallax playfields with a fixed HUD | [parallax demo](demos/modex_demo/src/parallax_demo.c) |
 
 Changing architecture means recalculating page, scroll-buffer, cache, scratch,
@@ -127,6 +129,7 @@ reusable one-to-four-band API.
 ./build.sh shmup2      # vertical single-page reference
 ./build.sh pageflip    # page-flip shooter reference
 ./build.sh demo1942    # complete shooter slice
+./build.sh rpg         # top-down 2.5D depth and room reference
 ./build.sh parallax    # hybrid parallax and HUD reference
 ./build.sh bench       # DOS rendering benchmarks
 ./build.sh tests       # host-side test suite

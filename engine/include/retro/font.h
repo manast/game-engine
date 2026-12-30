@@ -139,6 +139,36 @@ void retro_text_draw_string_modex_opaque(const retro_text_state_t *state,
                                           uint16_t dest_offset,
                                           const char *str);
 
+/*
+ * Draw compact 4x6 opaque text in 256-color Mode X.
+ * The prepacked font supports ASCII 32-90 and folds lowercase to uppercase.
+ * dest_offset must start on a four-pixel boundary.
+ */
+void retro_text_draw_string_modex_4x6_opaque(uint16_t dest_offset,
+                                             const char *str,
+                                             uint8_t fg_color,
+                                             uint8_t bg_color,
+                                             uint16_t stride);
+
+/* Return one four-pixel row from the compact font, or zero past row five. */
+uint8_t retro_font_4x6_row(char ch, uint8_t row);
+
+/* Draw BIOS 8x8 glyph foreground pixels without changing the background. */
+void retro_text_draw_string_modex_8x8_transparent(uint16_t dest_offset,
+                                                  const char *str,
+                                                  uint8_t fg_color,
+                                                  uint16_t stride);
+
+/*
+ * Draw a 3x5 glyph in each four-pixel Mode X cell, leaving one pixel of
+ * inter-character spacing. Intended for dense HUD labels and counters.
+ */
+void retro_text_draw_string_modex_3x5_opaque(uint16_t dest_offset,
+                                             const char *str,
+                                             uint8_t fg_color,
+                                             uint8_t bg_color,
+                                             uint16_t stride);
+
 /* =========================================================================
  * ASM Blitter Functions (called by above, can also be used directly)
  * ========================================================================= */

@@ -1,0 +1,2181 @@
+_g_a2m_player../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+_mod_mix_all_asm.................................engine/asm/audio/mod_mixer.asm
+_mod_mix_channel_asm.............................engine/asm/audio/mod_mixer.asm
+_mod_mix_channel_write_asm.......................engine/asm/audio/mod_mixer.asm
+_mod_stereo_convert_asm..........................engine/asm/audio/mod_mixer.asm
+_modex_band_shift_batch..........................engine/asm/modex/tile_blit.asm
+_modex_band_stream_edges_batch...................engine/asm/modex/tile_blit.asm
+_modex_batch_blit_plane........................engine/asm/modex/sprite_blit.asm
+_modex_batch_copy_tiles_interleaved_no_mode......engine/asm/modex/tile_blit.asm
+_modex_batch_draw_all_planes..................engine/asm/modex/sprite_batch.asm
+_modex_batch_draw_color0_ram_clipped..........engine/asm/modex/sprite_batch.asm
+_modex_batch_draw_color0_ram_clipped_386..engine/asm/modex/sprite_batch_386.asm
+_modex_batch_draw_mixed_all_planes............engine/asm/modex/sprite_batch.asm
+_modex_batch_draw_opaque_ram_one_plane........engine/asm/modex/sprite_batch.asm
+_modex_batch_draw_ram_one_plane...............engine/asm/modex/sprite_batch.asm
+_modex_batch_draw_rle_ram.....................engine/asm/modex/sprite_batch.asm
+_modex_batch_redraw_tiles........................engine/asm/modex/tile_blit.asm
+_modex_batch_redraw_tiles_quad...................engine/asm/modex/tile_blit.asm
+_modex_batch_restore_bg_ram...................engine/asm/modex/sprite_batch.asm
+_modex_batch_restore_plane.....................engine/asm/modex/sprite_blit.asm
+_modex_batch_restore_save_bg..................engine/asm/modex/sprite_batch.asm
+_modex_batch_restore_save_bg_latch5_no_mode...engine/asm/modex/sprite_batch.asm
+_modex_batch_restore_save_bg_latch5_strided...engine/asm/modex/sprite_batch.asm
+_modex_batch_restore_save_bg_no_mode..........engine/asm/modex/sprite_batch.asm
+_modex_batch_restore_save_bg_vram_no_mode.....engine/asm/modex/sprite_batch.asm
+_modex_batch_save_bg_ram......................engine/asm/modex/sprite_batch.asm
+_modex_batch_save_plane........................engine/asm/modex/sprite_blit.asm
+_modex_blit_column...............................engine/asm/modex/tile_blit.asm
+_modex_blit_column_interleaved...................engine/asm/modex/tile_blit.asm
+_modex_blit_column_interleaved_no_mode...........engine/asm/modex/tile_blit.asm
+_modex_blit_row..................................engine/asm/modex/tile_blit.asm
+_modex_blit_row_interleaved......................engine/asm/modex/tile_blit.asm
+_modex_blit_row_interleaved_no_mode..............engine/asm/modex/tile_blit.asm
+_modex_blit_sprite_16x16.......................engine/asm/modex/sprite_blit.asm
+_modex_blit_sprite_compiled....................engine/asm/modex/sprite_blit.asm
+_modex_blit_sprite_fast........................engine/asm/modex/sprite_blit.asm
+_modex_blit_tile.................................engine/asm/modex/tile_blit.asm
+_modex_blit_tile_interleaved.....................engine/asm/modex/tile_blit.asm
+_modex_blit_tile_interleaved_no_mode.............engine/asm/modex/tile_blit.asm
+_modex_cpu_is_386.........................engine/asm/modex/sprite_batch_386.asm
+_modex_draw_color0_ram_clipped.................engine/asm/modex/sprite_blit.asm
+_modex_fill_rect_bytes........................engine/asm/modex/sprite_batch.asm
+_modex_latch_restore_4x16......................engine/asm/modex/sprite_blit.asm
+_modex_latch_save_4x16.........................engine/asm/modex/sprite_blit.asm
+_modex_restore_all_planes......................engine/asm/modex/sprite_blit.asm
+_modex_restore_bg_16x16........................engine/asm/modex/sprite_blit.asm
+_modex_restore_bg_80x16.......................engine/asm/modex/sprite_batch.asm
+_modex_restore_bg_aligned......................engine/asm/modex/sprite_blit.asm
+_modex_restore_bg_aligned_strided..............engine/asm/modex/sprite_blit.asm
+_modex_restore_bg_clipped......................engine/asm/modex/sprite_blit.asm
+_modex_restore_bg_latch........................engine/asm/modex/sprite_blit.asm
+_modex_restore_bg_plane........................engine/asm/modex/sprite_blit.asm
+_modex_restore_bg_plane_strided................engine/asm/modex/sprite_blit.asm
+_modex_restore_bg_ram_rect....................engine/asm/modex/sprite_batch.asm
+_modex_restore_save_bg_80x16..................engine/asm/modex/sprite_batch.asm
+_modex_restore_write_mode_0....................engine/asm/modex/sprite_blit.asm
+_modex_save_bg_16x16...........................engine/asm/modex/sprite_blit.asm
+_modex_save_bg_80x16..........................engine/asm/modex/sprite_batch.asm
+_modex_save_bg_aligned.........................engine/asm/modex/sprite_blit.asm
+_modex_save_bg_aligned_strided.................engine/asm/modex/sprite_blit.asm
+_modex_save_bg_clipped.........................engine/asm/modex/sprite_blit.asm
+_modex_save_bg_latch...........................engine/asm/modex/sprite_blit.asm
+_modex_save_bg_plane...........................engine/asm/modex/sprite_blit.asm
+_modex_save_bg_plane_strided...................engine/asm/modex/sprite_blit.asm
+_modex_save_bg_ram_rect.......................engine/asm/modex/sprite_batch.asm
+_modex_set_plane_read_write....................engine/asm/modex/sprite_blit.asm
+_modex_set_write_mode_1........................engine/asm/modex/sprite_blit.asm
+_modex_sprite_blit_aligned.....................engine/asm/modex/sprite_blit.asm
+_modex_sprite_blit_aligned_mirror..............engine/asm/modex/sprite_blit.asm
+_modex_sprite_blit_aligned_mirror_strided......engine/asm/modex/sprite_blit.asm
+_modex_sprite_blit_aligned_strided.............engine/asm/modex/sprite_blit.asm
+_modex_sprite_blit_fast........................engine/asm/modex/sprite_blit.asm
+_modex_sprite_blit_plane.......................engine/asm/modex/sprite_blit.asm
+_modex_sprite_blit_plane_color0_strided........engine/asm/modex/sprite_blit.asm
+_retro_draw_compiled_sprite................engine/asm/modex/compiled_sprite.asm
+_retro_draw_compiled_sprite_plane..........engine/asm/modex/compiled_sprite.asm
+_retro_fast_masked_blit.........................engine/asm/sprite/fast_blit.asm
+_retro_fast_opaque_blit_16x16...................engine/asm/sprite/fast_blit.asm
+_retro_font_blit_char_opaque......................engine/asm/font/font_blit.asm
+_retro_font_blit_char_wm3.........................engine/asm/font/font_blit.asm
+_retro_font_blit_string_wm3.......................engine/asm/font/font_blit.asm
+_retro_font_blit_string_wm3_vram..................engine/asm/font/font_blit.asm
+_retro_sprite_batch_update......................engine/asm/sprite/fast_blit.asm
+_retro_sprite_masked_blit_planar..............engine/asm/sprite/masked_blit.asm
+_retro_vram_masked_blit_16x16...................engine/asm/sprite/fast_blit.asm
+_retro_vram_masked_blit_batch...................engine/asm/sprite/fast_blit.asm
+_retro_vram_opaque_blit_16x16...................engine/asm/sprite/fast_blit.asm
+_retro_vram_restore_16x16.......................engine/asm/sprite/fast_blit.asm
+_retro_vram_save_16x16..........................engine/asm/sprite/fast_blit.asm
+_retro_vram_tile_copy_16x16.....................engine/asm/sprite/fast_blit.asm
+_retro_vram_tile_copy_column....................engine/asm/sprite/fast_blit.asm
+_retro_vram_tile_copy_packed....................engine/asm/sprite/fast_blit.asm
+_retro_vram_tile_copy_row.......................engine/asm/sprite/fast_blit.asm
+_retro_vram_tile_fill_16x16.....................engine/asm/sprite/fast_blit.asm
+file_get_size_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/file/file_loader.c
+file_load_palette_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/file/file_loader.c
+file_load_palette_auto_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/file/file_loader.c
+file_load_palette_to_ram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/file/file_loader.c
+file_load_raw_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/file/file_loader.c
+file_load_sprites_color0_to_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/file/file_loader.c
+file_load_tiles_to_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/file/file_loader.c
+mod_mix_all_asm_.................................engine/asm/audio/mod_mixer.asm
+mod_mix_channel_asm_.............................engine/asm/audio/mod_mixer.asm
+mod_mix_channel_write_asm_.......................engine/asm/audio/mod_mixer.asm
+mod_stereo_convert_asm_..........................engine/asm/audio/mod_mixer.asm
+modex_band_shift_batch_..........................engine/asm/modex/tile_blit.asm
+modex_band_stream_edges_batch_...................engine/asm/modex/tile_blit.asm
+modex_batch_blit_plane_........................engine/asm/modex/sprite_blit.asm
+modex_batch_copy_tiles_interleaved_no_mode_......engine/asm/modex/tile_blit.asm
+modex_batch_draw_all_planes_..................engine/asm/modex/sprite_batch.asm
+modex_batch_draw_color0_ram_clipped_..........engine/asm/modex/sprite_batch.asm
+modex_batch_draw_color0_ram_clipped_386_..engine/asm/modex/sprite_batch_386.asm
+modex_batch_draw_mixed_all_planes_............engine/asm/modex/sprite_batch.asm
+modex_batch_draw_opaque_ram_one_plane_........engine/asm/modex/sprite_batch.asm
+modex_batch_draw_ram_one_plane_...............engine/asm/modex/sprite_batch.asm
+modex_batch_draw_rle_ram_.....................engine/asm/modex/sprite_batch.asm
+modex_batch_redraw_tiles_........................engine/asm/modex/tile_blit.asm
+modex_batch_redraw_tiles_quad_...................engine/asm/modex/tile_blit.asm
+modex_batch_restore_bg_ram_...................engine/asm/modex/sprite_batch.asm
+modex_batch_restore_plane_.....................engine/asm/modex/sprite_blit.asm
+modex_batch_restore_save_bg_..................engine/asm/modex/sprite_batch.asm
+modex_batch_restore_save_bg_latch5_no_mode_...engine/asm/modex/sprite_batch.asm
+modex_batch_restore_save_bg_latch5_strided_...engine/asm/modex/sprite_batch.asm
+modex_batch_restore_save_bg_no_mode_..........engine/asm/modex/sprite_batch.asm
+modex_batch_restore_save_bg_vram_no_mode_.....engine/asm/modex/sprite_batch.asm
+modex_batch_save_bg_ram_......................engine/asm/modex/sprite_batch.asm
+modex_batch_save_plane_........................engine/asm/modex/sprite_blit.asm
+modex_blit_column_...............................engine/asm/modex/tile_blit.asm
+modex_blit_column_interleaved_...................engine/asm/modex/tile_blit.asm
+modex_blit_column_interleaved_no_mode_...........engine/asm/modex/tile_blit.asm
+modex_blit_row_..................................engine/asm/modex/tile_blit.asm
+modex_blit_row_interleaved_......................engine/asm/modex/tile_blit.asm
+modex_blit_row_interleaved_no_mode_..............engine/asm/modex/tile_blit.asm
+modex_blit_sprite_16x16_.......................engine/asm/modex/sprite_blit.asm
+modex_blit_sprite_compiled_....................engine/asm/modex/sprite_blit.asm
+modex_blit_sprite_fast_........................engine/asm/modex/sprite_blit.asm
+modex_blit_tile_.................................engine/asm/modex/tile_blit.asm
+modex_blit_tile_interleaved_.....................engine/asm/modex/tile_blit.asm
+modex_blit_tile_interleaved_no_mode_.............engine/asm/modex/tile_blit.asm
+modex_convert_sprite_16x16_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_sprite.c
+modex_cpu_is_386_.........................engine/asm/modex/sprite_batch_386.asm
+modex_draw_color0_ram_clipped_.................engine/asm/modex/sprite_blit.asm
+modex_fill_rect_bytes_........................engine/asm/modex/sprite_batch.asm
+modex_latch_restore_4x16_......................engine/asm/modex/sprite_blit.asm
+modex_latch_save_4x16_.........................engine/asm/modex/sprite_blit.asm
+modex_restore_all_planes_......................engine/asm/modex/sprite_blit.asm
+modex_restore_bg_16x16_........................engine/asm/modex/sprite_blit.asm
+modex_restore_bg_80x16_.......................engine/asm/modex/sprite_batch.asm
+modex_restore_bg_aligned_......................engine/asm/modex/sprite_blit.asm
+modex_restore_bg_aligned_strided_..............engine/asm/modex/sprite_blit.asm
+modex_restore_bg_clipped_......................engine/asm/modex/sprite_blit.asm
+modex_restore_bg_latch_........................engine/asm/modex/sprite_blit.asm
+modex_restore_bg_plane_........................engine/asm/modex/sprite_blit.asm
+modex_restore_bg_plane_strided_................engine/asm/modex/sprite_blit.asm
+modex_restore_bg_ram_rect_....................engine/asm/modex/sprite_batch.asm
+modex_restore_save_bg_80x16_..................engine/asm/modex/sprite_batch.asm
+modex_restore_write_mode_0_....................engine/asm/modex/sprite_blit.asm
+modex_save_bg_16x16_...........................engine/asm/modex/sprite_blit.asm
+modex_save_bg_80x16_..........................engine/asm/modex/sprite_batch.asm
+modex_save_bg_aligned_.........................engine/asm/modex/sprite_blit.asm
+modex_save_bg_aligned_strided_.................engine/asm/modex/sprite_blit.asm
+modex_save_bg_clipped_.........................engine/asm/modex/sprite_blit.asm
+modex_save_bg_latch_...........................engine/asm/modex/sprite_blit.asm
+modex_save_bg_plane_...........................engine/asm/modex/sprite_blit.asm
+modex_save_bg_plane_strided_...................engine/asm/modex/sprite_blit.asm
+modex_save_bg_ram_rect_.......................engine/asm/modex/sprite_batch.asm
+modex_set_plane_read_write_....................engine/asm/modex/sprite_blit.asm
+modex_set_write_mode_1_........................engine/asm/modex/sprite_blit.asm
+modex_sprite_blit_aligned_.....................engine/asm/modex/sprite_blit.asm
+modex_sprite_blit_aligned_mirror_..............engine/asm/modex/sprite_blit.asm
+modex_sprite_blit_aligned_mirror_strided_......engine/asm/modex/sprite_blit.asm
+modex_sprite_blit_aligned_strided_.............engine/asm/modex/sprite_blit.asm
+modex_sprite_blit_fast_........................engine/asm/modex/sprite_blit.asm
+modex_sprite_blit_plane_.......................engine/asm/modex/sprite_blit.asm
+modex_sprite_blit_plane_color0_strided_........engine/asm/modex/sprite_blit.asm
+modex_upload_sprite_16x16_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_sprite.c
+modex_upload_sprite_16x16_color0_strided_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_sprite.c
+modex_upload_sprite_16x16_opaque_strided_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_sprite.c
+modex_upload_sprite_16x16_strided_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_sprite.c
+modex_upload_sprite_opaque_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_sprite.c
+retro_a2m_get_composer_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_get_opl_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_get_opl_type_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_get_pattern_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_get_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_get_row_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_get_song_name_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_get_speed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_get_state_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_get_tempo_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_get_volume_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_is_loaded_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_is_paused_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_is_playing_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_load_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_loader.c
+retro_a2m_load_mem_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_loader.c
+retro_a2m_play_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_set_looping_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_set_paused_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_set_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_set_volume_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_shutdown_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_stop_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_tick_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c
+retro_a2m_unload_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_loader.c
+retro_aabb_intersects_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_aabb_intersects_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_aabb_resolve_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_actor_commit_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_commit_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_get_flip_h_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_get_move_dir_x_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_get_move_dir_y_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_get_rect_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_get_sprite_frame_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_get_world_pos_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_has_animation_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_move_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_move_clamped_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_moved_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_set_animation_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_set_coord_mode_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_set_flip_h_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_set_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_state_name_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_tilt_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_tilt_set_target_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_tilt_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_update_animation_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_update_name_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_update_visibility_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_actor_update_visibility_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c
+retro_anim_def_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_def_init_variable_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_frame_changed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_get_frame_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_get_frame_count_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_get_frame_index_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_is_finished_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_is_mirrored_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_is_playing_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_play_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_play_from_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_set_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_set_speed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_stop_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_anim_player_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c
+retro_apack_decompress_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/apack.c
+retro_apack_decompress_stream_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/apack.c
+retro_camera_calc_shmup_start_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_clear_bounds_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_clear_sway_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_get_center_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_get_shmup_scroll_fixed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_is_shaking_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_move_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_rect_visible_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_autoscroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_bounds_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_deadzone_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_grounded_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_lookahead_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_mode_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_offset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_shmup_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_smooth_speed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_sway_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_set_target_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_shake_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_shake_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_shake_stop_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_snap_to_target_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_camera_world_to_screen_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c
+retro_collision_add_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_box_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_box_move_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_box_set_pos_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_get_stats_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_get_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_get_tile_at_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_move_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_move_and_slide_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_query_point_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_query_rect_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_remove_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_reset_stats_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_set_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_test_box_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_test_box_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_test_tiles_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_test_tiles_all_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_collision_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c
+retro_compile_sprite_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/compiled_sprite.c
+retro_composite_add_to_batch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_apply_velocity_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_bind_part_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_bind_part_sheet_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_commit_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_draw_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_draw_color0_plane_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_get_frame_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_get_part_x_offset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_get_screen_bounds_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_get_screen_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_get_state_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_init_with_cache_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_invalidate_backgrounds_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_is_part_enabled_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_is_visible_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_move_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_part_add_to_batch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_part_restore_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_part_size_pixels_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_render_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_restore_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_save_backgrounds_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_coord_mode_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_flip_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_palette_cycle_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_part_cache_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_part_enabled_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_part_flip_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_part_frame_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_part_mirror_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_part_ram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_part_ram_vram_bg_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_state_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_stride_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_set_velocity_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_composite_update_palette_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c
+retro_debug_disable_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_visual.c
+retro_debug_enable_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_visual.c
+retro_debug_flash_actor_state_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_visual.c
+retro_debug_flash_color_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_visual.c
+retro_debug_flash_palette_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_visual.c
+retro_debug_is_enabled_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_visual.c
+retro_debug_log_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_visual.c
+retro_debug_log_hex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_visual.c
+retro_debug_restore_palette_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_visual.c
+retro_debug_serial_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_serial.c
+retro_debug_serial_putc_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_serial.c
+retro_debug_serial_write_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_serial.c
+retro_debug_serial_write_hex16_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_serial.c
+retro_depth_item_is_visible_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_add_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_build_page_window_batch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_sprite.c
+retro_depth_scene_build_sprite_batch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_sprite.c
+retro_depth_scene_build_tilemap_batch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_sprite.c
+retro_depth_scene_clear_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_collect_visible_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_get_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_handle_at_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_position_of_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_rebuild_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_remove_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_reposition_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_set_bounds_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_set_order_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_scene_set_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c
+retro_depth_sprite_init_ram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_sprite.c
+retro_depth_sprite_init_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_sprite.c
+retro_depth_sprite_invalidate_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_sprite.c
+retro_depth_sprite_set_enabled_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_sprite.c
+retro_depth_sprite_set_pixels_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_sprite.c
+retro_draw_compiled_sprite_................engine/asm/modex/compiled_sprite.asm
+retro_draw_compiled_sprite_plane_..........engine/asm/modex/compiled_sprite.asm
+retro_enemy_death_complete_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_enemy_is_offscreen_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_entity_can_take_damage_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_damage_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_heal_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_init_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_is_alive_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_is_dead_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_is_dying_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_kill_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_respawn_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_set_spawn_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_should_draw_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_state_name_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_entity_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c
+retro_fast_collide_add_bullet_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_add_enemy_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_bullets_vs_enemies_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_bullets_vs_player_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_enemies_vs_player_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_init_bullets_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_init_enemies_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_move_bullet_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_move_enemy_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_prepare_bullets_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_prepare_enemies_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_remove_bullet_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_remove_enemy_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_collide_set_player_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c
+retro_fast_masked_blit_.........................engine/asm/sprite/fast_blit.asm
+retro_fast_opaque_blit_16x16_...................engine/asm/sprite/fast_blit.asm
+retro_font_4x6_row_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_font_blit_char_opaque_......................engine/asm/font/font_blit.asm
+retro_font_blit_char_wm3_.........................engine/asm/font/font_blit.asm
+retro_font_blit_string_wm3_.......................engine/asm/font/font_blit.asm
+retro_font_blit_string_wm3_vram_..................engine/asm/font/font_blit.asm
+retro_font_get_bios_8x14_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_font_get_bios_8x16_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_font_get_bios_8x8_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_font_upload_to_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_game_get_state_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/game/game.c
+retro_game_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/game/game.c
+retro_game_init_default_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/game/game.c
+retro_game_load_palette_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/game/game.c
+retro_game_set_palette_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/game/game.c
+retro_game_shutdown_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/game/game.c
+retro_game_wait_vblank_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/game/game.c
+retro_goal_activate_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_add_progress_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_check_reach_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_complete_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_fail_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_get_progress_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_get_target_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_init_collect_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_init_custom_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_init_destroy_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_init_kill_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_init_protect_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_init_reach_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_init_survive_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_is_active_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_is_complete_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_is_failed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_set_description_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_set_hidden_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_set_id_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_set_progress_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_set_required_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_state_name_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_goal_type_name_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_key_down_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/input/keyboard.c
+retro_key_pressed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/input/keyboard.c
+retro_key_released_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/input/keyboard.c
+retro_keyboard_any_key_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/input/keyboard.c
+retro_keyboard_clear_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/input/keyboard.c
+retro_keyboard_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/input/keyboard.c
+retro_keyboard_last_key_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/input/keyboard.c
+retro_keyboard_shutdown_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/input/keyboard.c
+retro_keyboard_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/input/keyboard.c
+retro_level_check_reach_goals_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_enter_room_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_find_goal_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_find_room_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_force_complete_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_force_fail_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_get_current_room_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_get_goals_completed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_get_goals_required_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_get_time_elapsed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_get_time_remaining_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_init_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_is_complete_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_is_failed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_is_paused_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_is_playing_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_is_room_transitioning_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_leave_room_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_pause_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_resume_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_set_complete_callback_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_set_goal_callback_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_set_id_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_set_rooms_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_set_time_limit_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_start_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_state_name_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_level_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c
+retro_lzh_decompress_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/lzh.c
+retro_mod_get_backend_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_get_channel_info_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_get_mix_freq_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_get_pattern_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_get_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_get_refill_overruns_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_get_row_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_get_song_info_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_is_playing_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_load_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_play_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_play_sfx_only_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_service_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_set_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_set_volume_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_shutdown_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_stop_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_mod_unload_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_modex_band_scroller_apply_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_band_scroller.c
+retro_modex_band_scroller_draw_initial_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_band_scroller.c
+retro_modex_band_scroller_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_band_scroller.c
+retro_modex_band_scroller_prepare_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_band_scroller.c
+retro_modex_cache_alloc_scratch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_cache.c
+retro_modex_cache_alloc_sprite_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_cache.c
+retro_modex_cache_clear_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_cache.c
+retro_modex_cache_get_scratch_count_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_cache.c
+retro_modex_cache_get_sprite_count_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_cache.c
+retro_modex_cache_get_stride_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_cache.c
+retro_modex_cache_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_cache.c
+retro_modex_cache_is_strided_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_cache.c
+retro_modex_cache_upload_16x16_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_cache.c
+retro_modex_clear_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_clear_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_fill_rect_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_flip_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_flip_nosync_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_frame_add_sprite_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_frame.c
+retro_modex_frame_clear_sprites_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_frame.c
+retro_modex_frame_execute_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_frame.c
+retro_modex_frame_execute_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_frame.c
+retro_modex_frame_get_stats_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_frame.c
+retro_modex_frame_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_frame.c
+retro_modex_frame_register_sprite_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_frame.c
+retro_modex_frame_set_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_frame.c
+retro_modex_frame_shutdown_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_frame.c
+retro_modex_frame_world_to_screen_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_frame.c
+retro_modex_get_draw_page_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_get_pixel_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_get_state_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_get_visible_page_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_hline_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_init_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_palette_fade_in_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_palette_fade_out_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_palette_load_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_palette_set_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_palette_set_range_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_pixel_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_scroll_apply_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_cache_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_clear_cache_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_draw_column_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_draw_row_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_fill_buffer_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_get_visible_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_query_layout_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_set_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_shutdown_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_scroll_world_to_screen_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_set_display_enabled_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_set_stride_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_shutdown_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_sprite_batch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_sprite_blit_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_sprite_blit_masked_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_sprite_clear_cache_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_sprite_get_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_sprite_upload_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_sprite_upload_planar_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_surface_draw_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_surface.c
+retro_modex_surface_fill_rect_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_surface.c
+retro_modex_surface_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_surface.c
+retro_modex_tilemap_add_tile_animation_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tile_animation.c
+retro_modex_tilemap_add_tile_animation_strided_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tile_animation.c
+retro_modex_tilemap_apply_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_calc_sprite_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_calc_sprite_vram_quads_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_calc_sprite_vram_screen_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_commit_frame_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_commit_frame_page_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_draw_initial_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_draw_initial_page_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_draw_window_page_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_draw_window_region_page_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_get_max_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_get_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_get_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_get_tile_animation_source_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tile_animation.c
+retro_modex_tilemap_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_redraw_animated_page_no_mode_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_set_padding_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_set_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_set_scroll_fixed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_set_sprite_subscroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_set_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_set_window_origin_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_stream_tiles_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_stream_tiles_page_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_stream_tiles_page_no_mode_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_tiles_streamed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_tiles_streamed_page_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_update_animations_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tile_animation.c
+retro_modex_tilemap_upload_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_upload_tile_palette_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_upload_tile_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_tilemap_upload_tile_vram_palette_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c
+retro_modex_vline_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_vram_copy_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_vram_copy_rect_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_vram_copy_rect_unpanned_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_vram_read_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_vram_write_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_modex_wait_display_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c
+retro_modex_wait_vblank_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c
+retro_npc_clear_path_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_despawn_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_manager_active_count_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_manager_find_interaction_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_manager_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_manager_interact_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_manager_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_manager_set_callbacks_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_manager_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_request_service_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_set_behavior_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_set_disposition_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_set_home_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_set_path_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_set_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_set_services_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_npc_spawn_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c
+retro_opl_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_opl_key_off_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_opl_key_on_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_opl_op_offset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_opl_read_cache_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_opl_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_opl_set_frequency_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_opl_set_opl3_mode_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_opl_shutdown_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_opl_write_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_opl_write_direct_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_opl_write_secondary_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c
+retro_overlay_begin_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/overlay/overlay.c
+retro_overlay_draw_char_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/overlay/overlay.c
+retro_overlay_draw_pattern_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/overlay/overlay.c
+retro_overlay_draw_string_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/overlay/overlay.c
+retro_overlay_row_offset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/overlay/overlay.c
+retro_overlay_screen_to_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/overlay/overlay.c
+retro_pageflip_calc_sprite_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c
+retro_pageflip_calc_sprite_vram_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c
+retro_pageflip_calc_start_addr_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c
+retro_pageflip_flip_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c
+retro_pageflip_get_page_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c
+retro_pageflip_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c
+retro_pageflip_init_custom_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c
+retro_pageflip_plan_vertical_room_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip_layout.c
+retro_pageflip_set_page_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c
+retro_pageflip_sprite_add_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/pageflip_sprite.c
+retro_pageflip_sprite_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/pageflip_sprite.c
+retro_pageflip_sprite_init_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/pageflip_sprite.c
+retro_pageflip_sprite_invalidate_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/pageflip_sprite.c
+retro_pageflip_sprite_restore_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/pageflip_sprite.c
+retro_palette_bank_alloc_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_bank_alloc_at_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_bank_free_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_bank_load_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_bank_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_cycle_add_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_cycle_clear_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_cycle_modify_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_cycle_remove_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_fade_in_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_fade_out_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_flash_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_get_color_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_get_free_count_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_is_allocated_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_is_fading_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_load_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_load_file_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_load_to_ram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_set_color_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_upload_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_palette_upload_range_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c
+retro_path_get_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/path/path.c
+retro_path_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/path/path.c
+retro_path_is_finished_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/path/path.c
+retro_path_pause_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/path/path.c
+retro_path_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/path/path.c
+retro_path_resume_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/path/path.c
+retro_path_set_time_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/path/path.c
+retro_path_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/path/path.c
+retro_pattern_angle_to_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_angle_to_velocity_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_cos_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_emitter_set_origin_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_emitter_set_target_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_emitter_start_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_emitter_stop_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_emitter_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_fire_aimed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_fire_aimed_spread_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_fire_radial_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_fire_spread_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_pattern_sin_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c
+retro_powerup_active_pickups_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_clear_effect_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_despawn_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_get_level_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_get_time_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_grant_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_is_active_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_manager_collect_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_manager_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_manager_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_manager_set_callbacks_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_manager_set_despawn_margin_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_manager_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_spawn_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_powerup_spawn_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c
+retro_projectile_despawn_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_projectile_fire_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_projectile_fire_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_projectile_pool_add_to_batch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_projectile_pool_commit_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_projectile_pool_draw_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_projectile_pool_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_projectile_pool_init_with_cache_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_projectile_pool_render_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_projectile_pool_restore_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_projectile_pool_save_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_projectile_pool_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c
+retro_rad_get_description_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_get_hertz_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_get_line_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_get_opl_type_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_get_order_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_get_order_count_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_get_pattern_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_get_speed_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_get_volume_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_is_loaded_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_is_paused_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_is_playing_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_load_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_load_mem_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_play_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_set_looping_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_set_paused_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_set_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_set_volume_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_shutdown_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_stop_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_tick_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_rad_unload_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c
+retro_render_pipeline_alloc_sprite_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_attach_projectiles_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_begin_frame_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_begin_frame_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_calc_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_detach_projectiles_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_end_frame_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_flip_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_free_sprite_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_get_render_page_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_get_sprite_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_queue_restore_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_queue_sprite_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_queue_sprite_at_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_queue_sprite_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_queue_sprite_ext_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_restore_all_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_save_and_draw_all_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_set_camera_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_set_tile_streamer_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_render_pipeline_stream_tiles_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c
+retro_sfx_is_playing_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_sfx_play_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_sfx_play_simple_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_sfx_register_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_sfx_register_synth_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_sfx_stop_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_sfx_stop_all_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c
+retro_shmup_collider_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/shmup_collide.c
+retro_shmup_collider_sync_bullets_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/shmup_collide.c
+retro_shmup_collider_sync_bullets_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/shmup_collide.c
+retro_shmup_collider_sync_enemies_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/shmup_collide.c
+retro_shmup_collider_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/shmup_collide.c
+retro_shmup_collider_update_enemy_bullets_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/shmup_collide.c
+retro_shmup_collider_update_enemy_bullets_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/shmup_collide.c
+retro_shmup_collider_update_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/shmup_collide.c
+retro_spawn_is_triggered_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_activate_slot_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_active_count_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_deactivate_slot_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_enable_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_find_free_slot_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_get_enemies_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_kill_enemy_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_kill_enemy_ex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_set_exiting_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_set_reverse_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_set_spawn_callback_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_set_update_callback_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_manager_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_screen_to_world_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_spawn_world_to_screen_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c
+retro_splitscreen_disable_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/splitscreen.c
+retro_splitscreen_set_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/splitscreen.c
+retro_sprite_batch_add_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_add_color0_precise_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_add_mirror_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_add_opaque_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_add_ram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_add_ram_clipped_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_add_ram_clipped_offsets_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_add_ram_offsets_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_add_ram_vram_bg_clipped_offsets_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_add_ram_vram_bg_offsets_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_clear_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_execute_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_execute_draw_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_execute_restore_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_execute_restore_no_mode_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_execute_restore_ram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_execute_save_draw_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_execute_save_no_mode_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_execute_save_ram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_init_ram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c
+retro_sprite_batch_update_......................engine/asm/sprite/fast_blit.asm
+retro_sprite_cache_evict_all_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_cache.c
+retro_sprite_cache_get_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_cache.c
+retro_sprite_cache_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_cache.c
+retro_sprite_cache_mark_uploaded_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_cache.c
+retro_sprite_cache_shutdown_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_cache.c
+retro_sprite_cache_stage_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_cache.c
+retro_sprite_cache_stage_sheet_frame_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_sheet.c
+retro_sprite_engine_begin_frame_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_engine.c
+retro_sprite_engine_draw_cached_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_engine.c
+retro_sprite_engine_end_frame_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_engine.c
+retro_sprite_engine_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_engine.c
+retro_sprite_engine_shutdown_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_engine.c
+retro_sprite_interleave_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_convert.c
+retro_sprite_linear_to_plane_major_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_load.c
+retro_sprite_load_frames_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_load.c
+retro_sprite_masked_blit_planar_..............engine/asm/sprite/masked_blit.asm
+retro_sprite_mgr_begin_frame_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_manager.c
+retro_sprite_mgr_execute_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_manager.c
+retro_sprite_mgr_get_pending_count_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_manager.c
+retro_sprite_mgr_get_scratch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_manager.c
+retro_sprite_mgr_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_manager.c
+retro_sprite_mgr_queue_enter_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_manager.c
+retro_sprite_mgr_queue_exit_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_manager.c
+retro_sprite_mgr_queue_move_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_manager.c
+retro_sprite_mgr_set_aligned_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_manager.c
+retro_sprite_mgr_set_strided_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_manager.c
+retro_sprite_mirror_32x32_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_load.c
+retro_sprite_mirror_quads_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_load.c
+retro_sprite_page_state_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c
+retro_sprite_planar_to_strided_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_load.c
+retro_sprite_restore_bg_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c
+retro_sprite_save_bg_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c
+retro_sprite_sheet_descriptor_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_sheet.c
+retro_text_draw_char_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_text_draw_char_modex_opaque_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_text_draw_char_opaque_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_text_draw_string_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_text_draw_string_modex_3x5_opaque_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_text_draw_string_modex_4x6_opaque_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_text_draw_string_modex_8x8_transparent_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_text_draw_string_modex_opaque_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_text_draw_string_opaque_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_text_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_text_set_color_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c
+retro_tilemap_apply_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c
+retro_tilemap_begin_overlay_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c
+retro_tilemap_convert_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_cache.c
+retro_tilemap_create_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap.c
+retro_tilemap_destroy_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap.c
+retro_tilemap_draw_full_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_draw.c
+retro_tilemap_evict_all_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_cache.c
+retro_tilemap_evict_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_cache.c
+retro_tilemap_get_cache_capacity_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap.c
+retro_tilemap_get_cache_offset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap.c
+retro_tilemap_get_first_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c
+retro_tilemap_get_info_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap.c
+retro_tilemap_get_mode_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap.c
+retro_tilemap_get_mode_name_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_validate.c
+retro_tilemap_get_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c
+retro_tilemap_get_start_addr_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c
+retro_tilemap_get_stride_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap.c
+retro_tilemap_get_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c
+retro_tilemap_get_tile_offset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap.c
+retro_tilemap_print_validation_rules_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_validate.c
+retro_tilemap_redraw_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_draw.c
+retro_tilemap_set_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c
+retro_tilemap_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c
+retro_tilemap_upload_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_cache.c
+retro_tilemap_upload_tiles_batch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_cache.c
+retro_tilemap_validate_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_validate.c
+retro_vga_clear_screen_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c
+retro_vga_copy_rect_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c
+retro_vga_flip_to_page_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c
+retro_vga_set_display_start_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c
+retro_vga_set_mode_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c
+retro_vga_set_mode_320x240_16_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c
+retro_vga_set_pel_pan_modex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c
+retro_vga_set_pixel_pan_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c
+retro_vga_set_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c
+retro_vga_set_scroll_modex_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c
+retro_vga_wait_vsync_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c
+retro_viewport_fit_axis_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/viewport/viewport.c
+retro_viewport_fit_world_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/viewport/viewport.c
+retro_viewport_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/viewport/viewport.c
+retro_viewport_intersects_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/viewport/viewport.c
+retro_viewport_is_visible_screen_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/viewport/viewport.c
+retro_viewport_set_position_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/viewport/viewport.c
+retro_viewport_world_to_screen_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/viewport/viewport.c
+retro_vram_assets_alloc_scratch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_alloc_scratch_precise_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_bind_to_level_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_configure_regions_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_debug_print_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_evict_sheet_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_frame_update_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_free_scratch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_free_sprite_space_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_free_tile_space_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_get_mirror_offset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_get_offset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_is_loaded_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_load_sheet_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_loaded_count_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_on_level_change_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_reset_scratch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_touch_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_unload_sheet_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_assets_validate_sheets_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_cache_alloc_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_cache.c
+retro_vram_cache_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_cache.c
+retro_vram_cache_init_region_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_cache.c
+retro_vram_cache_packed_alloc_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_cache.c
+retro_vram_cache_packed_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_cache.c
+retro_vram_cache_packed_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_cache.c
+retro_vram_cache_reset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_cache.c
+retro_vram_mask_bytes_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_masked_blit_16x16_...................engine/asm/sprite/fast_blit.asm
+retro_vram_masked_blit_batch_...................engine/asm/sprite/fast_blit.asm
+retro_vram_opaque_blit_16x16_...................engine/asm/sprite/fast_blit.asm
+retro_vram_restore_16x16_.......................engine/asm/sprite/fast_blit.asm
+retro_vram_save_16x16_..........................engine/asm/sprite/fast_blit.asm
+retro_vram_scratch_bytes_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_sheet_required_space_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_sheets_total_space_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_sprite_bytes_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_sprite_mirror_bytes_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_tile_bytes_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c
+retro_vram_tile_copy_16x16_.....................engine/asm/sprite/fast_blit.asm
+retro_vram_tile_copy_column_....................engine/asm/sprite/fast_blit.asm
+retro_vram_tile_copy_packed_....................engine/asm/sprite/fast_blit.asm
+retro_vram_tile_copy_row_.......................engine/asm/sprite/fast_blit.asm
+retro_vram_tile_fill_16x16_.....................engine/asm/sprite/fast_blit.asm
+retro_world_clear_flags_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_enter_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_exit_is_enabled_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_find_entrance_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_find_exit_at_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_find_level_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_follow_exit_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_get_current_entrance_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_get_current_level_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_get_current_level_id_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_get_current_room_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_get_current_room_id_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_get_flag_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_init_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_is_transitioning_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+retro_world_set_flag_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c
+sprite_encode_masked386_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_convert.c
+sprite_encode_masked_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_convert.c
+sprite_encode_rle_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_convert.c
+tilemap_calculate_cache_offset_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_cache.c
+tilemap_calculate_layout_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap.c
+tilemap_convert_to_planar_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_cache.c
+tilemap_draw_column_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_horizontal.c
+tilemap_draw_row_at_vram_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_horizontal.c
+tilemap_fill_buffer_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_horizontal.c
+tilemap_get_map_tile_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c
+tilemap_get_pel_pan_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c
+tilemap_get_start_addr_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c
+tilemap_mirror_column_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_horizontal.c
+tilemap_mirror_column_tile_row_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_horizontal.c
+tilemap_mirror_full_row_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_horizontal.c
+tilemap_update_scroll_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_horizontal.c
+tilemap_update_vertical_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_vertical.c
+vram_upload_sprites_color0_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/file/file_loader.c
+vram_upload_tiles_../Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/file/file_loader.c
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_engine.c Offset=00000200H
+    retro_sprite_engine_begin_frame_
+    retro_sprite_engine_draw_cached_
+    retro_sprite_engine_end_frame_
+    retro_sprite_engine_init_
+    retro_sprite_engine_shutdown_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_cache.c Offset=00000a00H
+    retro_sprite_cache_evict_all_
+    retro_sprite_cache_get_
+    retro_sprite_cache_init_
+    retro_sprite_cache_mark_uploaded_
+    retro_sprite_cache_shutdown_
+    retro_sprite_cache_stage_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_sheet.c Offset=00001200H
+    retro_sprite_cache_stage_sheet_frame_
+    retro_sprite_sheet_descriptor_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/vga.c Offset=00001800H
+    retro_vga_clear_screen_
+    retro_vga_copy_rect_vram_
+    retro_vga_flip_to_page_
+    retro_vga_set_display_start_
+    retro_vga_set_mode_
+    retro_vga_set_mode_320x240_16_
+    retro_vga_set_pel_pan_modex_
+    retro_vga_set_pixel_pan_
+    retro_vga_set_scroll_
+    retro_vga_set_scroll_modex_
+    retro_vga_wait_vsync_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_serial.c Offset=00002200H
+    retro_debug_serial_init_
+    retro_debug_serial_putc_
+    retro_debug_serial_write_
+    retro_debug_serial_write_hex16_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/debug/debug_visual.c Offset=00002800H
+    retro_debug_disable_
+    retro_debug_enable_
+    retro_debug_flash_actor_state_
+    retro_debug_flash_color_
+    retro_debug_flash_palette_
+    retro_debug_is_enabled_
+    retro_debug_log_
+    retro_debug_log_hex_
+    retro_debug_restore_palette_
+ 
+engine/asm/sprite/masked_blit.asm Offset=00003000H
+    _retro_sprite_masked_blit_planar
+    retro_sprite_masked_blit_planar_
+ 
+engine/asm/sprite/fast_blit.asm Offset=00004600H
+    _retro_fast_masked_blit
+    _retro_fast_opaque_blit_16x16
+    _retro_sprite_batch_update
+    _retro_vram_masked_blit_16x16
+    _retro_vram_masked_blit_batch
+    _retro_vram_opaque_blit_16x16
+    _retro_vram_restore_16x16
+    _retro_vram_save_16x16
+    _retro_vram_tile_copy_16x16
+    _retro_vram_tile_copy_column
+    _retro_vram_tile_copy_packed
+    _retro_vram_tile_copy_row
+    _retro_vram_tile_fill_16x16
+    retro_fast_masked_blit_
+    retro_fast_opaque_blit_16x16_
+    retro_sprite_batch_update_
+    retro_vram_masked_blit_16x16_
+    retro_vram_masked_blit_batch_
+    retro_vram_opaque_blit_16x16_
+    retro_vram_restore_16x16_
+    retro_vram_save_16x16_
+    retro_vram_tile_copy_16x16_
+    retro_vram_tile_copy_column_
+    retro_vram_tile_copy_packed_
+    retro_vram_tile_copy_row_
+    retro_vram_tile_fill_16x16_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_convert.c Offset=00006000H
+    retro_sprite_interleave_
+    sprite_encode_masked386_
+    sprite_encode_masked_
+    sprite_encode_rle_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/font/font.c Offset=00006800H
+    retro_font_4x6_row_
+    retro_font_get_bios_8x14_
+    retro_font_get_bios_8x16_
+    retro_font_get_bios_8x8_
+    retro_font_upload_to_vram_
+    retro_text_draw_char_
+    retro_text_draw_char_modex_opaque_
+    retro_text_draw_char_opaque_
+    retro_text_draw_string_
+    retro_text_draw_string_modex_3x5_opaque_
+    retro_text_draw_string_modex_4x6_opaque_
+    retro_text_draw_string_modex_8x8_transparent_
+    retro_text_draw_string_modex_opaque_
+    retro_text_draw_string_opaque_
+    retro_text_init_
+    retro_text_set_color_
+ 
+engine/asm/font/font_blit.asm Offset=00007e00H
+    _retro_font_blit_char_opaque
+    _retro_font_blit_char_wm3
+    _retro_font_blit_string_wm3
+    _retro_font_blit_string_wm3_vram
+    retro_font_blit_char_opaque_
+    retro_font_blit_char_wm3_
+    retro_font_blit_string_wm3_
+    retro_font_blit_string_wm3_vram_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap.c Offset=00008400H
+    retro_tilemap_create_
+    retro_tilemap_destroy_
+    retro_tilemap_get_cache_capacity_
+    retro_tilemap_get_cache_offset_
+    retro_tilemap_get_info_
+    retro_tilemap_get_mode_
+    retro_tilemap_get_stride_
+    retro_tilemap_get_tile_offset_
+    tilemap_calculate_layout_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_cache.c Offset=00008e00H
+    retro_tilemap_convert_tile_
+    retro_tilemap_evict_all_
+    retro_tilemap_evict_tile_
+    retro_tilemap_upload_tile_
+    retro_tilemap_upload_tiles_batch_
+    tilemap_calculate_cache_offset_
+    tilemap_convert_to_planar_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_draw.c Offset=00009800H
+    retro_tilemap_draw_full_
+    retro_tilemap_redraw_tile_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_horizontal.c Offset=00009e00H
+    tilemap_draw_column_
+    tilemap_draw_row_at_vram_
+    tilemap_fill_buffer_
+    tilemap_mirror_column_
+    tilemap_mirror_column_tile_row_
+    tilemap_mirror_full_row_
+    tilemap_update_scroll_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_scroll.c Offset=0000aa00H
+    retro_tilemap_apply_scroll_
+    retro_tilemap_begin_overlay_
+    retro_tilemap_get_first_tile_
+    retro_tilemap_get_scroll_
+    retro_tilemap_get_start_addr_
+    retro_tilemap_get_tile_
+    retro_tilemap_set_scroll_
+    retro_tilemap_update_
+    tilemap_get_map_tile_
+    tilemap_get_pel_pan_
+    tilemap_get_start_addr_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_validate.c Offset=0000b200H
+    retro_tilemap_get_mode_name_
+    retro_tilemap_print_validation_rules_
+    retro_tilemap_validate_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/tilemap/tilemap_vertical.c Offset=0000be00H
+    tilemap_update_vertical_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/overlay/overlay.c Offset=0000c400H
+    retro_overlay_begin_
+    retro_overlay_draw_char_
+    retro_overlay_draw_pattern_
+    retro_overlay_draw_string_
+    retro_overlay_row_offset_
+    retro_overlay_screen_to_vram_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex.c Offset=0000d200H
+    retro_modex_clear_
+    retro_modex_clear_vram_
+    retro_modex_fill_rect_
+    retro_modex_flip_
+    retro_modex_flip_nosync_
+    retro_modex_get_draw_page_
+    retro_modex_get_pixel_
+    retro_modex_get_state_
+    retro_modex_get_visible_page_
+    retro_modex_hline_
+    retro_modex_init_
+    retro_modex_init_ex_
+    retro_modex_palette_fade_in_
+    retro_modex_palette_fade_out_
+    retro_modex_palette_load_
+    retro_modex_palette_set_
+    retro_modex_palette_set_range_
+    retro_modex_pixel_
+    retro_modex_set_display_enabled_
+    retro_modex_set_stride_
+    retro_modex_shutdown_
+    retro_modex_sprite_batch_
+    retro_modex_sprite_blit_
+    retro_modex_sprite_blit_masked_
+    retro_modex_sprite_clear_cache_
+    retro_modex_sprite_get_
+    retro_modex_sprite_upload_
+    retro_modex_sprite_upload_planar_
+    retro_modex_vline_
+    retro_modex_vram_copy_
+    retro_modex_vram_copy_rect_
+    retro_modex_vram_copy_rect_unpanned_
+    retro_modex_vram_read_
+    retro_modex_vram_write_
+    retro_modex_wait_vblank_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_surface.c Offset=0000f200H
+    retro_modex_surface_draw_tile_
+    retro_modex_surface_fill_rect_
+    retro_modex_surface_init_
+ 
+engine/asm/modex/tile_blit.asm Offset=0000f800H
+    _modex_band_shift_batch
+    _modex_band_stream_edges_batch
+    _modex_batch_copy_tiles_interleaved_no_mode
+    _modex_batch_redraw_tiles
+    _modex_batch_redraw_tiles_quad
+    _modex_blit_column
+    _modex_blit_column_interleaved
+    _modex_blit_column_interleaved_no_mode
+    _modex_blit_row
+    _modex_blit_row_interleaved
+    _modex_blit_row_interleaved_no_mode
+    _modex_blit_tile
+    _modex_blit_tile_interleaved
+    _modex_blit_tile_interleaved_no_mode
+    modex_band_shift_batch_
+    modex_band_stream_edges_batch_
+    modex_batch_copy_tiles_interleaved_no_mode_
+    modex_batch_redraw_tiles_
+    modex_batch_redraw_tiles_quad_
+    modex_blit_column_
+    modex_blit_column_interleaved_
+    modex_blit_column_interleaved_no_mode_
+    modex_blit_row_
+    modex_blit_row_interleaved_
+    modex_blit_row_interleaved_no_mode_
+    modex_blit_tile_
+    modex_blit_tile_interleaved_
+    modex_blit_tile_interleaved_no_mode_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_scroll.c Offset=00010800H
+    retro_modex_scroll_apply_
+    retro_modex_scroll_cache_tile_
+    retro_modex_scroll_clear_cache_
+    retro_modex_scroll_draw_column_
+    retro_modex_scroll_draw_row_
+    retro_modex_scroll_fill_buffer_
+    retro_modex_scroll_get_visible_
+    retro_modex_scroll_init_
+    retro_modex_scroll_query_layout_
+    retro_modex_scroll_set_
+    retro_modex_scroll_shutdown_
+    retro_modex_scroll_update_
+    retro_modex_scroll_world_to_screen_
+    retro_modex_wait_display_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_frame.c Offset=00011800H
+    retro_modex_frame_add_sprite_
+    retro_modex_frame_clear_sprites_
+    retro_modex_frame_execute_
+    retro_modex_frame_execute_ex_
+    retro_modex_frame_get_stats_
+    retro_modex_frame_init_
+    retro_modex_frame_register_sprite_
+    retro_modex_frame_set_scroll_
+    retro_modex_frame_shutdown_
+    retro_modex_frame_world_to_screen_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_band_scroller.c Offset=00012400H
+    retro_modex_band_scroller_apply_
+    retro_modex_band_scroller_draw_initial_
+    retro_modex_band_scroller_init_
+    retro_modex_band_scroller_prepare_
+ 
+engine/asm/modex/sprite_blit.asm Offset=00013000H
+    _modex_batch_blit_plane
+    _modex_batch_restore_plane
+    _modex_batch_save_plane
+    _modex_blit_sprite_16x16
+    _modex_blit_sprite_compiled
+    _modex_blit_sprite_fast
+    _modex_draw_color0_ram_clipped
+    _modex_latch_restore_4x16
+    _modex_latch_save_4x16
+    _modex_restore_all_planes
+    _modex_restore_bg_16x16
+    _modex_restore_bg_aligned
+    _modex_restore_bg_aligned_strided
+    _modex_restore_bg_clipped
+    _modex_restore_bg_latch
+    _modex_restore_bg_plane
+    _modex_restore_bg_plane_strided
+    _modex_restore_write_mode_0
+    _modex_save_bg_16x16
+    _modex_save_bg_aligned
+    _modex_save_bg_aligned_strided
+    _modex_save_bg_clipped
+    _modex_save_bg_latch
+    _modex_save_bg_plane
+    _modex_save_bg_plane_strided
+    _modex_set_plane_read_write
+    _modex_set_write_mode_1
+    _modex_sprite_blit_aligned
+    _modex_sprite_blit_aligned_mirror
+    _modex_sprite_blit_aligned_mirror_strided
+    _modex_sprite_blit_aligned_strided
+    _modex_sprite_blit_fast
+    _modex_sprite_blit_plane
+    _modex_sprite_blit_plane_color0_strided
+    modex_batch_blit_plane_
+    modex_batch_restore_plane_
+    modex_batch_save_plane_
+    modex_blit_sprite_16x16_
+    modex_blit_sprite_compiled_
+    modex_blit_sprite_fast_
+    modex_draw_color0_ram_clipped_
+    modex_latch_restore_4x16_
+    modex_latch_save_4x16_
+    modex_restore_all_planes_
+    modex_restore_bg_16x16_
+    modex_restore_bg_aligned_
+    modex_restore_bg_aligned_strided_
+    modex_restore_bg_clipped_
+    modex_restore_bg_latch_
+    modex_restore_bg_plane_
+    modex_restore_bg_plane_strided_
+    modex_restore_write_mode_0_
+    modex_save_bg_16x16_
+    modex_save_bg_aligned_
+    modex_save_bg_aligned_strided_
+    modex_save_bg_clipped_
+    modex_save_bg_latch_
+    modex_save_bg_plane_
+    modex_save_bg_plane_strided_
+    modex_set_plane_read_write_
+    modex_set_write_mode_1_
+    modex_sprite_blit_aligned_
+    modex_sprite_blit_aligned_mirror_
+    modex_sprite_blit_aligned_mirror_strided_
+    modex_sprite_blit_aligned_strided_
+    modex_sprite_blit_fast_
+    modex_sprite_blit_plane_
+    modex_sprite_blit_plane_color0_strided_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_sprite.c Offset=00018400H
+    modex_convert_sprite_16x16_
+    modex_upload_sprite_16x16_
+    modex_upload_sprite_16x16_color0_strided_
+    modex_upload_sprite_16x16_opaque_strided_
+    modex_upload_sprite_16x16_strided_
+    modex_upload_sprite_opaque_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/input/keyboard.c Offset=00018e00H
+    retro_key_down_
+    retro_key_pressed_
+    retro_key_released_
+    retro_keyboard_any_key_
+    retro_keyboard_clear_
+    retro_keyboard_init_
+    retro_keyboard_last_key_
+    retro_keyboard_shutdown_
+    retro_keyboard_update_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/viewport/viewport.c Offset=00019a00H
+    retro_viewport_fit_axis_
+    retro_viewport_fit_world_
+    retro_viewport_init_
+    retro_viewport_intersects_
+    retro_viewport_is_visible_screen_
+    retro_viewport_set_position_
+    retro_viewport_world_to_screen_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/actor/actor.c Offset=0001a000H
+    retro_actor_commit_
+    retro_actor_commit_ex_
+    retro_actor_get_flip_h_
+    retro_actor_get_move_dir_x_
+    retro_actor_get_move_dir_y_
+    retro_actor_get_rect_
+    retro_actor_get_sprite_frame_
+    retro_actor_get_world_pos_
+    retro_actor_has_animation_
+    retro_actor_init_
+    retro_actor_move_
+    retro_actor_move_clamped_
+    retro_actor_moved_
+    retro_actor_set_animation_
+    retro_actor_set_coord_mode_
+    retro_actor_set_flip_h_
+    retro_actor_set_position_
+    retro_actor_state_name_
+    retro_actor_tilt_init_
+    retro_actor_tilt_set_target_
+    retro_actor_tilt_update_
+    retro_actor_update_animation_
+    retro_actor_update_name_
+    retro_actor_update_visibility_
+    retro_actor_update_visibility_ex_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_manager.c Offset=0001ac00H
+    retro_sprite_mgr_begin_frame_
+    retro_sprite_mgr_execute_
+    retro_sprite_mgr_get_pending_count_
+    retro_sprite_mgr_get_scratch_
+    retro_sprite_mgr_init_
+    retro_sprite_mgr_queue_enter_
+    retro_sprite_mgr_queue_exit_
+    retro_sprite_mgr_queue_move_
+    retro_sprite_mgr_set_aligned_
+    retro_sprite_mgr_set_strided_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tilemap.c Offset=0001b800H
+    retro_modex_tilemap_apply_scroll_
+    retro_modex_tilemap_calc_sprite_vram_
+    retro_modex_tilemap_calc_sprite_vram_quads_
+    retro_modex_tilemap_calc_sprite_vram_screen_
+    retro_modex_tilemap_commit_frame_
+    retro_modex_tilemap_commit_frame_page_
+    retro_modex_tilemap_draw_initial_
+    retro_modex_tilemap_draw_initial_page_
+    retro_modex_tilemap_draw_window_page_
+    retro_modex_tilemap_draw_window_region_page_
+    retro_modex_tilemap_get_max_scroll_
+    retro_modex_tilemap_get_scroll_
+    retro_modex_tilemap_get_tile_
+    retro_modex_tilemap_init_
+    retro_modex_tilemap_redraw_animated_page_no_mode_
+    retro_modex_tilemap_set_padding_tile_
+    retro_modex_tilemap_set_scroll_
+    retro_modex_tilemap_set_scroll_fixed_
+    retro_modex_tilemap_set_sprite_subscroll_
+    retro_modex_tilemap_set_tile_
+    retro_modex_tilemap_set_window_origin_
+    retro_modex_tilemap_stream_tiles_
+    retro_modex_tilemap_stream_tiles_page_
+    retro_modex_tilemap_stream_tiles_page_no_mode_
+    retro_modex_tilemap_tiles_streamed_
+    retro_modex_tilemap_tiles_streamed_page_
+    retro_modex_tilemap_update_
+    retro_modex_tilemap_upload_tile_
+    retro_modex_tilemap_upload_tile_palette_
+    retro_modex_tilemap_upload_tile_vram_
+    retro_modex_tilemap_upload_tile_vram_palette_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_tile_animation.c Offset=0001e000H
+    retro_modex_tilemap_add_tile_animation_
+    retro_modex_tilemap_add_tile_animation_strided_
+    retro_modex_tilemap_get_tile_animation_source_
+    retro_modex_tilemap_update_animations_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/animation/animation.c Offset=0001e600H
+    retro_anim_def_init_
+    retro_anim_def_init_variable_
+    retro_anim_player_frame_changed_
+    retro_anim_player_get_frame_
+    retro_anim_player_get_frame_count_
+    retro_anim_player_get_frame_index_
+    retro_anim_player_init_
+    retro_anim_player_is_finished_
+    retro_anim_player_is_mirrored_
+    retro_anim_player_is_playing_
+    retro_anim_player_play_
+    retro_anim_player_play_from_
+    retro_anim_player_reset_
+    retro_anim_player_set_
+    retro_anim_player_set_speed_
+    retro_anim_player_stop_
+    retro_anim_player_update_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/collision.c Offset=0001f000H
+    retro_aabb_intersects_
+    retro_aabb_intersects_ex_
+    retro_aabb_resolve_
+    retro_collision_add_
+    retro_collision_box_init_
+    retro_collision_box_move_
+    retro_collision_box_set_pos_
+    retro_collision_get_stats_
+    retro_collision_get_tile_
+    retro_collision_get_tile_at_
+    retro_collision_init_
+    retro_collision_move_
+    retro_collision_move_and_slide_
+    retro_collision_query_point_
+    retro_collision_query_rect_
+    retro_collision_remove_
+    retro_collision_reset_
+    retro_collision_reset_stats_
+    retro_collision_set_tile_
+    retro_collision_test_box_
+    retro_collision_test_box_ex_
+    retro_collision_test_tiles_
+    retro_collision_test_tiles_all_
+    retro_collision_update_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/fast_collide.c Offset=00020e00H
+    retro_fast_collide_add_bullet_
+    retro_fast_collide_add_enemy_
+    retro_fast_collide_bullets_vs_enemies_
+    retro_fast_collide_bullets_vs_player_
+    retro_fast_collide_enemies_vs_player_
+    retro_fast_collide_init_bullets_
+    retro_fast_collide_init_enemies_
+    retro_fast_collide_move_bullet_
+    retro_fast_collide_move_enemy_
+    retro_fast_collide_prepare_bullets_
+    retro_fast_collide_prepare_enemies_
+    retro_fast_collide_remove_bullet_
+    retro_fast_collide_remove_enemy_
+    retro_fast_collide_set_player_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/collision/shmup_collide.c Offset=00021800H
+    retro_shmup_collider_init_
+    retro_shmup_collider_sync_bullets_
+    retro_shmup_collider_sync_bullets_ex_
+    retro_shmup_collider_sync_enemies_
+    retro_shmup_collider_update_
+    retro_shmup_collider_update_enemy_bullets_
+    retro_shmup_collider_update_enemy_bullets_ex_
+    retro_shmup_collider_update_ex_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/camera/camera.c Offset=00022600H
+    retro_camera_calc_shmup_start_
+    retro_camera_clear_bounds_
+    retro_camera_clear_sway_
+    retro_camera_get_center_
+    retro_camera_get_shmup_scroll_fixed_
+    retro_camera_init_
+    retro_camera_is_shaking_
+    retro_camera_move_
+    retro_camera_rect_visible_
+    retro_camera_reset_
+    retro_camera_set_autoscroll_
+    retro_camera_set_bounds_
+    retro_camera_set_deadzone_
+    retro_camera_set_grounded_
+    retro_camera_set_lookahead_
+    retro_camera_set_mode_
+    retro_camera_set_offset_
+    retro_camera_set_position_
+    retro_camera_set_shmup_
+    retro_camera_set_smooth_speed_
+    retro_camera_set_sway_
+    retro_camera_set_target_
+    retro_camera_shake_
+    retro_camera_shake_ex_
+    retro_camera_shake_stop_
+    retro_camera_snap_to_target_
+    retro_camera_update_
+    retro_camera_world_to_screen_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/projectile.c Offset=00023c00H
+    retro_projectile_despawn_
+    retro_projectile_fire_
+    retro_projectile_fire_ex_
+    retro_projectile_pool_add_to_batch_
+    retro_projectile_pool_commit_
+    retro_projectile_pool_draw_
+    retro_projectile_pool_init_
+    retro_projectile_pool_init_with_cache_
+    retro_projectile_pool_render_
+    retro_projectile_pool_restore_
+    retro_projectile_pool_save_
+    retro_projectile_pool_update_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/projectile/bullet_pattern.c Offset=00024e00H
+    retro_pattern_angle_to_
+    retro_pattern_angle_to_velocity_
+    retro_pattern_cos_
+    retro_pattern_emitter_set_origin_
+    retro_pattern_emitter_set_target_
+    retro_pattern_emitter_start_
+    retro_pattern_emitter_stop_
+    retro_pattern_emitter_update_
+    retro_pattern_fire_aimed_
+    retro_pattern_fire_aimed_spread_
+    retro_pattern_fire_radial_
+    retro_pattern_fire_spread_
+    retro_pattern_sin_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/entity.c Offset=00025c00H
+    retro_entity_can_take_damage_
+    retro_entity_damage_
+    retro_entity_heal_
+    retro_entity_init_
+    retro_entity_init_ex_
+    retro_entity_is_alive_
+    retro_entity_is_dead_
+    retro_entity_is_dying_
+    retro_entity_kill_
+    retro_entity_respawn_
+    retro_entity_set_spawn_
+    retro_entity_should_draw_
+    retro_entity_state_name_
+    retro_entity_update_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/powerup.c Offset=00026400H
+    retro_powerup_active_pickups_
+    retro_powerup_clear_effect_
+    retro_powerup_despawn_
+    retro_powerup_get_level_
+    retro_powerup_get_time_
+    retro_powerup_grant_
+    retro_powerup_is_active_
+    retro_powerup_manager_collect_
+    retro_powerup_manager_init_
+    retro_powerup_manager_reset_
+    retro_powerup_manager_set_callbacks_
+    retro_powerup_manager_set_despawn_margin_
+    retro_powerup_manager_update_
+    retro_powerup_spawn_
+    retro_powerup_spawn_ex_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/entity/npc.c Offset=00027200H
+    retro_npc_clear_path_
+    retro_npc_despawn_
+    retro_npc_manager_active_count_
+    retro_npc_manager_find_interaction_
+    retro_npc_manager_init_
+    retro_npc_manager_interact_
+    retro_npc_manager_reset_
+    retro_npc_manager_set_callbacks_
+    retro_npc_manager_update_
+    retro_npc_request_service_
+    retro_npc_set_behavior_
+    retro_npc_set_disposition_
+    retro_npc_set_home_
+    retro_npc_set_path_
+    retro_npc_set_position_
+    retro_npc_set_services_
+    retro_npc_spawn_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/level/level.c Offset=00028800H
+    retro_goal_activate_
+    retro_goal_add_progress_
+    retro_goal_check_reach_
+    retro_goal_complete_
+    retro_goal_fail_
+    retro_goal_get_progress_
+    retro_goal_get_target_
+    retro_goal_init_
+    retro_goal_init_collect_
+    retro_goal_init_custom_
+    retro_goal_init_destroy_
+    retro_goal_init_kill_
+    retro_goal_init_protect_
+    retro_goal_init_reach_
+    retro_goal_init_survive_
+    retro_goal_is_active_
+    retro_goal_is_complete_
+    retro_goal_is_failed_
+    retro_goal_set_description_
+    retro_goal_set_hidden_
+    retro_goal_set_id_
+    retro_goal_set_progress_
+    retro_goal_set_required_
+    retro_goal_state_name_
+    retro_goal_type_name_
+    retro_level_check_reach_goals_
+    retro_level_enter_room_
+    retro_level_find_goal_
+    retro_level_find_room_
+    retro_level_force_complete_
+    retro_level_force_fail_
+    retro_level_get_current_room_
+    retro_level_get_goals_completed_
+    retro_level_get_goals_required_
+    retro_level_get_time_elapsed_
+    retro_level_get_time_remaining_
+    retro_level_init_
+    retro_level_init_ex_
+    retro_level_is_complete_
+    retro_level_is_failed_
+    retro_level_is_paused_
+    retro_level_is_playing_
+    retro_level_is_room_transitioning_
+    retro_level_leave_room_
+    retro_level_pause_
+    retro_level_reset_
+    retro_level_resume_
+    retro_level_set_complete_callback_
+    retro_level_set_goal_callback_
+    retro_level_set_id_
+    retro_level_set_rooms_
+    retro_level_set_time_limit_
+    retro_level_start_
+    retro_level_state_name_
+    retro_level_update_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/world/world.c Offset=00029e00H
+    retro_world_clear_flags_
+    retro_world_enter_
+    retro_world_exit_is_enabled_
+    retro_world_find_entrance_
+    retro_world_find_exit_at_
+    retro_world_find_level_
+    retro_world_follow_exit_
+    retro_world_get_current_entrance_
+    retro_world_get_current_level_
+    retro_world_get_current_level_id_
+    retro_world_get_current_room_
+    retro_world_get_current_room_id_
+    retro_world_get_flag_
+    retro_world_init_
+    retro_world_is_transitioning_
+    retro_world_set_flag_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/palette/palette.c Offset=0002b000H
+    retro_palette_bank_alloc_
+    retro_palette_bank_alloc_at_
+    retro_palette_bank_free_
+    retro_palette_bank_load_
+    retro_palette_bank_reset_
+    retro_palette_cycle_add_
+    retro_palette_cycle_clear_
+    retro_palette_cycle_modify_
+    retro_palette_cycle_remove_
+    retro_palette_fade_in_
+    retro_palette_fade_out_
+    retro_palette_flash_
+    retro_palette_get_color_
+    retro_palette_get_free_count_
+    retro_palette_init_
+    retro_palette_is_allocated_
+    retro_palette_is_fading_
+    retro_palette_load_
+    retro_palette_load_file_
+    retro_palette_load_to_ram_
+    retro_palette_set_color_
+    retro_palette_update_
+    retro_palette_upload_
+    retro_palette_upload_range_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/modex/modex_cache.c Offset=0002c400H
+    retro_modex_cache_alloc_scratch_
+    retro_modex_cache_alloc_sprite_
+    retro_modex_cache_clear_
+    retro_modex_cache_get_scratch_count_
+    retro_modex_cache_get_sprite_count_
+    retro_modex_cache_get_stride_
+    retro_modex_cache_init_
+    retro_modex_cache_is_strided_
+    retro_modex_cache_upload_16x16_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_assets.c Offset=0002ca00H
+    retro_vram_assets_alloc_scratch_
+    retro_vram_assets_alloc_scratch_precise_
+    retro_vram_assets_bind_to_level_
+    retro_vram_assets_configure_regions_
+    retro_vram_assets_debug_print_
+    retro_vram_assets_evict_sheet_
+    retro_vram_assets_frame_update_
+    retro_vram_assets_free_scratch_
+    retro_vram_assets_free_sprite_space_
+    retro_vram_assets_free_tile_space_
+    retro_vram_assets_get_mirror_offset_
+    retro_vram_assets_get_offset_
+    retro_vram_assets_init_
+    retro_vram_assets_is_loaded_
+    retro_vram_assets_load_sheet_
+    retro_vram_assets_loaded_count_
+    retro_vram_assets_on_level_change_
+    retro_vram_assets_reset_
+    retro_vram_assets_reset_scratch_
+    retro_vram_assets_touch_
+    retro_vram_assets_unload_sheet_
+    retro_vram_assets_validate_sheets_
+    retro_vram_mask_bytes_
+    retro_vram_scratch_bytes_
+    retro_vram_sheet_required_space_
+    retro_vram_sheets_total_space_
+    retro_vram_sprite_bytes_
+    retro_vram_sprite_mirror_bytes_
+    retro_vram_tile_bytes_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vram/vram_cache.c Offset=0002e600H
+    retro_vram_cache_alloc_
+    retro_vram_cache_init_
+    retro_vram_cache_init_region_
+    retro_vram_cache_packed_alloc_
+    retro_vram_cache_packed_init_
+    retro_vram_cache_packed_reset_
+    retro_vram_cache_reset_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/composite/composite_actor.c Offset=0002ec00H
+    retro_composite_add_to_batch_
+    retro_composite_apply_velocity_
+    retro_composite_bind_part_
+    retro_composite_bind_part_sheet_
+    retro_composite_commit_
+    retro_composite_draw_
+    retro_composite_draw_color0_plane_
+    retro_composite_get_frame_vram_
+    retro_composite_get_part_x_offset_
+    retro_composite_get_screen_bounds_
+    retro_composite_get_screen_position_
+    retro_composite_get_state_
+    retro_composite_init_
+    retro_composite_init_with_cache_
+    retro_composite_invalidate_backgrounds_
+    retro_composite_is_part_enabled_
+    retro_composite_is_visible_
+    retro_composite_move_
+    retro_composite_part_add_to_batch_
+    retro_composite_part_restore_
+    retro_composite_part_size_pixels_
+    retro_composite_render_
+    retro_composite_restore_
+    retro_composite_save_backgrounds_
+    retro_composite_set_coord_mode_
+    retro_composite_set_flip_
+    retro_composite_set_palette_cycle_
+    retro_composite_set_part_cache_
+    retro_composite_set_part_enabled_
+    retro_composite_set_part_flip_
+    retro_composite_set_part_frame_
+    retro_composite_set_part_mirror_
+    retro_composite_set_part_ram_
+    retro_composite_set_part_ram_vram_bg_
+    retro_composite_set_position_
+    retro_composite_set_state_
+    retro_composite_set_stride_
+    retro_composite_set_velocity_
+    retro_composite_update_
+    retro_composite_update_palette_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/path/path.c Offset=00031e00H
+    retro_path_get_position_
+    retro_path_init_
+    retro_path_is_finished_
+    retro_path_pause_
+    retro_path_reset_
+    retro_path_resume_
+    retro_path_set_time_
+    retro_path_update_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/spawn/spawn.c Offset=00032400H
+    retro_enemy_death_complete_
+    retro_enemy_is_offscreen_
+    retro_spawn_is_triggered_
+    retro_spawn_manager_activate_slot_
+    retro_spawn_manager_active_count_
+    retro_spawn_manager_deactivate_slot_
+    retro_spawn_manager_enable_
+    retro_spawn_manager_find_free_slot_
+    retro_spawn_manager_get_enemies_
+    retro_spawn_manager_init_
+    retro_spawn_manager_kill_enemy_
+    retro_spawn_manager_kill_enemy_ex_
+    retro_spawn_manager_reset_
+    retro_spawn_manager_set_exiting_
+    retro_spawn_manager_set_reverse_scroll_
+    retro_spawn_manager_set_spawn_callback_
+    retro_spawn_manager_set_update_callback_
+    retro_spawn_manager_update_
+    retro_spawn_screen_to_world_
+    retro_spawn_world_to_screen_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_batch.c Offset=00032e00H
+    retro_sprite_batch_add_
+    retro_sprite_batch_add_color0_precise_
+    retro_sprite_batch_add_mirror_
+    retro_sprite_batch_add_opaque_
+    retro_sprite_batch_add_ram_
+    retro_sprite_batch_add_ram_clipped_
+    retro_sprite_batch_add_ram_clipped_offsets_
+    retro_sprite_batch_add_ram_offsets_
+    retro_sprite_batch_add_ram_vram_bg_clipped_offsets_
+    retro_sprite_batch_add_ram_vram_bg_offsets_
+    retro_sprite_batch_clear_
+    retro_sprite_batch_execute_
+    retro_sprite_batch_execute_draw_
+    retro_sprite_batch_execute_restore_
+    retro_sprite_batch_execute_restore_no_mode_
+    retro_sprite_batch_execute_restore_ram_
+    retro_sprite_batch_execute_save_draw_
+    retro_sprite_batch_execute_save_no_mode_
+    retro_sprite_batch_execute_save_ram_
+    retro_sprite_batch_init_
+    retro_sprite_batch_init_ram_
+ 
+engine/asm/modex/sprite_batch.asm Offset=00035000H
+    _modex_batch_draw_all_planes
+    _modex_batch_draw_color0_ram_clipped
+    _modex_batch_draw_mixed_all_planes
+    _modex_batch_draw_opaque_ram_one_plane
+    _modex_batch_draw_ram_one_plane
+    _modex_batch_draw_rle_ram
+    _modex_batch_restore_bg_ram
+    _modex_batch_restore_save_bg
+    _modex_batch_restore_save_bg_latch5_no_mode
+    _modex_batch_restore_save_bg_latch5_strided
+    _modex_batch_restore_save_bg_no_mode
+    _modex_batch_restore_save_bg_vram_no_mode
+    _modex_batch_save_bg_ram
+    _modex_fill_rect_bytes
+    _modex_restore_bg_80x16
+    _modex_restore_bg_ram_rect
+    _modex_restore_save_bg_80x16
+    _modex_save_bg_80x16
+    _modex_save_bg_ram_rect
+    modex_batch_draw_all_planes_
+    modex_batch_draw_color0_ram_clipped_
+    modex_batch_draw_mixed_all_planes_
+    modex_batch_draw_opaque_ram_one_plane_
+    modex_batch_draw_ram_one_plane_
+    modex_batch_draw_rle_ram_
+    modex_batch_restore_bg_ram_
+    modex_batch_restore_save_bg_
+    modex_batch_restore_save_bg_latch5_no_mode_
+    modex_batch_restore_save_bg_latch5_strided_
+    modex_batch_restore_save_bg_no_mode_
+    modex_batch_restore_save_bg_vram_no_mode_
+    modex_batch_save_bg_ram_
+    modex_fill_rect_bytes_
+    modex_restore_bg_80x16_
+    modex_restore_bg_ram_rect_
+    modex_restore_save_bg_80x16_
+    modex_save_bg_80x16_
+    modex_save_bg_ram_rect_
+ 
+engine/asm/modex/sprite_batch_386.asm Offset=0003fc00H
+    _modex_batch_draw_color0_ram_clipped_386
+    _modex_cpu_is_386
+    modex_batch_draw_color0_ram_clipped_386_
+    modex_cpu_is_386_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/file/file_loader.c Offset=00043c00H
+    file_get_size_
+    file_load_palette_
+    file_load_palette_auto_
+    file_load_palette_to_ram_
+    file_load_raw_
+    file_load_sprites_color0_to_vram_
+    file_load_tiles_to_vram_
+    vram_upload_sprites_color0_
+    vram_upload_tiles_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/game/game.c Offset=00044a00H
+    retro_game_get_state_
+    retro_game_init_
+    retro_game_init_default_
+    retro_game_load_palette_
+    retro_game_set_palette_
+    retro_game_shutdown_
+    retro_game_wait_vblank_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/compiled_sprite.c Offset=00045600H
+    retro_compile_sprite_
+ 
+engine/asm/modex/compiled_sprite.asm Offset=00045c00H
+    _retro_draw_compiled_sprite
+    _retro_draw_compiled_sprite_plane
+    retro_draw_compiled_sprite_
+    retro_draw_compiled_sprite_plane_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip.c Offset=00045e00H
+    retro_pageflip_calc_sprite_vram_
+    retro_pageflip_calc_sprite_vram_ex_
+    retro_pageflip_calc_start_addr_
+    retro_pageflip_flip_
+    retro_pageflip_get_page_scroll_
+    retro_pageflip_init_
+    retro_pageflip_init_custom_
+    retro_pageflip_set_page_scroll_
+    retro_sprite_page_state_init_
+    retro_sprite_restore_bg_
+    retro_sprite_save_bg_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/pageflip/pageflip_layout.c Offset=00046600H
+    retro_pageflip_plan_vertical_room_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/pageflip_sprite.c Offset=00046e00H
+    retro_pageflip_sprite_add_
+    retro_pageflip_sprite_init_
+    retro_pageflip_sprite_init_vram_
+    retro_pageflip_sprite_invalidate_
+    retro_pageflip_sprite_restore_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/render_pipeline.c Offset=00047600H
+    retro_render_pipeline_alloc_sprite_
+    retro_render_pipeline_attach_projectiles_
+    retro_render_pipeline_begin_frame_
+    retro_render_pipeline_begin_frame_ex_
+    retro_render_pipeline_calc_vram_
+    retro_render_pipeline_detach_projectiles_
+    retro_render_pipeline_end_frame_
+    retro_render_pipeline_flip_
+    retro_render_pipeline_free_sprite_
+    retro_render_pipeline_get_render_page_
+    retro_render_pipeline_get_sprite_
+    retro_render_pipeline_init_
+    retro_render_pipeline_queue_restore_
+    retro_render_pipeline_queue_sprite_
+    retro_render_pipeline_queue_sprite_at_
+    retro_render_pipeline_queue_sprite_ex_
+    retro_render_pipeline_queue_sprite_ext_
+    retro_render_pipeline_restore_all_
+    retro_render_pipeline_save_and_draw_all_
+    retro_render_pipeline_set_camera_
+    retro_render_pipeline_set_tile_streamer_
+    retro_render_pipeline_stream_tiles_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_scene.c Offset=00048e00H
+    retro_depth_item_is_visible_
+    retro_depth_scene_add_
+    retro_depth_scene_clear_
+    retro_depth_scene_collect_visible_
+    retro_depth_scene_get_
+    retro_depth_scene_handle_at_
+    retro_depth_scene_init_
+    retro_depth_scene_position_of_
+    retro_depth_scene_rebuild_
+    retro_depth_scene_remove_
+    retro_depth_scene_reposition_
+    retro_depth_scene_set_bounds_
+    retro_depth_scene_set_order_
+    retro_depth_scene_set_position_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/render/depth_sprite.c Offset=00049e00H
+    retro_depth_scene_build_page_window_batch_
+    retro_depth_scene_build_sprite_batch_
+    retro_depth_scene_build_tilemap_batch_
+    retro_depth_sprite_init_ram_
+    retro_depth_sprite_init_vram_
+    retro_depth_sprite_invalidate_
+    retro_depth_sprite_set_enabled_
+    retro_depth_sprite_set_pixels_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/sprite/sprite_load.c Offset=0004ac00H
+    retro_sprite_linear_to_plane_major_
+    retro_sprite_load_frames_
+    retro_sprite_mirror_32x32_
+    retro_sprite_mirror_quads_
+    retro_sprite_planar_to_strided_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/mod_player.c Offset=0004b200H
+    retro_mod_get_backend_
+    retro_mod_get_channel_info_
+    retro_mod_get_mix_freq_
+    retro_mod_get_pattern_
+    retro_mod_get_position_
+    retro_mod_get_refill_overruns_
+    retro_mod_get_row_
+    retro_mod_get_song_info_
+    retro_mod_init_
+    retro_mod_is_playing_
+    retro_mod_load_
+    retro_mod_play_
+    retro_mod_play_sfx_only_
+    retro_mod_service_
+    retro_mod_set_position_
+    retro_mod_set_volume_
+    retro_mod_shutdown_
+    retro_mod_stop_
+    retro_mod_unload_
+    retro_sfx_is_playing_
+    retro_sfx_play_
+    retro_sfx_play_simple_
+    retro_sfx_register_
+    retro_sfx_register_synth_
+    retro_sfx_stop_
+    retro_sfx_stop_all_
+ 
+engine/asm/audio/mod_mixer.asm Offset=00050600H
+    _mod_mix_all_asm
+    _mod_mix_channel_asm
+    _mod_mix_channel_write_asm
+    _mod_stereo_convert_asm
+    mod_mix_all_asm_
+    mod_mix_channel_asm_
+    mod_mix_channel_write_asm_
+    mod_stereo_convert_asm_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/opl.c Offset=00052000H
+    retro_opl_init_
+    retro_opl_key_off_
+    retro_opl_key_on_
+    retro_opl_op_offset_
+    retro_opl_read_cache_
+    retro_opl_reset_
+    retro_opl_set_frequency_
+    retro_opl_set_opl3_mode_
+    retro_opl_shutdown_
+    retro_opl_write_
+    retro_opl_write_direct_
+    retro_opl_write_secondary_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/lzh.c Offset=00052c00H
+    retro_lzh_decompress_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/apack.c Offset=00053c00H
+    retro_apack_decompress_
+    retro_apack_decompress_stream_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_loader.c Offset=00054800H
+    retro_a2m_load_
+    retro_a2m_load_mem_
+    retro_a2m_unload_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/a2m_player.c Offset=00055a00H
+    _g_a2m_player
+    retro_a2m_get_composer_
+    retro_a2m_get_opl_
+    retro_a2m_get_opl_type_
+    retro_a2m_get_pattern_
+    retro_a2m_get_position_
+    retro_a2m_get_row_
+    retro_a2m_get_song_name_
+    retro_a2m_get_speed_
+    retro_a2m_get_state_
+    retro_a2m_get_tempo_
+    retro_a2m_get_volume_
+    retro_a2m_init_
+    retro_a2m_is_loaded_
+    retro_a2m_is_paused_
+    retro_a2m_is_playing_
+    retro_a2m_play_
+    retro_a2m_set_looping_
+    retro_a2m_set_paused_
+    retro_a2m_set_position_
+    retro_a2m_set_volume_
+    retro_a2m_shutdown_
+    retro_a2m_stop_
+    retro_a2m_tick_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/audio/rad_player.c Offset=00058400H
+    retro_rad_get_description_
+    retro_rad_get_hertz_
+    retro_rad_get_line_
+    retro_rad_get_opl_type_
+    retro_rad_get_order_
+    retro_rad_get_order_count_
+    retro_rad_get_pattern_
+    retro_rad_get_speed_
+    retro_rad_get_volume_
+    retro_rad_init_
+    retro_rad_is_loaded_
+    retro_rad_is_paused_
+    retro_rad_is_playing_
+    retro_rad_load_
+    retro_rad_load_mem_
+    retro_rad_play_
+    retro_rad_set_looping_
+    retro_rad_set_paused_
+    retro_rad_set_position_
+    retro_rad_set_volume_
+    retro_rad_shutdown_
+    retro_rad_stop_
+    retro_rad_tick_
+    retro_rad_unload_
+ 
+/Users/manuelastudillo/dev/retro/dev/game-engine/engine/src/vga/splitscreen.c Offset=0005cc00H
+    retro_splitscreen_disable_
+    retro_splitscreen_set_
+ 

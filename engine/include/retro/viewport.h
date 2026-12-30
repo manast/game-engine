@@ -47,6 +47,21 @@ void retro_viewport_init(retro_viewport_t *vp,
 void retro_viewport_set_position(retro_viewport_t *vp, int16_t x, int16_t y);
 
 /*
+ * Fit one desired viewport origin to a world axis. If the world is smaller
+ * than the viewport, the returned origin is negative so the world is centered.
+ * Otherwise the origin is clamped to the scrollable world range.
+ */
+int16_t retro_viewport_fit_axis(int16_t desired_origin,
+                                uint16_t world_size,
+                                uint16_t viewport_size);
+
+/* Fit both viewport axes independently to the supplied world dimensions. */
+void retro_viewport_fit_world(retro_viewport_t *vp,
+                              int16_t desired_x, int16_t desired_y,
+                              uint16_t world_width,
+                              uint16_t world_height);
+
+/*
  * Check if a rectangle intersects the viewport
  * Returns 1 if any part of rect is visible, 0 otherwise
  */

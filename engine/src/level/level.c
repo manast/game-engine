@@ -231,6 +231,7 @@ void retro_level_init(retro_level_t *level,
                       uint8_t goals_required)
 {
     memset(level, 0, sizeof(retro_level_t));
+    level->current_room_index = RETRO_LEVEL_NO_ROOM;
     level->state = LEVEL_STATE_LOADING;
     level->goals = goals;
     level->goal_count = goal_count;
@@ -244,6 +245,7 @@ void retro_level_init_ex(retro_level_t *level,
                          const retro_level_config_t *config)
 {
     memset(level, 0, sizeof(retro_level_t));
+    level->current_room_index = RETRO_LEVEL_NO_ROOM;
     level->state = LEVEL_STATE_LOADING;
     level->goals = goals;
     level->goal_count = goal_count;
@@ -274,6 +276,103 @@ void retro_level_set_goal_callback(retro_level_t *level,
                                    retro_goal_complete_fn callback)
 {
     level->on_goal_complete = callback;
+}
+
+/*============================================================================
+ * ROOM MANAGEMENT
+ *============================================================================*/
+
+void retro_level_set_rooms(retro_level_t *level,
+                           const retro_level_room_t *rooms,
+                           uint8_t room_count,
+                           retro_level_room_load_fn load_callback,
+                           retro_level_room_unload_fn unload_callback,
+                           void *user_data)
+{
+    if (!level) return;
+
+    retro_level_leave_room(level);
+    level->rooms = rooms;
+    level->room_count = rooms ? room_count : 0;
+    level->on_room_load = load_callback;
+    level->on_room_unload = unload_callback;
+    level->room_user_data = user_data;
+}
+
+const retro_level_room_t *retro_level_find_room(
+    const retro_level_t *level, uint8_t room_id)
+{
+    uint8_t i;
+
+    if (!level || !level->rooms) return (const retro_level_room_t *)0;
+    for (i = 0; i < level->room_count; i++) {
+        if (level->rooms[i].id == room_id) return &level->rooms[i];
+    }
+    return (const retro_level_room_t *)0;
+}
+
+const retro_level_room_t *retro_level_get_current_room(
+    const retro_level_t *level)
+{
+    if (!level || !level->rooms ||
+        level->current_room_index >= level->room_count) {
+        return (const retro_level_room_t *)0;
+    }
+    return &level->rooms[level->current_room_index];
+}
+
+void retro_level_leave_room(retro_level_t *level)
+{
+    const retro_level_room_t *room;
+
+    if (!level) return;
+    room = retro_level_get_current_room(level);
+    if (!room) {
+        level->current_room_index = RETRO_LEVEL_NO_ROOM;
+        level->room_transitioning = 0;
+        return;
+    }
+
+    level->room_transitioning = 1;
+    if (level->on_room_unload)
+        level->on_room_unload(level->id, room, level->room_user_data);
+    level->current_room_index = RETRO_LEVEL_NO_ROOM;
+    level->room_transitioning = 0;
+}
+
+int retro_level_enter_room(retro_level_t *level, uint8_t room_id)
+{
+    const retro_level_room_t *room;
+    const retro_level_room_t *current;
+    uint8_t index;
+
+    if (!level || !level->rooms || level->room_transitioning) return 0;
+    current = retro_level_get_current_room(level);
+    if (current && current->id == room_id) return 1;
+
+    room = retro_level_find_room(level, room_id);
+    if (!room) return 0;
+    index = (uint8_t)(room - level->rooms);
+
+    level->room_transitioning = 1;
+    if (current && level->on_room_unload)
+        level->on_room_unload(level->id, current, level->room_user_data);
+    level->current_room_index = index;
+
+    if (level->on_room_load &&
+        !level->on_room_load(level->id, room, level->room_user_data)) {
+        level->current_room_index = RETRO_LEVEL_NO_ROOM;
+        level->room_transitioning = 0;
+        return 0;
+    }
+
+    level->room_transitioning = 0;
+    return 1;
+}
+
+int retro_level_is_room_transitioning(const retro_level_t *level)
+{
+    return level && level->room_transitioning;
 }
 
 /*============================================================================

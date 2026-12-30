@@ -4,7 +4,7 @@
 #
 # Usage: ./test.sh [test_name]
 #   No args: run all tests
-#   test_name: run specific test (camera, collision, actor, vram_assets, gus)
+#   test_name: run a specific test (camera, collision, depth, level_rooms, ...)
 #
 
 set -e
@@ -61,6 +61,11 @@ run_camera_test() {
         "tests/test_camera.c engine/src/camera/camera.c"
 }
 
+run_viewport_test() {
+    run_test "test_viewport" \
+        "tests/test_viewport.c engine/src/viewport/viewport.c"
+}
+
 run_collision_test() {
     run_test "test_collision" \
         "tests/test_collision.c engine/src/collision/collision.c"
@@ -111,6 +116,11 @@ run_powerup_test() {
         "tests/test_powerup.c engine/src/entity/powerup.c"
 }
 
+run_npc_test() {
+    run_test "test_npc" \
+        "tests/test_npc.c engine/src/entity/npc.c engine/src/path/path.c"
+}
+
 run_spawn_path_test() {
     run_test "test_spawn_path" \
         "tests/test_spawn_path.c engine/src/path/path.c" \
@@ -126,6 +136,11 @@ run_palette_bank_test() {
 run_vram_cache_test() {
     run_test "test_vram_cache" \
         "tests/test_vram_cache.c engine/src/vram/vram_cache.c"
+}
+
+run_pageflip_layout_test() {
+    run_test "test_pageflip_layout" \
+        "tests/test_pageflip_layout.c engine/src/pageflip/pageflip_layout.c engine/src/vram/vram_cache.c"
 }
 
 run_modex_tile_animation_test() {
@@ -144,22 +159,31 @@ run_render_pipeline_test() {
         "tests/test_render_pipeline.c"
 }
 
+run_depth_scene_test() {
+    run_test "test_depth_scene" \
+        "tests/test_depth_scene.c engine/src/render/depth_scene.c"
+}
+
+run_level_rooms_test() {
+    run_test "test_level_rooms" \
+        "tests/test_level_rooms.c engine/src/level/level.c"
+}
+
+run_world_test() {
+    run_test "test_world" \
+        "tests/test_world.c engine/src/level/level.c engine/src/world/world.c"
+}
+
 run_a2m_loader_test() {
     run_test "test_a2m_loader" \
         "tests/test_a2m_loader.c engine/src/audio/a2m_loader.c engine/src/audio/apack.c engine/src/audio/lzh.c" \
         "-DTEST_HOST"
 }
 
-run_gus_test() {
-    run_test "test_gus" \
-        "tests/test_gus.c engine/src/audio/gus.c" \
-        "-D__far= -std=c89 -pedantic -Wall -Wextra -Werror"
-}
-
 run_mod_player_test() {
     python3 tools/generate_mod_test.py build/bin/ASSETS/MODTEST.MOD
     run_test "test_mod_player" \
-    "tests/test_mod_player.c engine/src/audio/gus.c" \
+        "tests/test_mod_player.c engine/src/audio/gus.c" \
         "-D__far=" \
         "build/bin/ASSETS/MODTEST.MOD"
 }
@@ -174,6 +198,7 @@ echo ""
 if [ $# -eq 0 ]; then
     # Run all tests
     run_camera_test
+    run_viewport_test
     run_collision_test
     run_fast_collide_test
     run_shmup_collide_test
@@ -183,20 +208,27 @@ if [ $# -eq 0 ]; then
     run_spawn_test
     run_path_test
     run_powerup_test
+    run_npc_test
     run_spawn_path_test
     run_palette_bank_test
     run_vram_cache_test
+    run_pageflip_layout_test
     run_modex_tile_animation_test
     run_modex_band_scroller_test
     run_render_pipeline_test
+    run_depth_scene_test
+    run_level_rooms_test
+    run_world_test
     run_a2m_loader_test
-    run_gus_test
     run_mod_player_test
 else
     # Run specific test
     case "$1" in
         camera)
             run_camera_test
+            ;;
+        viewport|room_viewport)
+            run_viewport_test
             ;;
         collision)
             run_collision_test
@@ -225,6 +257,9 @@ else
         powerup|power_up)
             run_powerup_test
             ;;
+        npc)
+            run_npc_test
+            ;;
         spawn_path)
             run_spawn_path_test
             ;;
@@ -233,6 +268,9 @@ else
             ;;
         vram_cache)
             run_vram_cache_test
+            ;;
+        pageflip_layout|room_layout)
+            run_pageflip_layout_test
             ;;
         modex_tile_animation|tile_animation)
             run_modex_tile_animation_test
@@ -243,18 +281,24 @@ else
         render_pipeline|pipeline)
             run_render_pipeline_test
             ;;
+        depth|depth_scene|2.5d)
+            run_depth_scene_test
+            ;;
+        level_rooms|rooms|rpg_level)
+            run_level_rooms_test
+            ;;
+        world|rpg_world)
+            run_world_test
+            ;;
         a2m|a2m_loader)
             run_a2m_loader_test
-            ;;
-        gus)
-            run_gus_test
             ;;
         mod|mod_player)
             run_mod_player_test
             ;;
         *)
             echo -e "${RED}Unknown test: $1${NC}"
-            echo "Available tests: camera, collision, fast_collide, shmup_collide, actor, vram_assets, composite, spawn, path, powerup, palette, vram_cache, tile_animation, band_scroller, render_pipeline, a2m, gus, mod"
+            echo "Available tests: camera, viewport, collision, fast_collide, shmup_collide, actor, vram_assets, composite, spawn, path, powerup, npc, palette, vram_cache, pageflip_layout, tile_animation, band_scroller, render_pipeline, depth, level_rooms, world, a2m, mod"
             exit 1
             ;;
     esac

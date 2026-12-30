@@ -1,7 +1,7 @@
 /*
  * Page-Flip Rendering System for Mode X
  * 
- * Dual-page architecture for tear-free vertical scrolling games.
+ * Dual-page architecture for tear-free scrolling games.
  * 
  * ============================================================================
  * OVERVIEW
@@ -71,6 +71,68 @@ extern "C" {
 #define PAGEFLIP_PAGE_WIDTH     88      /* 352 pixels = 88 bytes = 22 tiles */
 #define PAGEFLIP_CACHE_START    176     /* Cache starts after visible pages */
 
+#define RETRO_PAGEFLIP_VERTICAL_STRIDE       256
+#define RETRO_PAGEFLIP_VERTICAL_BUFFER_ROWS  256
+#define RETRO_PAGEFLIP_MODEX_PIXELS_PER_BYTE 4
+#define RETRO_PAGEFLIP_PAGE_COUNT            2
+
+/*============================================================================
+ * VERTICAL ROOM LAYOUT PLANNING
+ *============================================================================*/
+
+typedef enum {
+    RETRO_PAGEFLIP_LAYOUT_OK = 0,
+    RETRO_PAGEFLIP_LAYOUT_INVALID_ARGUMENT,
+    RETRO_PAGEFLIP_LAYOUT_ROOM_TOO_WIDE,
+    RETRO_PAGEFLIP_LAYOUT_ASSET_TOO_WIDE,
+    RETRO_PAGEFLIP_LAYOUT_OUT_OF_VRAM
+} retro_pageflip_layout_error_t;
+
+/*
+ * Inputs for a stride-256, 256-row, dual-page vertical room.
+ *
+ * Tile graphics occupy one interleaved rectangle. Each logical scratch slot
+ * is allocated once per page, so scratch_slots is multiplied by two.
+ */
+typedef struct {
+    uint16_t room_width_pixels;
+    uint16_t viewport_width_pixels;
+    uint16_t hud_width_pixels;
+    uint16_t hud_height_rows;
+    uint16_t tile_count;
+    uint16_t scratch_slots;
+    uint8_t tile_width_bytes;
+    uint8_t tile_height_rows;
+    uint8_t scratch_width_bytes;
+    uint8_t scratch_height_rows;
+} retro_pageflip_vertical_room_config_t;
+
+typedef struct {
+    uint16_t page_col[RETRO_PAGEFLIP_PAGE_COUNT];
+    uint16_t page_width;
+    uint16_t cache_columns;
+    uint16_t cache_start_row;
+    uint16_t cache_end_row;
+    uint16_t max_room_width_pixels;
+    uint32_t cache_bytes;
+    uint32_t hud_hidden_bytes;
+    uint32_t total_cache_bytes;
+    uint32_t tile_bytes;
+    uint32_t scratch_bytes;
+    uint32_t required_bytes;
+    uint32_t free_bytes;
+} retro_pageflip_vertical_room_layout_t;
+
+/*
+ * Calculate page geometry and validate the declared tile/scratch rectangles.
+ * cache_bytes is the row-bounded region managed by retro_vram_cache_t.
+ * hud_hidden_bytes reports additional physically free columns beside the HUD;
+ * those bytes are not included in free_bytes unless separately allocated.
+ */
+retro_pageflip_layout_error_t retro_pageflip_plan_vertical_room(
+    const retro_pageflip_vertical_room_config_t *config,
+    retro_pageflip_vertical_room_layout_t *layout);
+
 /*============================================================================
  * SPRITE STATE (per-page tracking)
  *============================================================================*/
@@ -100,7 +162,7 @@ typedef struct {
  */
 typedef struct retro_pageflip_s {
     /* Page layout */
-    uint16_t page_col[2];       /* Column offset for each page */
+    uint16_t page_col[2];       /* Additive address offset; column or linear page base */
     uint16_t page_width;        /* Width of each page in bytes */
     uint16_t screen_stride;     /* VRAM stride (bytes per scanline) */
     uint16_t buffer_rows;       /* Number of rows in circular buffer */
@@ -139,8 +201,8 @@ void retro_pageflip_init(retro_pageflip_t *pf,
  * Initialize page-flip context with custom page layout.
  * 
  * @param pf            Page-flip context to initialize
- * @param page_a_col    Starting column for page A
- * @param page_b_col    Starting column for page B  
+ * @param page_a_col    Additive address offset for page A
+ * @param page_b_col    Additive address offset for page B
  * @param page_width    Width of each page in bytes
  * @param screen_stride VRAM stride
  * @param buffer_rows   Number of rows in circular buffer
@@ -177,11 +239,14 @@ static inline int retro_pageflip_get_show_page(const retro_pageflip_t *pf) {
 }
 
 /**
- * Get column offset for a page.
+ * Get the additive address offset for a page.
+ *
+ * The legacy name is retained for API compatibility. Side-by-side layouts use
+ * a column offset; stacked layouts use a complete linear page base.
  * 
  * @param pf    Page-flip context
  * @param page  Page index (0 or 1)
- * @return      Column offset in bytes
+ * @return      Additive page offset in bytes
  */
 static inline uint16_t retro_pageflip_get_page_col(const retro_pageflip_t *pf, int page) {
     return pf->page_col[page & 1];

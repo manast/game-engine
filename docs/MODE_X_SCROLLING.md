@@ -213,15 +213,33 @@ Do not reuse one page's background-save addresses or drawn flags on the other
 page. Use `demos/modex_demo/src/demo_1942.c` as the complete reference and read
 the [Render Pipeline](RENDER_PIPELINE.md) before designing a custom page map.
 
+Top-down rooms use oriented page-flipped rings. A horizontal room keeps its
+complete height resident and streams one mirrored tile column. A vertical room
+keeps its complete width resident and streams one tile row through the natural
+64 KB Y wrap. Use `retro_depth_scene_build_page_window_batch()` with the
+room's translated ring scroll so sprite and tile addresses agree. The
+top-down depth demo is the reference.
+
 ## Choosing a Layout
 
-Choose stride 168 when the world is wide and its required vertical range fits
-beside the planned cache and scratch regions. Choose stride 256 when the world
-is tall and can remain narrow enough for the display/slack columns.
+Choose the room orientation from its bounded axis:
 
-For a world that is large on both axes, divide it into rooms or transitions, or
-design and validate a new VRAM layout. Neither production layout offers
-unlimited scrolling on both axes while preserving its existing cache contract.
+| Orientation | Stride | Page topology | Room bound |
+|-------------|--------|---------------|------------|
+| Horizontal | 168 | Two stacked 176-row pages; each row is 84-byte primary + 84-byte mirror | Height <= 11 tiles |
+| Vertical | 256 | Two side-by-side 80-88-byte pages in a 256-row natural Y ring | Width <= 22 tiles |
+
+The vertical layout spends 2,048 address bytes for each extra 16-pixel column
+on both pages. `retro_pageflip_plan_vertical_room()` sizes pages from the room
+width, reports managed cache and declared tile/scratch demand, and validates
+the asset rectangles with the production shelf allocator. An 18-20-tile room
+has 21,504 managed cache bytes; the 22-tile maximum has 17,920. See
+[Top-Down 2.5D Depth](DEPTH_SCENE.md#oriented-rpg-room-layouts) for the complete
+VRAM maps and formulas.
+
+A room that exceeds both bounds must be divided or reshaped. Do not add a VRAM
+rectangle move or a full hidden-window rebuild to simulate a ring; those paths
+reintroduce the coarse-scroll hitch this layout is designed to remove.
 
 ## Related APIs
 

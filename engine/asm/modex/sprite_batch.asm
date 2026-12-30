@@ -235,6 +235,14 @@ GLOBAL _modex_batch_restore_bg_ram
 GLOBAL modex_batch_restore_bg_ram_
 GLOBAL _modex_batch_save_bg_ram
 GLOBAL modex_batch_save_bg_ram_
+GLOBAL _modex_save_bg_ram_rect
+GLOBAL modex_save_bg_ram_rect_
+GLOBAL _modex_restore_bg_ram_rect
+GLOBAL modex_restore_bg_ram_rect_
+GLOBAL _modex_copy_rect_vram
+GLOBAL modex_copy_rect_vram_
+GLOBAL _modex_fill_rect_bytes
+GLOBAL modex_fill_rect_bytes_
 
 ; ============================================================================
 ; void modex_batch_restore_save_bg_vram_no_mode(
@@ -592,6 +600,276 @@ _modex_batch_save_bg_ram:
     pop si
     pop es
     pop ds
+    mov sp, bp
+    pop bp
+    retf
+
+
+; void modex_save_bg_ram_rect(screen, scratch far*, row_bytes, rows, stride)
+; VRAM -> plane-major RAM for one aligned rectangle.
+modex_save_bg_ram_rect_:
+_modex_save_bg_ram_rect:
+    push bp
+    mov bp, sp
+    sub sp, 8                   ; plane, plane size, scratch offset, rows left
+    push ds
+    push es
+    push si
+    push di
+    push bx
+    push cx
+    push dx
+
+    cmp word [bp+12], 0
+    je near .ram_rect_save_done
+    cmp word [bp+14], 0
+    je near .ram_rect_save_done
+
+    mov ax, [bp+12]
+    mul word [bp+14]
+    mov [bp-4], ax              ; bytes in one scratch plane
+    mov ax, [bp+8]
+    mov [bp-6], ax              ; current scratch plane offset
+    mov word [bp-2], 0
+
+.ram_rect_save_plane:
+    mov ax, [bp-2]
+    mov ah, al
+    mov al, 0x04
+    mov dx, VGA_GC_INDEX
+    out dx, ax
+
+    mov ax, 0xA000
+    mov ds, ax
+    mov si, [bp+6]
+    mov es, [bp+10]
+    mov di, [bp-6]
+    mov bx, [bp+16]
+    sub bx, [bp+12]
+    mov ax, [bp+14]
+    mov [bp-8], ax
+
+.ram_rect_save_row:
+    mov cx, [bp+12]
+    rep movsb
+    add si, bx
+    dec word [bp-8]
+    jnz .ram_rect_save_row
+
+    mov ax, [bp-4]
+    add [bp-6], ax
+    inc word [bp-2]
+    cmp word [bp-2], 4
+    jb .ram_rect_save_plane
+
+    mov dx, VGA_GC_INDEX
+    mov ax, 0x0004
+    out dx, ax
+
+.ram_rect_save_done:
+    pop dx
+    pop cx
+    pop bx
+    pop di
+    pop si
+    pop es
+    pop ds
+    mov sp, bp
+    pop bp
+    retf
+
+
+; void modex_restore_bg_ram_rect(screen, scratch far*, row_bytes, rows, stride)
+; Plane-major RAM -> VRAM for one aligned rectangle.
+modex_restore_bg_ram_rect_:
+_modex_restore_bg_ram_rect:
+    push bp
+    mov bp, sp
+    sub sp, 8                   ; plane, plane size, scratch offset, rows left
+    push ds
+    push es
+    push si
+    push di
+    push bx
+    push cx
+    push dx
+
+    cmp word [bp+12], 0
+    je near .ram_rect_restore_done
+    cmp word [bp+14], 0
+    je near .ram_rect_restore_done
+
+    mov dx, VGA_GC_INDEX
+    mov ax, 0x4005
+    out dx, ax
+    mov ax, [bp+12]
+    mul word [bp+14]
+    mov [bp-4], ax
+    mov ax, [bp+8]
+    mov [bp-6], ax
+    mov word [bp-2], 0
+
+.ram_rect_restore_plane:
+    mov cx, [bp-2]
+    mov ah, 1
+    shl ah, cl
+    mov al, 0x02
+    mov dx, VGA_SEQ_INDEX
+    out dx, ax
+
+    mov ds, [bp+10]
+    mov si, [bp-6]
+    mov ax, 0xA000
+    mov es, ax
+    mov di, [bp+6]
+    mov bx, [bp+16]
+    sub bx, [bp+12]
+    mov ax, [bp+14]
+    mov [bp-8], ax
+
+.ram_rect_restore_row:
+    mov cx, [bp+12]
+    rep movsb
+    add di, bx
+    dec word [bp-8]
+    jnz .ram_rect_restore_row
+
+    mov ax, [bp-4]
+    add [bp-6], ax
+    inc word [bp-2]
+    cmp word [bp-2], 4
+    jb .ram_rect_restore_plane
+
+    mov dx, VGA_SEQ_INDEX
+    mov ax, 0x0F02
+    out dx, ax
+
+.ram_rect_restore_done:
+    pop dx
+    pop cx
+    pop bx
+    pop di
+    pop si
+    pop es
+    pop ds
+    mov sp, bp
+    pop bp
+    retf
+
+
+; void modex_copy_rect_vram(dest, src, width, rows,
+;                           dest_stride, src_stride)
+; VRAM -> VRAM rectangle using Write Mode 1 and one REP MOVSB per row.
+modex_copy_rect_vram_:
+_modex_copy_rect_vram:
+    push bp
+    mov bp, sp
+    sub sp, 4                   ; destination skip, source skip
+    push ds
+    push es
+    push si
+    push di
+    push bx
+    push cx
+    push dx
+
+    cmp word [bp+10], 0
+    je near .vram_rect_copy_done
+    cmp word [bp+12], 0
+    je near .vram_rect_copy_done
+
+    mov ax, [bp+14]
+    sub ax, [bp+10]
+    mov [bp-2], ax
+    mov ax, [bp+16]
+    sub ax, [bp+10]
+    mov [bp-4], ax
+
+    mov dx, VGA_GC_INDEX
+    mov ax, 0x4105
+    out dx, ax
+    mov dx, VGA_SEQ_INDEX
+    mov ax, 0x0F02
+    out dx, ax
+
+    mov ax, 0xA000
+    mov ds, ax
+    mov es, ax
+    mov di, [bp+6]
+    mov si, [bp+8]
+    mov bx, [bp+12]
+
+.vram_rect_copy_row:
+    mov cx, [bp+10]
+    rep movsb
+    add di, [bp-2]
+    add si, [bp-4]
+    dec bx
+    jnz .vram_rect_copy_row
+
+    mov dx, VGA_GC_INDEX
+    mov ax, 0x4005
+    out dx, ax
+
+.vram_rect_copy_done:
+    pop dx
+    pop cx
+    pop bx
+    pop di
+    pop si
+    pop es
+    pop ds
+    mov sp, bp
+    pop bp
+    retf
+
+
+; void modex_fill_rect_bytes(screen, row_bytes, rows, stride, color)
+; All planes are selected, so one byte write fills four Mode X pixels.
+modex_fill_rect_bytes_:
+_modex_fill_rect_bytes:
+    push bp
+    mov bp, sp
+    sub sp, 2                   ; rows left
+    push es
+    push di
+    push bx
+    push cx
+    push dx
+
+    cmp word [bp+8], 0
+    je near .rect_fill_done
+    cmp word [bp+10], 0
+    je near .rect_fill_done
+
+    mov dx, VGA_GC_INDEX
+    mov ax, 0x4005
+    out dx, ax
+    mov dx, VGA_SEQ_INDEX
+    mov ax, 0x0F02
+    out dx, ax
+    mov ax, 0xA000
+    mov es, ax
+    mov di, [bp+6]
+    mov bx, [bp+12]
+    sub bx, [bp+8]
+    mov ax, [bp+10]
+    mov [bp-2], ax
+    mov al, [bp+14]
+
+.rect_fill_row:
+    mov cx, [bp+8]
+    rep stosb
+    add di, bx
+    dec word [bp-2]
+    jnz .rect_fill_row
+
+.rect_fill_done:
+    pop dx
+    pop cx
+    pop bx
+    pop di
+    pop es
     mov sp, bp
     pop bp
     retf

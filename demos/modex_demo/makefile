@@ -21,6 +21,7 @@ BINARY_TEST5B = $(BINDIR_OUT)/mx_tst5b.exe
 BINARY_RUFF = $(BINDIR_OUT)/ruff.exe
 BINARY_PARALLAX = $(BINDIR_OUT)/parallax.exe
 BINARY_MODTEST = $(BINDIR_OUT)/modtest.exe
+BINARY_RPGDEPTH = $(BINDIR_OUT)/rpgdepth.exe
 
 OBJ_TEST1 = $(OBJDIR_DEMO)/test1_init.obj
 OBJ_TEST2 = $(OBJDIR_DEMO)/test2_pixel.obj
@@ -31,6 +32,7 @@ OBJ_TEST5B = $(OBJDIR_DEMO)/test5b_simple.obj
 OBJ_RUFF = $(OBJDIR_DEMO)/ruff_scroll.obj
 OBJ_PARALLAX = $(OBJDIR_DEMO)/parallax_demo.obj
 OBJ_MODTEST = $(OBJDIR_DEMO)/mod_test.obj
+OBJ_RPGDEPTH = $(OBJDIR_DEMO)/topdown_depth.obj
 
 all: .SYMBOLIC prebuild $(BINARY_MAIN)
 
@@ -113,6 +115,21 @@ $(OBJDIR_DEMO)/parallax_demo.obj: demos/modex_demo/src/parallax_demo.c &
 $(BINARY_PARALLAX): $(OBJ_PARALLAX) $(ENGINE_LIB)
 	$(LD) name $(BINARY_PARALLAX) system dos file $(OBJ_PARALLAX) library $(ENGINE_LIB) libpath $(WATCOM)/lib286/dos libpath $(WATCOM)/lib286 library clibl option quiet
 
+# Top-down 2.5D RPG depth and room lifecycle demo
+rpgdepth: .SYMBOLIC prebuild $(BINARY_RPGDEPTH)
+
+$(OBJDIR_DEMO)/topdown_depth.obj: demos/modex_demo/src/topdown_depth.c &
+	engine/include/retro/depth_scene.h engine/include/retro/depth_sprite.h &
+	engine/include/retro/font.h engine/include/retro/level.h &
+	engine/include/retro/modex_surface.h engine/include/retro/modex_tilemap.h &
+	engine/include/retro/npc.h engine/include/retro/pageflip.h &
+	engine/include/retro/splitscreen.h engine/include/retro/sprite_batch.h &
+	engine/include/retro/world.h
+	$(CC) $(CFLAGS) -fo=$@ demos/modex_demo/src/topdown_depth.c
+
+$(BINARY_RPGDEPTH): $(OBJ_RPGDEPTH) $(ENGINE_LIB)
+	$(LD) name $(BINARY_RPGDEPTH) system dos file $(OBJ_RPGDEPTH) library $(ENGINE_LIB) libpath $(WATCOM)/lib286/dos libpath $(WATCOM)/lib286 library clibl option quiet
+
 # MOD/SFX Sound Blaster validation harness
 modtest: .SYMBOLIC prebuild $(MODTEST_ASSET) $(BINARY_MODTEST)
 
@@ -121,8 +138,7 @@ $(MODTEST_ASSET): tools/generate_mod_test.py
 	python3 tools/generate_mod_test.py $(MODTEST_ASSET)
 
 $(OBJDIR_DEMO)/mod_test.obj: demos/modex_demo/src/mod_test.c &
-	engine/include/retro/gus.h engine/include/retro/mod_player.h &
-	engine/include/retro/keyboard.h
+	engine/include/retro/mod_player.h engine/include/retro/keyboard.h
 	$(CC) $(CFLAGS) -fo=$@ demos/modex_demo/src/mod_test.c
 
 $(BINARY_MODTEST): $(OBJ_MODTEST) $(ENGINE_LIB)
@@ -266,6 +282,7 @@ clean: .SYMBOLIC
 	rm -f $(BINARY_TEST1) $(BINARY_TEST2) $(BINARY_TEST3) $(BINARY_TEST4) $(BINARY_TEST5) $(BINARY_TEST5B)
 	rm -f $(OBJ_RUFF) $(BINARY_RUFF) $(OBJ_TILEMAP) $(BINARY_TILEMAP)
 	rm -f $(OBJ_PARALLAX) $(BINARY_PARALLAX)
+	rm -f $(OBJ_RPGDEPTH) $(BINARY_RPGDEPTH)
 	rm -f $(OBJ_MODTEST) $(BINARY_MODTEST)
 	rm -f $(MODTEST_ASSET)
 	rm -f $(OBJ_FRAME) $(BINARY_FRAME) $(OBJ_SHMUP) $(BINARY_SHMUP)

@@ -120,6 +120,15 @@ retro_modex_error_t retro_modex_init(uint16_t height, retro_modex_state_t *state
  */
 retro_modex_error_t retro_modex_init_ex(uint16_t height, uint16_t stride, retro_modex_state_t *state);
 
+/* Change the active CRTC scanline stride without resetting Mode X. */
+void retro_modex_set_stride(uint16_t stride);
+
+/* Blank or restore display output without resetting Mode X state. */
+void retro_modex_set_display_enabled(uint8_t enabled);
+
+/* Fill the complete 64KB address aperture on all four planes. */
+void retro_modex_clear_vram(uint8_t color);
+
 /*
  * Shutdown Mode X and return to text mode
  */
@@ -341,6 +350,15 @@ void retro_modex_palette_fade_in(const uint8_t *target_palette,
 void retro_modex_vram_write(uint16_t dest_offset, uint8_t plane_mask,
                              const uint8_t *data, uint16_t count);
 
+/* Upload plane-major RAM with configurable row and plane strides. */
+void retro_modex_vram_write_rect_planar(uint16_t dest_offset,
+                                         const uint8_t *plane_major_data,
+                                         uint16_t width_bytes,
+                                         uint16_t height_rows,
+                                         uint16_t dest_stride,
+                                         uint16_t source_stride,
+                                         uint16_t source_plane_stride);
+
 /*
  * Copy data from VRAM
  * 
@@ -361,6 +379,23 @@ void retro_modex_vram_read(uint16_t src_offset, uint8_t plane,
  */
 void retro_modex_vram_copy(uint16_t dest_offset, uint16_t src_offset,
                             uint16_t count);
+
+/* Copy a strided rectangle within Mode X VRAM using Write Mode 1. */
+void retro_modex_vram_copy_rect(uint16_t dest_offset,
+                                uint16_t src_offset,
+                                uint16_t width_bytes,
+                                uint16_t height_rows,
+                                uint16_t dest_stride,
+                                uint16_t src_stride);
+
+/* Copy the visible pixels of a panned source into a zero-pan rectangle. */
+void retro_modex_vram_copy_rect_unpanned(uint16_t dest_offset,
+                                         uint16_t src_offset,
+                                         uint16_t width_bytes,
+                                         uint16_t height_rows,
+                                         uint16_t dest_stride,
+                                         uint16_t src_stride,
+                                         uint8_t pel_pan);
 
 #ifdef __cplusplus
 }

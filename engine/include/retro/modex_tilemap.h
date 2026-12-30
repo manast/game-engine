@@ -85,6 +85,7 @@ typedef struct {
     uint16_t buffer_pixel_rows;  /* Pixel rows in vertical buffer */
     uint16_t vram_row_offset;    /* First VRAM row of scroll buffer (for split screen HUD) */
     const uint8_t *map_data;
+    uint8_t padding_tile;
     
     /* Current scroll position (world coordinates) */
     int16_t scroll_x;
@@ -225,6 +226,19 @@ void retro_modex_tilemap_draw_initial(retro_modex_tilemap_t *tm);
  */
 void retro_modex_tilemap_set_scroll(retro_modex_tilemap_t *tm,
                                      int16_t scroll_x, int16_t scroll_y);
+
+/*
+ * Set the logical origin used by retro_modex_tilemap_draw_window_page().
+ * A page-local room window may use negative origins to center map axes that
+ * are smaller than the viewport.
+ */
+void retro_modex_tilemap_set_window_origin(retro_modex_tilemap_t *tm,
+                                            int16_t origin_x,
+                                            int16_t origin_y);
+
+/* Select the tile drawn outside page-window map bounds (default: tile 0). */
+void retro_modex_tilemap_set_padding_tile(retro_modex_tilemap_t *tm,
+                                           uint8_t tile_index);
 
 /*
  * Set scroll position in 8.8 fixed point (fractional scroll support)
@@ -383,6 +397,46 @@ void retro_modex_tilemap_commit_frame(retro_modex_tilemap_t *tm);
 void retro_modex_tilemap_draw_initial_page(retro_modex_tilemap_t *tm,
                                             int page,
                                             const struct retro_pageflip_s *pf);
+
+/*
+ * Draw a tile-aligned viewport window into one page.
+ *
+ * Unlike the circular page API, this stores the current coarse tile window at
+ * a fixed page-local inset. The caller presents it with only the fine 0-15
+ * pixel camera offsets. This is intended for multidirectional page-flipped
+ * rooms whose complete world cannot reside twice in VRAM.
+ *
+ * The current implementation requires 16x16 tiles and packed tile cache
+ * storage (screen_stride < 256). Returns 1 on success, 0 if the window does
+ * not fit the page or the layout is unsupported.
+ */
+uint8_t retro_modex_tilemap_draw_window_page(
+    retro_modex_tilemap_t *tm,
+    int page,
+    const struct retro_pageflip_s *pf,
+    uint16_t inset_x_bytes,
+    uint16_t inset_y_rows);
+
+/*
+ * Draw a world-tile region at an explicit page-local destination.
+ *
+ * This is the edge-streaming companion to draw_window_page(). A one-column
+ * region uses the ASM column blitter and a one-row region uses the ASM row
+ * blitter, allowing a rolling page window to update only newly exposed tiles.
+ * It supports packed and stride-256 interleaved tile caches. When the tilemap
+ * has a primary region smaller than its stride, writes are duplicated into the
+ * horizontal mirror. Map coordinates outside the room use the padding tile.
+ */
+uint8_t retro_modex_tilemap_draw_window_region_page(
+    retro_modex_tilemap_t *tm,
+    int page,
+    const struct retro_pageflip_s *pf,
+    int16_t map_tile_x,
+    int16_t map_tile_y,
+    uint16_t dest_x_bytes,
+    uint16_t dest_y_rows,
+    uint8_t tile_columns,
+    uint8_t tile_rows);
 
 /*
  * Stream new tiles for a specific page based on scroll position change.

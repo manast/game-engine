@@ -19,10 +19,12 @@ For detailed architecture documentation, see:
 | [docs/COLLISION_SYSTEM.md](docs/COLLISION_SYSTEM.md) | Collision detection API and physics |
 | [docs/CAMERA_SYSTEM.md](docs/CAMERA_SYSTEM.md) | Camera follow modes, shake effects, auto-scroll |
 | [docs/ENTITY_SYSTEM.md](docs/ENTITY_SYSTEM.md) | Entity lifecycle (health, death, respawn) |
+| [docs/NPC_SYSTEM.md](docs/NPC_SYSTEM.md) | Fixed-memory RPG behaviors, services, and semantic events |
 | [docs/LEVEL_SYSTEM.md](docs/LEVEL_SYSTEM.md) | Level goals, completion conditions, progression |
 | [docs/PATH_SYSTEM.md](docs/PATH_SYSTEM.md) | Keyframe-based path movement for enemies |
 | [docs/SPAWN_SYSTEM.md](docs/SPAWN_SYSTEM.md) | Trigger-based enemy spawning for scrollers |
 | [docs/RENDER_PIPELINE.md](docs/RENDER_PIPELINE.md) | Page-flip render pipeline with layer sorting |
+| [docs/DEPTH_SCENE.md](docs/DEPTH_SCENE.md) | Top-down 2.5D depth ordering and level-owned rooms |
 | [docs/AUDIO_SYSTEM.md](docs/AUDIO_SYSTEM.md) | Dual-output audio: RAD music + MOD SFX |
 | [docs/RAD_PLAYER.md](docs/RAD_PLAYER.md) | RAD FM music player (OPL2/OPL3) |
 | [docs/MOD_PLAYER.md](docs/MOD_PLAYER.md) | MOD player, SB driver, SFX engine |
@@ -89,6 +91,70 @@ contract; neither mode is an engine-wide prohibition.
 
 Do not migrate a demo between rendering modes without recalculating page, cache,
 scratch, Line Compare, tile-streaming, and per-page sprite-state ownership.
+
+### TOP-DOWN RPG - Oriented Page-Flip Contract
+
+**Reference implementation:** `demos/modex_demo/src/topdown_depth.c`
+
+- Page flipping is mandatory. Every room is explicitly horizontal or vertical;
+    a room that exceeds both bounded axes must be divided or reshaped.
+- An apparent L-shaped room may use multiple internal oriented render segments
+    while retaining one logical room ID. The handoff must preserve the exact
+    camera-relative frame, use complete dual pages, and must not invoke a
+    synchronous world-room load.
+- Give adjacent oriented segments a square overlap chamber represented in both
+    maps. This is a render/topology overlap, not a requirement that the entire
+    square be walkable. Author the floor and collision as a coherent route, such
+    as an L whose source leg reaches its bounded-axis camera limit before exposing
+    the destination leg. Switch on a complete shared boundary frame where both
+    camera policies agree, translating player and camera coordinates by the same
+    segment offset; validate exact equivalence rather than snapping the player.
+- Align the authored route with the destination's first-scroll boundary. Render
+    that source boundary frame before scheduling the handoff, so continued input
+    scrolls the destination on the next frame without a camera or player jump.
+    The engine cannot manufacture seamless semantics for incompatible maps.
+- Horizontal rooms use stride 168 and two stacked 176-row pages:
+    - Page A: `0x1500-0x887F`.
+    - Page B: `0x8880-0xFBFF`.
+    - Each row is an 84-byte (336-pixel) primary X ring plus an 84-byte mirror.
+    - Maximum room height is 11 tiles. Normal X movement streams one mirrored
+      incoming tile column into the hidden page.
+    - Packed tile cache is `0xFC00-0xFE3F`. Precise per-page backgrounds use
+      HUD-hidden columns 80-164, allowing 17 depth parts per page.
+- Vertical rooms use stride 256, 256 natural-wrap rows, and two dynamically
+        planned 80-88-byte pages:
+        - `retro_pageflip_plan_vertical_room()` computes page columns, managed
+            cache, declared tile/scratch demand, and free bytes from room metadata.
+        - An 18-20-tile room uses pages at columns 96 and 176 and has 21,504
+            managed cache bytes below the HUD. The current 3,296-byte manifest leaves
+            18,208 bytes free, plus 512 HUD-hidden bytes reported separately.
+        - Maximum room width is 22 tiles. Its pages occupy columns 80-167 and
+            168-255, leaving 17,920 managed bytes before asset allocation.
+        - Each extra 16-pixel column on both pages costs 2,048 total address bytes.
+    - Normal Y movement streams one incoming tile row into the hidden page.
+- Rows 0-31 remain the fixed 320-pixel HUD; Line Compare restarts display
+    addressing at zero. Keep true-black padding around undersized room axes.
+- Sprite background addresses and visibility flags are independent per page.
+- A large teleport may rebuild the hidden page after invalidating that page's
+    sprite backgrounds. Normal scrolling must never rebuild the full viewport,
+    move a VRAM rectangle, or rebase resident tile data.
+- A topology-changing room load never blanks or clears the active aperture
+    after startup. Snapshot the displayed playfield and HUD into a complete
+    zero-pan bridge frame, materializing any nonzero Pel Pan, and present it at
+    VBlank. Build destination Page A while the bridge owns scanout, present the
+    complete page with its stride, split, and Pel Pan, then build hidden Page B.
+    If no bridge is safe for the displayed page, defer the transition. Bridge
+    storage must avoid source scanout, the HUD, every destination region written
+    while the bridge owns scanout, tile data, and the planner-reported
+    scratch-shelf `cache_end_row`. It may overlap hidden Page B only when that
+    page is built after complete destination Page A owns scanout.
+- Build orientation-transition Page A from the resident tile cache with one
+    caller-owned Write Mode 1 descriptor batch: packed sources for horizontal
+    pages and stride-256 interleaved sources for vertical pages. Do not stage a
+    full plane-major page image in RAM or toggle VGA mode once per tile. Present
+    only after tiles, HUD, and sprites are complete, then construct hidden Page B.
+- Required steady-state order is hidden-page restore, one tile-edge stream,
+    save all backgrounds, draw in retained depth order, then flip.
 
 ### PARALLAX DEMO - Verified Resolution and Guardrails
 

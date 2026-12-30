@@ -28,12 +28,14 @@
 /* ============================================================================
  * STATE TABLES
  * ============================================================================
- * We maintain two 256-bit tables (32 bytes each):
- * - key_state: Current state (1 = pressed, 0 = released)
- * - key_prev:  Previous frame state (for edge detection)
+ * The IRQ handler latches press and release edges until the next frame. This
+ * preserves a complete tap even when it begins and ends between frame polls.
  */
 static volatile uint8_t key_state[32];  /* 256 bits = 32 bytes */
-static uint8_t key_prev[32];            /* Previous frame state */
+static volatile uint8_t key_pressed_pending[32];
+static volatile uint8_t key_released_pending[32];
+static uint8_t key_pressed_frame[32];
+static uint8_t key_released_frame[32];
 static volatile uint8_t last_key;       /* Last pressed key */
 static volatile uint8_t extended_flag;  /* E0 prefix received */
 
@@ -119,10 +121,14 @@ static void __interrupt __far keyboard_handler(void)
             key = scancode & SCANCODE_MASK;
         }
         
-        /* Update key state */
+        /* Update state and retain each physical edge until frame polling. */
         if (scancode & SCANCODE_RELEASE) {
+            if (get_key_bit(key_state, key))
+                set_key_bit(key_released_pending, key);
             clear_key_bit(key_state, key);
         } else {
+            if (!get_key_bit(key_state, key))
+                set_key_bit(key_pressed_pending, key);
             set_key_bit(key_state, key);
             last_key = key;
         }
@@ -145,7 +151,10 @@ void retro_keyboard_init(void)
     /* Clear state tables */
     for (i = 0; i < 32; i++) {
         key_state[i] = 0;
-        key_prev[i] = 0;
+        key_pressed_pending[i] = 0;
+        key_released_pending[i] = 0;
+        key_pressed_frame[i] = 0;
+        key_released_frame[i] = 0;
     }
     last_key = 0;
     extended_flag = 0;
@@ -179,11 +188,15 @@ void retro_keyboard_shutdown(void)
 void retro_keyboard_update(void)
 {
     int i;
-    
-    /* Copy current state to previous state for edge detection */
+
+    _disable();
     for (i = 0; i < 32; i++) {
-        key_prev[i] = key_state[i];
+        key_pressed_frame[i] = key_pressed_pending[i];
+        key_released_frame[i] = key_released_pending[i];
+        key_pressed_pending[i] = 0;
+        key_released_pending[i] = 0;
     }
+    _enable();
 }
 
 int retro_key_down(uint8_t scancode)
@@ -193,24 +206,29 @@ int retro_key_down(uint8_t scancode)
 
 int retro_key_pressed(uint8_t scancode)
 {
-    /* Pressed this frame = down now AND was not down last frame */
-    return get_key_bit(key_state, scancode) && !get_key_bit(key_prev, scancode);
+    return get_key_bit(key_pressed_frame, scancode);
 }
 
 int retro_key_released(uint8_t scancode)
 {
-    /* Released this frame = not down now AND was down last frame */
-    return !get_key_bit(key_state, scancode) && get_key_bit(key_prev, scancode);
+    return get_key_bit(key_released_frame, scancode);
 }
 
 void retro_keyboard_clear(void)
 {
     int i;
+
+    _disable();
     for (i = 0; i < 32; i++) {
         key_state[i] = 0;
-        key_prev[i] = 0;
+        key_pressed_pending[i] = 0;
+        key_released_pending[i] = 0;
+        key_pressed_frame[i] = 0;
+        key_released_frame[i] = 0;
     }
     last_key = 0;
+    extended_flag = 0;
+    _enable();
 }
 
 uint8_t retro_keyboard_last_key(void)

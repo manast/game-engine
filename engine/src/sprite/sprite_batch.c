@@ -16,6 +16,11 @@
 #include <retro/modex_sprite_blit.h>
 #include <string.h>
 
+#ifdef __WATCOMC__
+extern uint16_t modex_cpu_is_386(void);
+#pragma aux modex_cpu_is_386 parm caller [] value [ax] modify [cx]
+#endif
+
 /*============================================================================
  * TEMPORARY DESCRIPTOR ARRAYS
  *
@@ -35,6 +40,7 @@ static retro_batch_bg_desc_t g_precise_restore_descs[MAX_BATCH_DESC];
 static retro_batch_bg_desc_t g_precise_save_descs[MAX_BATCH_DESC];
 static retro_batch_bg_ram_desc_t g_ram_restore_descs[MAX_BATCH_DESC];
 static retro_batch_bg_ram_desc_t g_ram_save_descs[MAX_BATCH_DESC];
+static uint8_t g_cpu_386;
 
 /* The RAM and VRAM background lists are phase-local and never live together. */
 #define RAM_VRAM_RESTORE_DESCS \
@@ -61,6 +67,10 @@ void retro_sprite_batch_init(retro_sprite_batch_t *batch,
     batch->ram_entries = NULL;
     batch->ram_count = 0;
     batch->ram_capacity = 0;
+
+#ifdef __WATCOMC__
+    g_cpu_386 = (uint8_t)modex_cpu_is_386();
+#endif
 }
 
 /*============================================================================
@@ -971,9 +981,23 @@ static void execute_save_draw_mode(retro_sprite_batch_t *batch,
             opaque_draw_count, stride, stride, stride);
     }
 
-    /* Unified plane loop: color0_precise + RAM sprites */
-    if (execute_draw && (color0_precise_count > 0 || ram_draw_count > 0 ||
-                         ram_opaque_draw_count > 0)) {
+    if (execute_draw && ram_draw_count > 0 &&
+        color0_precise_count == 0 && ram_opaque_draw_count == 0) {
+#ifdef __WATCOMC__
+        if (g_cpu_386) {
+            modex_batch_draw_color0_ram_clipped_386(
+                (retro_batch_draw_ram_precise_desc_t __far *)g_ram_draw_descs,
+                ram_draw_count, stride, 16);
+        } else
+#endif
+        {
+            modex_batch_draw_color0_ram_clipped(
+                (retro_batch_draw_ram_precise_desc_t __far *)g_ram_draw_descs,
+                ram_draw_count, stride, 16);
+        }
+    } else if (execute_draw &&
+               (color0_precise_count > 0 || ram_draw_count > 0 ||
+                ram_opaque_draw_count > 0)) {
         uint8_t plane;
         for (plane = 0; plane < 4; plane++) {
             modex_set_plane_read_write(plane);

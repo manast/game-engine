@@ -185,9 +185,9 @@ void retro_keyboard_init(void);
 void retro_keyboard_shutdown(void);
 
 /*
- * Update keyboard state.
- * Call once per frame BEFORE checking key states.
- * This updates the "just pressed" and "just released" edge detection.
+ * Publish keyboard edges latched by the interrupt handler.
+ * Call once per frame BEFORE checking key states. Presses and releases that
+ * occur entirely between frames are retained until this call.
  */
 void retro_keyboard_update(void);
 

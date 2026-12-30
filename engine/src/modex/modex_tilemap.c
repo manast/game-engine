@@ -4,6 +4,7 @@
 
 #include "retro/modex_tilemap.h"
 #include "retro/modex_blit.h"
+#include "retro/modex_sprite_blit.h"
 #include "retro/pageflip.h"
 #include "retro/vga.h"
 #include <conio.h>
@@ -38,6 +39,25 @@ static uint16_t resolve_tile_source(const retro_modex_tilemap_t *tm,
     return tm->tile_cache_addr + tile_index * tm->tile_stride;
 }
 
+static int16_t calculate_max_scroll(uint16_t map_tiles,
+                                    uint8_t tile_size,
+                                    uint16_t screen_size)
+{
+    int32_t maximum = (int32_t)map_tiles * tile_size - screen_size;
+
+    if (maximum <= 0) return 0;
+    if (maximum > 32767L) return 32767;
+    return (int16_t)maximum;
+}
+
+static int floor_tile_index(int16_t pixel, uint8_t tile_size)
+{
+    int32_t value = pixel;
+
+    if (value >= 0) return (int)(value / tile_size);
+    return -(int)((-value + tile_size - 1) / tile_size);
+}
+
 void retro_modex_tilemap_init(retro_modex_tilemap_t *tm,
                                const retro_modex_tilemap_config_t *config)
 {
@@ -56,6 +76,7 @@ void retro_modex_tilemap_init(retro_modex_tilemap_t *tm,
     tm->buffer_pixel_rows = config->buffer_pixel_rows;
     tm->vram_row_offset = config->vram_row_offset;
     tm->map_data = config->map_data;
+    tm->padding_tile = 0;
     
     /* Initialize scroll to origin */
     tm->scroll_x = 0;
@@ -72,8 +93,10 @@ void retro_modex_tilemap_init(retro_modex_tilemap_t *tm,
     tm->prev_bottom_tile = (config->screen_height / config->tile_size);
     
     /* Calculate max scroll */
-    tm->max_scroll_x = (config->map_width - (config->screen_width / config->tile_size)) * config->tile_size;
-    tm->max_scroll_y = (config->map_height * config->tile_size) - config->screen_height;
+    tm->max_scroll_x = calculate_max_scroll(
+        config->map_width, config->tile_size, config->screen_width);
+    tm->max_scroll_y = calculate_max_scroll(
+        config->map_height, config->tile_size, config->screen_height);
     
     /* Initialize hardware scroll values */
     tm->hw_start_addr = 0;
@@ -223,13 +246,21 @@ static void draw_row_internal(retro_modex_tilemap_t *tm, int map_row,
     
     /* Batch the complete row so VGA write mode is configured only once. */
     if (tm->screen_stride >= 256) {
-        if (no_mode) {
-            modex_blit_row_interleaved_no_mode(dest_primary,
-                                               s_row_tile_offsets,
-                                               num_tiles, tm->screen_stride);
-        } else {
-            modex_blit_row_interleaved(dest_primary, s_row_tile_offsets,
-                                       num_tiles, tm->screen_stride);
+        if (!no_mode) {
+            modex_set_write_mode_1();
+        }
+        for (x = 0; x < num_tiles; x++) {
+            uint16_t dest = dest_primary + (uint16_t)x * 4;
+            modex_blit_tile_interleaved_no_mode(
+                dest, s_row_tile_offsets[x], tm->screen_stride);
+            if (tm->primary_bytes < tm->screen_stride) {
+                modex_blit_tile_interleaved_no_mode(
+                    dest + tm->primary_bytes,
+                    s_row_tile_offsets[x], tm->screen_stride);
+            }
+        }
+        if (!no_mode) {
+            modex_restore_write_mode_0();
         }
     } else {
         modex_blit_row(dest_primary, s_row_tile_offsets, num_tiles, tm->screen_stride);
@@ -238,16 +269,7 @@ static void draw_row_internal(retro_modex_tilemap_t *tm, int map_row,
     /* Draw to horizontal mirror region only if configured (horizontal scroll mode) */
     if (tm->primary_bytes < tm->screen_stride) {
         dest_mirror = dest_primary + tm->primary_bytes;
-        if (tm->screen_stride >= 256) {
-            if (no_mode) {
-                modex_blit_row_interleaved_no_mode(dest_mirror,
-                                                   s_row_tile_offsets,
-                                                   num_tiles, tm->screen_stride);
-            } else {
-                modex_blit_row_interleaved(dest_mirror, s_row_tile_offsets,
-                                           num_tiles, tm->screen_stride);
-            }
-        } else {
+        if (tm->screen_stride < 256) {
             modex_blit_row(dest_mirror, s_row_tile_offsets, num_tiles, tm->screen_stride);
         }
     }
@@ -445,6 +467,22 @@ void retro_modex_tilemap_set_scroll(retro_modex_tilemap_t *tm,
         tm->hw_pel_pan = buf_pixel_x & 3;
         tm->hw_start_addr = ((buf_pixel_y + tm->vram_row_offset) * tm->screen_stride) + byte_x;
     }
+}
+
+void retro_modex_tilemap_set_window_origin(retro_modex_tilemap_t *tm,
+                                            int16_t origin_x,
+                                            int16_t origin_y)
+{
+    if (!tm) return;
+    tm->scroll_x = origin_x;
+    tm->scroll_y = origin_y;
+}
+
+void retro_modex_tilemap_set_padding_tile(retro_modex_tilemap_t *tm,
+                                           uint8_t tile_index)
+{
+    if (!tm) return;
+    tm->padding_tile = tile_index;
 }
 
 void retro_modex_tilemap_set_scroll_fixed(retro_modex_tilemap_t *tm,
@@ -791,10 +829,12 @@ void retro_modex_tilemap_draw_initial_page(retro_modex_tilemap_t *tm,
     bottom_tile = (tm->scroll_y + tm->screen_height) >> 4;
     if (bottom_tile >= tm->map_height) bottom_tile = tm->map_height - 1;
 
-    /* Draw all visible rows to this page */
+    /* Draw all visible rows in one Write Mode 1 session. */
+    modex_set_write_mode_1();
     for (y = top_tile; y <= bottom_tile; y++) {
-        draw_row_internal(tm, y, page_col, 0);
+        draw_row_internal(tm, y, page_col, 1);
     }
+    modex_restore_write_mode_0();
 
     /* Initialize per-page trackers to current state */
     tm->prev_tile_x_page[p] = tm->scroll_x >> 4;
@@ -806,6 +846,154 @@ void retro_modex_tilemap_draw_initial_page(retro_modex_tilemap_t *tm,
     tm->tiles_streamed_page[p] = 0;
     tm->animation_dirty_page[p] = 0;
     tm->animation_page_generation[p] = tm->animation_generation;
+}
+
+uint8_t retro_modex_tilemap_draw_window_region_page(
+    retro_modex_tilemap_t *tm,
+    int page,
+    const struct retro_pageflip_s *pf,
+    int16_t map_tile_x,
+    int16_t map_tile_y,
+    uint16_t dest_x_bytes,
+    uint16_t dest_y_rows,
+    uint8_t tile_columns,
+    uint8_t tile_rows)
+{
+    uint8_t local_row;
+    uint8_t local_col;
+    uint16_t primary_width;
+    uint16_t region_width;
+    uint16_t region_height;
+    uint16_t page_col;
+    uint16_t dest;
+
+    if (!tm || !pf || !tm->map_data ||
+        tm->tile_size != 16 || tm->screen_stride != pf->screen_stride ||
+        pf->buffer_rows == 0 || tile_columns == 0 || tile_rows == 0 ||
+        tile_columns > 32 || tile_rows > 32) {
+        return 0;
+    }
+
+    primary_width = tm->primary_bytes;
+    if (primary_width > pf->page_width) primary_width = pf->page_width;
+    region_width = (uint16_t)tile_columns * 4;
+    region_height = (uint16_t)tile_rows * 16;
+    if (dest_x_bytes + region_width > primary_width ||
+        (tm->primary_bytes < tm->screen_stride &&
+         dest_x_bytes + region_width + tm->primary_bytes >
+            pf->page_width) ||
+        dest_y_rows + region_height > pf->buffer_rows) {
+        return 0;
+    }
+
+    page_col = retro_pageflip_get_page_col(
+        (const retro_pageflip_t *)pf, page);
+    if ((uint32_t)page_col +
+            (uint32_t)(pf->vram_row_offset + dest_y_rows +
+                       region_height - 1) * tm->screen_stride +
+            dest_x_bytes + region_width +
+            (tm->primary_bytes < tm->screen_stride ?
+                tm->primary_bytes : 0) > 65536UL) {
+        return 0;
+    }
+    dest = page_col + dest_x_bytes +
+        (uint16_t)(pf->vram_row_offset + dest_y_rows) * tm->screen_stride;
+
+    if (tile_columns == 1) {
+        for (local_row = 0; local_row < tile_rows; local_row++) {
+            int map_row = map_tile_y + local_row;
+            uint8_t tile_idx = tm->padding_tile;
+
+            if (map_row >= 0 && map_row < tm->map_height &&
+                map_tile_x >= 0 && map_tile_x < tm->map_width) {
+                tile_idx = tm->map_data[map_row * tm->map_width +
+                                        map_tile_x];
+            }
+            s_col_tile_offsets[local_row] =
+                resolve_tile_source(tm, tile_idx);
+        }
+        if (tm->screen_stride >= 256) {
+            modex_blit_column_interleaved(dest, s_col_tile_offsets,
+                                          tile_rows, tm->screen_stride);
+        } else {
+            modex_blit_column(dest, s_col_tile_offsets,
+                              tile_rows, tm->screen_stride);
+        }
+        if (tm->primary_bytes < tm->screen_stride) {
+            modex_blit_column(dest + tm->primary_bytes,
+                              s_col_tile_offsets,
+                              tile_rows, tm->screen_stride);
+        }
+        return 1;
+    }
+
+    for (local_row = 0; local_row < tile_rows; local_row++) {
+        int map_row = map_tile_y + local_row;
+
+        for (local_col = 0; local_col < tile_columns; local_col++) {
+            int map_col = map_tile_x + local_col;
+            uint8_t tile_idx = tm->padding_tile;
+
+            if (map_row >= 0 && map_row < tm->map_height &&
+                map_col >= 0 && map_col < tm->map_width) {
+                tile_idx = tm->map_data[map_row * tm->map_width + map_col];
+            }
+            s_row_tile_offsets[local_col] =
+                resolve_tile_source(tm, tile_idx);
+        }
+
+        if (tm->screen_stride >= 256) {
+            modex_blit_row_interleaved(dest, s_row_tile_offsets,
+                                       tile_columns, tm->screen_stride);
+        } else {
+            modex_blit_row(dest, s_row_tile_offsets,
+                           tile_columns, tm->screen_stride);
+        }
+        if (tm->primary_bytes < tm->screen_stride) {
+            modex_blit_row(dest + tm->primary_bytes,
+                           s_row_tile_offsets,
+                           tile_columns, tm->screen_stride);
+        }
+        dest += (uint16_t)tm->tile_size * tm->screen_stride;
+    }
+
+    return 1;
+}
+
+uint8_t retro_modex_tilemap_draw_window_page(
+    retro_modex_tilemap_t *tm,
+    int page,
+    const struct retro_pageflip_s *pf,
+    uint16_t inset_x_bytes,
+    uint16_t inset_y_rows)
+{
+    int top_tile;
+    int left_tile;
+    int tile_columns;
+    int tile_rows;
+
+    if (!tm || !pf || !tm->map_data || tm->screen_stride >= 256 ||
+        tm->tile_size != 16 || tm->screen_stride != pf->screen_stride ||
+        pf->buffer_rows == 0) {
+        return 0;
+    }
+
+    left_tile = floor_tile_index(tm->scroll_x, tm->tile_size);
+    top_tile = floor_tile_index(tm->scroll_y, tm->tile_size);
+    tile_columns = (tm->screen_width + tm->tile_size - 1) / tm->tile_size + 1;
+    tile_rows = (tm->screen_height + tm->tile_size - 1) / tm->tile_size + 1;
+    if (tile_columns > 32 || tile_rows > 32 ||
+        inset_x_bytes + (uint16_t)(tile_columns * 4) > pf->page_width ||
+        inset_y_rows + (uint16_t)(tile_rows * 16) > pf->buffer_rows ||
+        retro_pageflip_get_page_col((const retro_pageflip_t *)pf, page) +
+            pf->page_width > pf->screen_stride) {
+        return 0;
+    }
+
+    return retro_modex_tilemap_draw_window_region_page(
+        tm, page, pf, (int16_t)left_tile, (int16_t)top_tile,
+        inset_x_bytes, inset_y_rows,
+        (uint8_t)tile_columns, (uint8_t)tile_rows);
 }
 
 static void stream_tiles_page_mode(retro_modex_tilemap_t *tm,

@@ -44,6 +44,7 @@ extern "C" {
 #pragma aux modex_blit_tile_interleaved_no_mode parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_blit_row_interleaved_no_mode parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_blit_column_interleaved_no_mode parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_batch_copy_tiles_packed_no_mode parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_copy_tiles_interleaved_no_mode parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_redraw_tiles parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_redraw_tiles_quad parm caller [] modify [ax bx cx dx si di es ds]
@@ -174,6 +175,12 @@ typedef struct {
     uint16_t dest_vram;
     uint16_t src_vram;
 } modex_tile_copy_desc_t;
+
+/* Copy scattered tiles from a packed VRAM cache in one caller-owned session. */
+void modex_batch_copy_tiles_packed_no_mode(
+    const modex_tile_copy_desc_t __far *descriptors,
+    uint16_t count,
+    uint16_t dest_stride);
 
 /*
  * Copy scattered 16x16 tiles from an interleaved VRAM cache.

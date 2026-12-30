@@ -28,6 +28,7 @@ layout.
 | Horizontal platformer | `demos/modex_demo/src/test_tilemap.c` | [Mode X Architecture](MODEX_ARCHITECTURE.md), [Mode X Game Loop](MODEX_GAME_LOOP.md) |
 | Vertical shooter | `demos/modex_demo/src/shmup_demo2.c` | [Mode X Scrolling](MODE_X_SCROLLING.md), [VRAM Cache](VRAM_CACHE.md) |
 | Page-flipped shooter | `demos/modex_demo/src/demo_1942.c` | [Render Pipeline](RENDER_PIPELINE.md), [Sprite Batch](SPRITE_BATCH.md) |
+| Top-down 2.5D RPG | `demos/modex_demo/src/topdown_depth.c` | [Top-Down 2.5D Depth](DEPTH_SCENE.md), [Level System](LEVEL_SYSTEM.md) |
 | Hybrid parallax game | `demos/modex_demo/src/parallax_demo.c` | [Parallax Demo](PARALLAX_DEMO.md), [Band Scroller](MODEX_BAND_SCROLLER.md) |
 | Minimal sprite experiment | `demos/sprite_demo/src/main_minimal.c` | [Sprite Blitting](MODEX_SPRITE_BLITTING.md) |
 
@@ -38,9 +39,10 @@ layout.
 - [Camera System](CAMERA_SYSTEM.md) - follow modes, bounds, shake, and auto-scroll
 - [Collision System](COLLISION_SYSTEM.md) - broad phase, AABB, tiles, and movement response
 - [Entity System](ENTITY_SYSTEM.md) - lifecycle, health, death, and respawn
+- [NPC System](NPC_SYSTEM.md) - fixed-memory behavior, interaction services, and action events
 - [Path System](PATH_SYSTEM.md) - keyframed movement
 - [Spawn System](SPAWN_SYSTEM.md) - camera-triggered enemy spawning
-- [Level System](LEVEL_SYSTEM.md) - goals, completion, and progression
+- [Level System](LEVEL_SYSTEM.md) - goals, room ownership, completion, and progression
 - [Power-up System](POWERUP_SYSTEM.md) - pickups and timed or stacked effects
 
 ### Graphics
@@ -50,6 +52,7 @@ layout.
 - [Sprite Blitting](MODEX_SPRITE_BLITTING.md) - aligned and precise sprite paths
 - [Sprite Cache Architecture](SPRITE_CACHE_ARCHITECTURE.md) - plane-zero cache organization
 - [Sprite Batch](SPRITE_BATCH.md) - batched restore, save, and draw operations
+- [Top-Down 2.5D Depth](DEPTH_SCENE.md) - persistent painter order and RPG rooms
 - [Composite Actor System](COMPOSITE_ACTOR_SYSTEM.md) - multi-part actors and animation
 - [VRAM Assets](VRAM_ASSETS.md) - sheets, allocation, and level ownership
 - [VRAM Cache](VRAM_CACHE.md) - packed and strided allocators
@@ -90,6 +93,7 @@ layout.
 | `./build.sh shmup2` | `build/bin/shmup2.exe` | Vertical scrolling architecture |
 | `./build.sh pageflip` | `build/bin/pageflip.exe` | Page-flip ownership and rendering |
 | `./build.sh demo1942` | `build/bin/demo1942.exe` | Complete page-flipped shooter slice |
+| `./build.sh rpg` | `build/bin/rpgdepth.exe` | Top-down depth, room transitions, and occlusion |
 | `./build.sh parallax` | `build/bin/parallax.exe` | Hybrid page flip, split bands, and HUD |
 | `./build.sh bench` | `build/bin/batchbm.exe` | Sprite-batch validation and timing |
 

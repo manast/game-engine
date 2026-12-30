@@ -1700,7 +1700,6 @@ static void init_audio(void)
     uint16_t lfsr = 0xACE1;
 
     memset(&config, 0, sizeof(config));
-    config.backend = MOD_BACKEND_SB;
     config.mix_freq = MOD_QUALITY_AUTO;
     config.master_volume = 48;
     config.interpolation = 1;

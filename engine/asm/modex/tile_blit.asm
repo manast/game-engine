@@ -84,6 +84,8 @@ GLOBAL _modex_blit_row_interleaved_no_mode
 GLOBAL modex_blit_row_interleaved_no_mode_
 GLOBAL _modex_blit_column_interleaved_no_mode
 GLOBAL modex_blit_column_interleaved_no_mode_
+GLOBAL _modex_batch_copy_tiles_packed_no_mode
+GLOBAL modex_batch_copy_tiles_packed_no_mode_
 GLOBAL _modex_batch_copy_tiles_interleaved_no_mode
 GLOBAL modex_batch_copy_tiles_interleaved_no_mode_
 GLOBAL _modex_band_shift_batch
@@ -676,6 +678,66 @@ _modex_blit_tile_interleaved_no_mode:
     pop si
     pop es
     pop ds
+    pop bp
+    retf
+
+
+; ============================================================================
+; void modex_batch_copy_tiles_packed_no_mode(
+;     const modex_tile_copy_desc_t __far *descriptors,
+;     uint16_t count,
+;     uint16_t dest_stride)
+;
+; Descriptor: [dest_vram:2][src_vram:2]
+; PRE-CONDITION: Write Mode 1 active, all planes enabled.
+; Packed source rows are contiguous; destination rows use dest_stride.
+; ============================================================================
+modex_batch_copy_tiles_packed_no_mode_:
+_modex_batch_copy_tiles_packed_no_mode:
+    push bp
+    mov bp, sp
+    sub sp, 2                   ; [bp-2] = descriptor segment
+    push ds
+    push es
+    push si
+    push di
+    push bx
+    push cx
+    push dx
+
+    mov cx, [bp+10]
+    test cx, cx
+    jz .packed_scatter_done
+
+    lds bx, [bp+6]              ; DS:BX = descriptor cursor
+    mov [bp-2], ds
+    mov dx, [bp+12]
+    sub dx, 4                   ; DX = destination stride adjustment
+
+    mov ax, 0xA000
+    mov es, ax
+
+.packed_scatter_loop:
+    mov di, [bx]
+    mov si, [bx+2]
+    add bx, 4
+
+    mov ds, ax
+    COPY_TILE_16_ROWS dx
+    mov ds, [bp-2]
+
+    dec cx
+    jnz near .packed_scatter_loop
+
+.packed_scatter_done:
+    pop dx
+    pop cx
+    pop bx
+    pop di
+    pop si
+    pop es
+    pop ds
+    mov sp, bp
     pop bp
     retf
 

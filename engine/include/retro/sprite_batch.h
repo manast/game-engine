@@ -567,6 +567,27 @@ void modex_batch_save_bg_ram(
     uint16_t count,
     uint16_t screen_stride);
 
+/** Save one aligned rectangular Mode X background into plane-major RAM. */
+void modex_save_bg_ram_rect(uint16_t screen_vram,
+                            uint8_t __far *scratch_ram,
+                            uint16_t row_bytes,
+                            uint16_t rows,
+                            uint16_t screen_stride);
+
+/** Restore one aligned rectangular Mode X background from plane-major RAM. */
+void modex_restore_bg_ram_rect(uint16_t screen_vram,
+                               uint8_t __far *scratch_ram,
+                               uint16_t row_bytes,
+                               uint16_t rows,
+                               uint16_t screen_stride);
+
+/** Fill one aligned Mode X rectangle; one write updates all four planes. */
+void modex_fill_rect_bytes(uint16_t screen_vram,
+                           uint16_t row_bytes,
+                           uint16_t rows,
+                           uint16_t screen_stride,
+                           uint8_t color);
+
 /**
  * Restore then save row-counted VRAM backgrounds in the caller's Write Mode 1
  * session. Screen and scratch use the same stride.
@@ -871,6 +892,9 @@ uint16_t sprite_encode_masked(const uint8_t __far *src,
 #pragma aux modex_batch_draw_opaque_ram_one_plane parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_restore_bg_ram parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_save_bg_ram parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_save_bg_ram_rect parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_restore_bg_ram_rect parm caller [] modify [ax bx cx dx si di es ds]
+#pragma aux modex_fill_rect_bytes parm caller [] modify [ax bx cx dx si di es]
 #pragma aux modex_batch_draw_rle_ram parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_draw_masked_ram parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_restore_save_bg parm caller [] modify [ax bx cx dx si di es ds]

@@ -16,6 +16,7 @@ its frame order and VRAM ownership intact while replacing one system at a time.
 | Vertical single-page shooter | `./build.sh shmup2` -> `shmup2.exe` | [shmup2](../demos/modex_demo/src/shmup_demo2.c) | 256-byte stride, natural 64 KB wrap, interleaved cache columns |
 | Page-flipped shooter | `./build.sh pageflip` -> `pageflip.exe` | [page-flip shooter](../demos/modex_demo/src/shmup_pageflip.c) | Hidden-page tile streaming and independent per-page sprite state |
 | Complete action slice | `./build.sh demo1942` -> `demo1942.exe` | [1942 demo](../demos/modex_demo/src/demo_1942.c) | Page-flip pipeline, cache ownership, collision, power-ups, SFX |
+| Top-down 2.5D RPG | `./build.sh rpg` -> `rpgdepth.exe` | [top-down depth demo](../demos/modex_demo/src/topdown_depth.c) | Feet-based painter order, level-owned rooms, NPC behavior/service tour, page state |
 | Hybrid parallax game | `./build.sh parallax` -> `parallax.exe` | [parallax demo](../demos/modex_demo/src/parallax_demo.c) | Upper page flip, fixed Line Compare region, band update during retrace |
 
 `retro_modex_init()` gives the starter its standard two-page 80-byte-stride
@@ -51,6 +52,7 @@ small test harness. Real-time games should use `retro_keyboard_init()`, one
 | Vertical shooter integration | [shmup2](../demos/modex_demo/src/shmup_demo2.c) | [Collision](COLLISION_SYSTEM.md), [Spawn](SPAWN_SYSTEM.md) |
 | Paths | `./build.sh pathtest` -> `pathtst.exe` | [Path System](PATH_SYSTEM.md) |
 | Page-aware bullets and enemies | [1942 demo](../demos/modex_demo/src/demo_1942.c) | [Render Pipeline](RENDER_PIPELINE.md), [Sprite Batch](SPRITE_BATCH.md) |
+| RPG rooms, Y occlusion, and NPC services | [top-down depth demo](../demos/modex_demo/src/topdown_depth.c) | [Top-Down 2.5D Depth](DEPTH_SCENE.md), [NPC System](NPC_SYSTEM.md), [Level System](LEVEL_SYSTEM.md) |
 | Power-ups and shooter collision | [1942 demo](../demos/modex_demo/src/demo_1942.c) | [Power-up System](POWERUP_SYSTEM.md) |
 | Fixed HUD and lower parallax bands | [parallax demo](../demos/modex_demo/src/parallax_demo.c) | [Parallax Demo](PARALLAX_DEMO.md), [Band Scroller](MODEX_BAND_SCROLLER.md) |
 

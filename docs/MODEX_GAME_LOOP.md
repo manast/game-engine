@@ -10,6 +10,7 @@ the game's VRAM layout and preserve its order:
 | Standard page flip | Finish the built-in hidden page, then present it | `demos/starter_game/src/main.c` |
 | Single-page scrolling | Apply scroll in VBlank, then update off-screen data and race the raster | `demos/modex_demo/src/test_tilemap.c` |
 | Explicit page-aware rendering | Restore, stream, save, and draw one hidden page before presenting it | `demos/modex_demo/src/demo_1942.c` |
+| Oriented RPG page flip | Stream one primary-axis edge into the hidden room page, redraw depth sprites, then present | `demos/modex_demo/src/topdown_depth.c` |
 | Hybrid page and split | Present the hidden upper page, then update fixed lower bands in the same retrace | `demos/modex_demo/src/parallax_demo.c` |
 
 VBlank is the synchronization point for display start, Pel Pan, and page
@@ -152,6 +153,40 @@ The generic `retro_render_pipeline_end_frame()` implements that invariant for
 callback-driven page-flipped sprites. The production demos also use the lower
 level page, tilemap, composite, and sprite-batch APIs directly when they need a
 custom layout or fewer register transitions.
+
+## Oriented RPG Page Flip
+
+The top-down RPG chooses its VRAM topology per room:
+
+- Horizontal rooms use two stacked stride-168 pages. Each page row contains a
+   336-pixel primary X ring and an equal mirror.
+- Vertical rooms use two side-by-side 320-352-pixel pages at stride 256. The
+   room definition's computed VRAM plan chooses the narrowest fitting pages and
+   reports the remaining tile/scratch budget. The 256 rows form a natural
+   64 KB Y ring.
+
+The hidden-page frame order is:
+
+1. Compare the hidden page's coarse primary-axis tile with the camera.
+2. If the delta is one tile, build the depth batch and restore old sprite
+    backgrounds.
+3. Stream exactly one incoming mirrored column or one incoming row.
+4. Save all new backgrounds and draw all depth parts in retained order.
+5. Present the completed page with the translated ring scroll.
+
+A teleport larger than one tile invalidates that hidden page's sprite
+backgrounds and rebuilds only its currently visible ring cells. This is a
+recovery path, not normal scrolling. Ordinary primary-axis movement must never
+move a VRAM rectangle or redraw the full viewport.
+
+Horizontal and vertical rooms reuse the same 64 KB aperture. During a room
+orientation change, present an immutable bridge containing the completed
+playfield and HUD; materialize nonzero Pel Pan into its zero-pan snapshot. If
+the displayed page has no safe bridge region, defer the transition. Build
+destination Page A and the HUD while the bridge owns scanout, present Page A
+with the new stride, split, and Pel Pan, then build hidden Page B. Only initial
+startup blanks output and clears the aperture. Line Compare continues to
+restart the 32-row HUD at address zero.
 
 ## Restore and Draw Order
 

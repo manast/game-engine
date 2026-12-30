@@ -42,6 +42,36 @@ extern "C" {
  *============================================================================*/
 
 #define RETRO_MAX_GOALS_PER_LEVEL  16   /* Maximum goals in a level */
+#define RETRO_LEVEL_NO_ROOM        0xFFu
+
+/*============================================================================
+ * ROOM DATA AND LIFECYCLE
+ *============================================================================*/
+
+/*
+ * Static room metadata owned by the game. The content pointer may reference
+ * any game-specific immutable room data, such as tilemaps, depth objects,
+ * triggers, encounters, and asset manifests.
+ */
+typedef struct {
+    uint8_t id;
+    int16_t world_x;
+    int16_t world_y;
+    uint16_t world_width;
+    uint16_t world_height;
+    int16_t spawn_x;
+    int16_t spawn_y;
+    const void *content;
+} retro_level_room_t;
+
+/* Return non-zero when the room loaded successfully. */
+typedef int (*retro_level_room_load_fn)(uint8_t level_id,
+                                        const retro_level_room_t *room,
+                                        void *user_data);
+
+typedef void (*retro_level_room_unload_fn)(uint8_t level_id,
+                                           const retro_level_room_t *room,
+                                           void *user_data);
 
 /*============================================================================
  * GOAL TYPES
@@ -171,6 +201,15 @@ typedef struct {
     /* Flags */
     uint8_t just_completed;         /* Set for one frame when level completes */
     uint8_t just_failed;            /* Set for one frame when level fails */
+
+    /* Optional room lifecycle */
+    const retro_level_room_t *rooms;
+    uint8_t room_count;
+    uint8_t current_room_index;
+    uint8_t room_transitioning;
+    retro_level_room_load_fn on_room_load;
+    retro_level_room_unload_fn on_room_unload;
+    void *room_user_data;
 } retro_level_t;
 
 /*============================================================================
@@ -334,6 +373,36 @@ void retro_level_set_complete_callback(retro_level_t *level,
                                        retro_level_complete_fn callback);
 void retro_level_set_goal_callback(retro_level_t *level,
                                    retro_goal_complete_fn callback);
+
+/*============================================================================
+ * ROOM MANAGEMENT
+ *============================================================================*/
+
+/*
+ * Attach caller-owned room definitions and lifecycle callbacks to a level.
+ * A room transition is synchronous: unload and load finish before this call
+ * returns, making it a safe boundary for asset upload and page rebuilding.
+ */
+void retro_level_set_rooms(retro_level_t *level,
+                           const retro_level_room_t *rooms,
+                           uint8_t room_count,
+                           retro_level_room_load_fn load_callback,
+                           retro_level_room_unload_fn unload_callback,
+                           void *user_data);
+
+/* Enter a room by ID. Returns non-zero on success. */
+int retro_level_enter_room(retro_level_t *level, uint8_t room_id);
+
+/* Unload the current room, if any. */
+void retro_level_leave_room(retro_level_t *level);
+
+const retro_level_room_t *retro_level_find_room(
+    const retro_level_t *level, uint8_t room_id);
+
+const retro_level_room_t *retro_level_get_current_room(
+    const retro_level_t *level);
+
+int retro_level_is_room_transitioning(const retro_level_t *level);
 
 /*============================================================================
  * LEVEL CONTROL
