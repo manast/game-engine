@@ -212,10 +212,9 @@ retro_mod_shutdown();
 Recommended initialization sequence for a game:
 
 ```c
-retro_game_state_t state;
-
-/* 1. Game engine (sets up Mode X and keyboard INT 9h) */
-retro_game_init_default(RETRO_GAME_SCROLL_VERTICAL, &state);
+/* 1. Mode X, then keyboard INT 9h */
+retro_modex_init(MODEX_HEIGHT_200, NULL);
+retro_keyboard_init();
 
 /* 2. Music (hooks PIT INT 08h) */
 retro_rad_init(0);
@@ -253,8 +252,9 @@ retro_rad_shutdown();
 retro_sfx_stop_all();
 retro_mod_shutdown();
 
-/* Game engine last (restores text mode, keyboard) */
-retro_game_shutdown();
+/* Keyboard and text mode last */
+retro_keyboard_shutdown();
+retro_modex_shutdown();
 ```
 
 ## SFX System Details

@@ -79,8 +79,8 @@ Rendering is selected per game. No one architecture is mandatory.
 | Architecture | Good fit | Reference |
 |--------------|----------|-----------|
 | Static two-page Mode X | Puzzle, board, and simple arcade games | [starter main](demos/starter_game/src/main.c) |
-| Single-page horizontal scroll | Platformers and metroidvanias | [tilemap test](demos/modex_demo/src/test_tilemap.c) |
-| Single-page vertical scroll | Shoot 'em ups with a large interleaved cache | [shmup2](demos/modex_demo/src/shmup_demo2.c) |
+| Single-page horizontal scroll | Platformers and metroidvanias | [tilemap scroll](demos/modex_demo/src/test_tilemap_scroll.c) |
+| Single-page vertical scroll | Shoot 'em ups with a large interleaved cache | `shmup_demo2.c` (`archive/legacy-demos` branch) |
 | Full page flip | Dense action and overlapping actors | [1942 demo](demos/modex_demo/src/demo_1942.c) |
 | Full page flip with retained depth | Top-down RPGs and 2.5D rooms | [top-down depth demo](demos/modex_demo/src/topdown_depth.c) |
 | Hybrid page flip and split | Parallax playfields with a fixed HUD | [parallax demo](demos/modex_demo/src/parallax_demo.c) |
@@ -126,7 +126,7 @@ reusable one-to-four-band API.
 ```bash
 ./build.sh engine      # engine library
 ./build.sh starter     # minimal page-flipped game
-./build.sh shmup2      # vertical single-page reference
+./build.sh pageflip    # page-flipped vertical shooter
 ./build.sh pageflip    # page-flip shooter reference
 ./build.sh demo1942    # complete shooter slice
 ./build.sh rpg         # top-down 2.5D depth and room reference

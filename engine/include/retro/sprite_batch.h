@@ -642,20 +642,6 @@ void modex_batch_restore_save_bg_no_mode(retro_batch_bg_desc_t __far *restore_de
                                           uint16_t screen_stride,
                                           uint16_t scratch_stride);
 
-/**
- * Restore and save one contiguous, aligned 80x16 background span.
- *
- * The scratch buffer uses 20 bytes per row. This is the fast path for five
- * horizontally adjacent 16x16 parts; use the descriptor batch when the span
- * is clipped or wraps in VRAM.
- */
-void modex_restore_save_bg_80x16(uint16_t restore_screen,
-                                  uint16_t restore_scratch,
-                                  uint16_t save_screen,
-                                  uint16_t save_scratch,
-                                  uint16_t screen_stride,
-                                  uint16_t scratch_stride);
-
 /** Restore one contiguous, aligned 80x16 background span. */
 void modex_restore_bg_80x16(uint16_t screen,
                              uint16_t scratch,
@@ -696,21 +682,6 @@ void modex_batch_restore_save_bg_latch5_no_mode(retro_batch_bg_desc_t __far *res
                                                  retro_batch_bg_desc_t __far *save_descs,
                                                  uint16_t save_count,
                                                  uint16_t stride);
-
-/**
- * Draw all sprites for all 4 planes with minimal Map Mask switches.
- * Only 5 Map Mask writes total (one per plane + restore), vs 8 with
- * separate per-plane calls.
- *
- * @param descriptors   Far pointer to array of draw descriptors
- * @param count         Number of sprites
- * @param dest_stride   Screen stride
- * @param src_stride    Sprite cache stride
- */
-void modex_batch_draw_all_planes(retro_batch_draw_desc_t __far *descriptors,
-                                  uint16_t count,
-                                  uint16_t dest_stride,
-                                  uint16_t src_stride);
 
 /** Draw separate masked and opaque lists in one four-plane pass. */
 void modex_batch_draw_mixed_all_planes(
@@ -798,104 +769,8 @@ void modex_batch_draw_opaque_ram_one_plane(
     uint16_t src_stride,
     uint16_t plane);
 
-/**
- * Descriptor for RLE sprite drawing.
- * 6 bytes per sprite.
- */
-typedef struct {
-    uint16_t dest_vram;         /**< Destination VRAM offset */
-    uint8_t __far *src_rle;     /**< Far pointer to RLE sprite data */
-} retro_batch_draw_rle_desc_t;
-
-/**
- * Descriptor for MASKED sprite drawing (same layout as RLE).
- * 6 bytes per sprite.
- */
-typedef struct {
-    uint16_t dest_vram;         /**< Destination VRAM offset */
-    uint8_t __far *src_masked;  /**< Far pointer to MASKED sprite data (288 bytes) */
-} retro_batch_draw_masked_desc_t;
-
-/**
- * Batch draw RLE-encoded sprites from RAM.
- *
- * RLE format per row: [16-bit mask][visible pixels only]
- * - Bit N of mask = 1 means pixel N is visible
- * - Only visible pixels are stored after mask
- *
- * Benefits:
- * - Skips transparent pixels entirely (no VRAM writes)
- * - Variable-length encoding saves memory for sparse sprites
- * - Can batch writes when multiple consecutive pixels visible
- *
- * ALIGNED ONLY: x_offset=0 assumed.
- *
- * @param descriptors   Far pointer to array of RLE draw descriptors
- * @param count         Number of sprites
- * @param dest_stride   Screen stride
- */
-void modex_batch_draw_rle_ram(retro_batch_draw_rle_desc_t __far *descriptors,
-                               uint16_t count,
-                               uint16_t dest_stride);
-
-/**
- * Draw masked sprites from RAM using precomputed plane masks.
- *
- * MASKED FORMAT (288 bytes per sprite):
- *   Bytes 0-31:   16 rows × 2-byte visibility masks
- *   Bytes 32-287: 16 rows × 16 pixels (raw sprite data)
- *
- * Uses jump table dispatch to 16 optimized handlers per plane:
- *   - Pattern 0x0: Skip row entirely (no VRAM access)
- *   - Pattern 0xF: Write all 4 bytes (no transparency tests)
- *   - Other patterns: Minimal per-pixel writes
- *
- * ALIGNED ONLY: x_offset=0 assumed.
- *
- * @param descriptors   Far pointer to array of masked draw descriptors
- * @param count         Number of sprites
- * @param dest_stride   Screen stride
- */
-void modex_batch_draw_masked_ram(retro_batch_draw_masked_desc_t __far *descriptors,
-                                  uint16_t count,
-                                  uint16_t dest_stride);
-
-/**
- * Convert a raw 16×16 sprite to RLE format.
- *
- * Input: 256 bytes (16 rows × 16 pixels)
- * Output: 32-288 bytes depending on transparency
- *
- * @param src       Source sprite data (256 bytes, row-major)
- * @param dst       Destination buffer (must be at least 288 bytes)
- * @param transp    Transparent color index (typically 0)
- * @return          Size of RLE data in bytes
- */
-uint16_t sprite_encode_rle(const uint8_t __far *src,
-                            uint8_t __far *dst,
-                            uint8_t transp);
-
-/**
- * Convert a raw 16×16 sprite to MASKED format.
- *
- * MASKED FORMAT (288 bytes, fixed size):
- *   Bytes 0-31:   16 rows × 2-byte visibility masks
- *   Bytes 32-287: 16 rows × 16 pixels (raw sprite data copied)
- *
- * Unlike RLE, this format has fixed size - better for arrays/allocation.
- *
- * @param src       Source sprite data (256 bytes, row-major)
- * @param dst       Destination buffer (must be exactly 288 bytes)
- * @param transp    Transparent color index (typically 0)
- * @return          Always 288
- */
-uint16_t sprite_encode_masked(const uint8_t __far *src,
-                               uint8_t __far *dst,
-                               uint8_t transp);
-
 /* Watcom pragma aux declarations */
 #ifdef __WATCOMC__
-#pragma aux modex_batch_draw_all_planes parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_draw_mixed_all_planes parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_draw_color0_ram_clipped parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_draw_color0_ram_clipped_386 parm caller [] modify [ax bx cx dx si di es ds]
@@ -906,11 +781,8 @@ uint16_t sprite_encode_masked(const uint8_t __far *src,
 #pragma aux modex_save_bg_ram_rect parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_restore_bg_ram_rect parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_fill_rect_bytes parm caller [] modify [ax bx cx dx si di es]
-#pragma aux modex_batch_draw_rle_ram parm caller [] modify [ax bx cx dx si di es ds]
-#pragma aux modex_batch_draw_masked_ram parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_restore_save_bg parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_restore_save_bg_no_mode parm caller [] modify [ax bx cx dx si di es ds]
-#pragma aux modex_restore_save_bg_80x16 parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_restore_bg_80x16 parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_save_bg_80x16 parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_batch_restore_save_bg_latch5_strided parm caller [] modify [ax bx cx dx si di es ds]

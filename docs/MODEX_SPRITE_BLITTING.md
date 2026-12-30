@@ -102,13 +102,9 @@ The VGA has **independent** read and write plane controls:
 Use these for sprites constrained to 4-pixel X boundaries:
 
 ```c
-/* Setup - call ONCE before batch operations */
-void modex_set_write_mode_1(void);
-void modex_restore_write_mode_0(void);
-
-/* Background operations - use between set/restore */
-void modex_latch_save_4x16(uint16_t screen, uint16_t scratch, uint16_t stride);
-void modex_latch_restore_4x16(uint16_t screen, uint16_t scratch, uint16_t stride);
+/* Background operations - each call sets Write Mode 1 and restores Write Mode 0 */
+void modex_save_bg_aligned(uint16_t screen, uint16_t scratch, uint16_t stride);
+void modex_restore_bg_aligned(uint16_t screen, uint16_t scratch, uint16_t stride);
 
 /* Sprite blit - fully unrolled, maximum speed */
 void modex_sprite_blit_aligned(uint16_t dest, uint16_t src, uint16_t stride);
@@ -117,21 +113,19 @@ void modex_sprite_blit_aligned(uint16_t dest, uint16_t src, uint16_t stride);
 **Typical Usage Pattern:**
 
 ```c
-/* Phase 1: Batch all background restores */
-modex_set_write_mode_1();
+/* Phase 1: Restore all backgrounds */
 for (i = 0; i < num_sprites; i++) {
     if (sprite[i].has_old_position) {
-        modex_latch_restore_4x16(sprite[i].old_screen, 
+        modex_restore_bg_aligned(sprite[i].old_screen, 
                                   sprite[i].scratch, stride);
     }
 }
 
-/* Phase 2: Batch all background saves */
+/* Phase 2: Save all backgrounds */
 for (i = 0; i < num_sprites; i++) {
-    modex_latch_save_4x16(sprite[i].new_screen,
+    modex_save_bg_aligned(sprite[i].new_screen,
                           sprite[i].scratch, stride);
 }
-modex_restore_write_mode_0();
 
 /* Phase 3: Blit all sprites */
 for (i = 0; i < num_sprites; i++) {
@@ -139,6 +133,9 @@ for (i = 0; i < num_sprites; i++) {
                                sprite[i].sprite_data, stride);
 }
 ```
+
+For more than a few sprites use the [sprite batch](SPRITE_BATCH.md), which shares
+one Write Mode 1 window across all of them.
 
 ### Precise Mode Functions (Any X)
 
@@ -152,8 +149,9 @@ void modex_restore_all_planes(void);
 /* Per-plane operations (call for each plane 0-3) */
 void modex_save_bg_plane(uint16_t screen, uint16_t scratch, uint16_t stride);
 void modex_restore_bg_plane(uint16_t screen, uint16_t scratch, uint16_t stride);
-void modex_sprite_blit_plane(uint16_t dest, uint16_t src, uint16_t stride,
-                              uint16_t x_offset, uint16_t plane);
+void modex_sprite_blit_plane_color0_strided(uint16_t dest, uint16_t src,
+                                            uint16_t dest_stride, uint16_t src_stride,
+                                            uint16_t x_offset, uint16_t plane);
 ```
 
 **Typical Usage Pattern:**
@@ -177,24 +175,13 @@ for (plane = 0; plane < 4; plane++) {
     
     /* Blit sprites */
     for (i = 0; i < num_sprites; i++) {
-        modex_sprite_blit_plane(sprite[i].new_screen,
-                                sprite[i].sprite_data,
-                                stride, sprite[i].x_offset, plane);
+        modex_sprite_blit_plane_color0_strided(sprite[i].new_screen,
+                                               sprite[i].sprite_data,
+                                               stride, stride,
+                                               sprite[i].x_offset, plane);
     }
 }
 modex_restore_all_planes();
-```
-
-### General-Purpose Functions
-
-```c
-/* Works with any X position, handles alignment internally */
-void modex_blit_sprite_16x16(uint16_t dest, uint16_t src,
-                              uint16_t stride, uint16_t x_offset);
-
-/* Compiled sprite format for sparse sprites (>50% transparent) */
-void modex_blit_sprite_compiled(uint16_t dest, const uint8_t __far *sprite,
-                                 uint16_t stride);
 ```
 
 ## Coordinate System
@@ -349,7 +336,9 @@ To mirror a 16-pixel wide sprite horizontally, two transformations are needed:
  * @param src     Sprite data source offset (320-byte interleaved format)
  * @param stride  Screen stride in bytes (typically 80 or 168)
  */
-void modex_sprite_blit_aligned_mirror(uint16_t dest, uint16_t src, uint16_t stride);
+void modex_sprite_blit_aligned_mirror_strided(uint16_t dest, uint16_t src,
+                                              uint16_t dest_stride,
+                                              uint16_t src_stride);
 ```
 
 ### Usage Example
@@ -365,7 +354,7 @@ if (player_facing > 0) {
     modex_sprite_blit_aligned(player_vram, sprite_cache_offset, stride);
 } else {
     /* Mirrored blit for left-facing */
-    modex_sprite_blit_aligned_mirror(player_vram, sprite_cache_offset, stride);
+    modex_sprite_blit_aligned_mirror_strided(player_vram, sprite_cache_offset, stride, 20);
 }
 ```
 
@@ -386,7 +375,7 @@ int retro_anim_player_is_mirrored(const retro_anim_player_t *player);
 **Typical usage:**
 ```c
 if (retro_anim_player_is_mirrored(&player_anim) || player_facing < 0) {
-    modex_sprite_blit_aligned_mirror(vram, frame_offset, stride);
+    modex_sprite_blit_aligned_mirror_strided(vram, frame_offset, stride, 20);
 } else {
     modex_sprite_blit_aligned(vram, frame_offset, stride);
 }
@@ -402,7 +391,7 @@ Mirrored blitting has the same cycle count as normal aligned blitting (~800 cycl
 ### Limitations
 
 - **Aligned mode only:** Mirroring is implemented for 4-pixel aligned sprites
-- **Background save unchanged:** Use the same `modex_latch_save_4x16()` for both normal and mirrored sprites
+- **Background save unchanged:** Use the same `modex_save_bg_aligned()` for both normal and mirrored sprites
 - **Mask not mirrored:** The mask byte applies per-column; for sprites with asymmetric transparency, both directions may need separate masks
 
 ### VRAM Savings Example

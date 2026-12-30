@@ -14,7 +14,7 @@ and the hardware contracts behind them.
 | Understand the engine at a glance | [Architecture](ARCHITECTURE.md) |
 | Pick a working demo as a base | [Demo Guide](DEMO_GUIDE.md) |
 | Convert and load game assets | [VRAM Assets](VRAM_ASSETS.md) and [Test Assets](TEST_ASSETS.md) |
-| Diagnose a rendering problem | [Render Pipeline](RENDER_PIPELINE.md) and [Scanline Pipeline](SCANLINE_PIPELINE.md) |
+| Diagnose a rendering problem | [Mode X Game Loop](MODEX_GAME_LOOP.md) and [Scanline Pipeline](SCANLINE_PIPELINE.md) |
 
 ## Choose a Rendering Architecture
 
@@ -25,12 +25,11 @@ layout.
 
 | Game style | Recommended reference | Supporting documentation |
 |------------|-----------------------|--------------------------|
-| Horizontal platformer | `demos/modex_demo/src/test_tilemap.c` | [Mode X Architecture](MODEX_ARCHITECTURE.md), [Mode X Game Loop](MODEX_GAME_LOOP.md) |
-| Vertical shooter | `demos/modex_demo/src/shmup_demo2.c` | [Mode X Scrolling](MODE_X_SCROLLING.md), [VRAM Cache](VRAM_CACHE.md) |
-| Page-flipped shooter | `demos/modex_demo/src/demo_1942.c` | [Render Pipeline](RENDER_PIPELINE.md), [Sprite Batch](SPRITE_BATCH.md) |
+| Horizontal platformer | `demos/modex_demo/src/test_tilemap_scroll.c` | [Mode X Architecture](MODEX_ARCHITECTURE.md), [Mode X Game Loop](MODEX_GAME_LOOP.md) |
+| Vertical shooter | `shmup_demo2.c` (`archive/legacy-demos` branch) | [Mode X Scrolling](MODE_X_SCROLLING.md), [VRAM Cache](VRAM_CACHE.md) |
+| Page-flipped shooter | `demos/modex_demo/src/demo_1942.c` | [Mode X Game Loop](MODEX_GAME_LOOP.md), [Sprite Batch](SPRITE_BATCH.md) |
 | Top-down 2.5D RPG | `demos/modex_demo/src/topdown_depth.c` | [Top-Down 2.5D Depth](DEPTH_SCENE.md), [Level System](LEVEL_SYSTEM.md) |
 | Hybrid parallax game | `demos/modex_demo/src/parallax_demo.c` | [Parallax Demo](PARALLAX_DEMO.md), [Band Scroller](MODEX_BAND_SCROLLER.md) |
-| Minimal sprite experiment | `demos/sprite_demo/src/main_minimal.c` | [Sprite Blitting](MODEX_SPRITE_BLITTING.md) |
 
 ## Build a Game by System
 
@@ -56,7 +55,6 @@ layout.
 - [Composite Actor System](COMPOSITE_ACTOR_SYSTEM.md) - multi-part actors and animation
 - [VRAM Assets](VRAM_ASSETS.md) - sheets, allocation, and level ownership
 - [VRAM Cache](VRAM_CACHE.md) - packed and strided allocators
-- [Mode X Cache Manager](MODEX_CACHE_SYSTEM.md) - automatic 16x16 sprite and scratch spacing
 - [Palette System](PALETTE_SYSTEM.md) - loading, cycling, fades, and flashes
 - [Band Scroller](MODEX_BAND_SCROLLER.md) - reusable split-screen parallax bands
 
@@ -69,7 +67,6 @@ layout.
 
 ### Pipeline Design and Performance
 
-- [Render Pipeline](RENDER_PIPELINE.md) - page-flipped frame ownership
 - [Scanline Pipeline](SCANLINE_PIPELINE.md) - raster-aware single-page rendering
 - [Sprite Batch](SPRITE_BATCH.md) - minimizing VGA register switches
 - [Dual Scrolling Summary](DUAL_SCROLLING_SUMMARY.md) - horizontal versus vertical layouts
@@ -79,18 +76,13 @@ layout.
 
 - [Legacy Mode X Scrolling Filename](MODE-X-SCROLLING.md) redirects old links
    to the current production guide.
-- [Mode 0Dh Tilemap Quick Reference](TILEMAP_QUICK_REFERENCE.md) documents the
-   usable horizontal path and the incomplete vertical path.
-- [Mode 0Dh Tilemap Implementation](TILEMAP_IMPLEMENTATION_GUIDE.md) records
-   source-level contract mismatches for maintainers extending that subsystem.
+- The 16-color Mode 0Dh engine and its guides are on the
+   `archive/legacy-demos` branch.
 
 ## Reference Demos
 
 | Build target | Output | Purpose |
 |--------------|--------|---------|
-| `./build.sh sprite` | `build/bin/sprite_demo.exe` | Basic sprite rendering |
-| `./build.sh tile` | `build/bin/tile_demo.exe` | Tilemap fundamentals |
-| `./build.sh shmup2` | `build/bin/shmup2.exe` | Vertical scrolling architecture |
 | `./build.sh pageflip` | `build/bin/pageflip.exe` | Page-flip ownership and rendering |
 | `./build.sh demo1942` | `build/bin/demo1942.exe` | Complete page-flipped shooter slice |
 | `./build.sh rpg` | `build/bin/rpgdepth.exe` | Top-down depth, room transitions, and occlusion |

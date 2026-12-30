@@ -7,15 +7,11 @@ Choose the layout from the game's dominant scroll direction and configure
 `retro_modex_tilemap_t` explicitly. The owning demo is the authority for its
 VRAM map and frame order.
 
-Do not confuse these Mode X paths with `retro/tilemap.h`. That header belongs
-to the separate 16-color Mode 0Dh subsystem, whose 42-byte and 80-byte strides
-are not interchangeable with Mode X addresses, assets, or blitters.
-
 ## Current Mode X Layouts
 
 | Property | Horizontal | Vertical |
 |----------|------------|----------|
-| Reference | [`test_tilemap.c`](../demos/modex_demo/src/test_tilemap.c) | [`shmup_demo2.c`](../demos/modex_demo/src/shmup_demo2.c) |
+| Reference | `test_tilemap.c` (`archive/legacy-demos` branch) | `shmup_demo2.c` (`archive/legacy-demos` branch) |
 | Screen stride | 168 bytes | 256 bytes |
 | Visible/slack width | 84-byte primary region plus an 84-byte mirror | 96 bytes: 320 visible pixels plus 64 pixels of slack |
 | Circular buffer | 21 tile columns | 256 pixel rows, or 16 tile rows |
@@ -88,7 +84,7 @@ the 24-tile display/slack region.
 ```
 
 Interleaved assets advance by the screen stride between source rows. Use the
-strided cache and blitter APIs used by `shmup_demo2.c`; packed horizontal-cache
+strided cache and blitter APIs used by `shmup_demo2.c` (`archive/legacy-demos` branch); packed horizontal-cache
 addresses cannot be substituted directly.
 
 ## Selection Rules
@@ -120,7 +116,7 @@ For the canonical single-page order:
 
 A page-flipped or hybrid game instead completes the hidden page before
 presentation and must keep independent per-page tile and sprite state. See the
-[Render Pipeline](RENDER_PIPELINE.md) and [Parallax Demo](PARALLAX_DEMO.md).
+[Mode X Game Loop](MODEX_GAME_LOOP.md) and [Parallax Demo](PARALLAX_DEMO.md).
 
 ## API Boundary
 
@@ -130,10 +126,6 @@ Use these APIs for current 256-color Mode X games:
 - [`retro/modex_blit.h`](../engine/include/retro/modex_blit.h) for packed and interleaved tile transfers.
 - [`retro/vram_assets.h`](../engine/include/retro/vram_assets.h) and [`retro/vram_cache.h`](../engine/include/retro/vram_cache.h) for cache ownership.
 - [`retro/pageflip.h`](../engine/include/retro/pageflip.h) for custom page-aware layouts.
-
-The legacy [`retro/tilemap.h`](../engine/include/retro/tilemap.h) API targets
-Mode 0Dh. Its implementation exists under `engine/src/tilemap/`, but it is not
-the starting point for the Mode X demos documented above.
 
 ## Related Reading
 

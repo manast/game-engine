@@ -54,7 +54,6 @@ C header or binary blob
 ## Placeholder Test Sprites
 
 The engine includes procedural test sprites in:
-- `demos/sprite_demo/src/test_sprites.h` - Animated pulsing ball (16x16, 4 frames)
 
 These are sufficient for testing animation, movement, and scrolling without external assets.
 

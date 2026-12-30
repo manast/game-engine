@@ -95,11 +95,11 @@ supports more than one rendering model.
 
 | Architecture | Best for | Advantages | Main constraint | Reference |
 |--------------|----------|------------|-----------------|-----------|
-| Single-page horizontal | Platformers and metroidvanias | Large cache, unlimited horizontal world | Work must stay ahead of the raster | `demos/modex_demo/src/test_tilemap.c` |
-| Single-page vertical | Shoot 'em ups | Natural 64 KB vertical wrap, interleaved cache | Limited horizontal range | `demos/modex_demo/src/shmup_demo2.c` |
+| Single-page horizontal | Platformers and metroidvanias | Large cache, unlimited horizontal world | Work must stay ahead of the raster | `demos/modex_demo/src/test_tilemap_scroll.c` |
+| Single-page vertical | Shoot 'em ups | Natural 64 KB vertical wrap, interleaved cache | Limited horizontal range | `shmup_demo2.c` (`archive/legacy-demos` branch) |
 | Full page flip | Action games with dense overlapping sprites | Complete hidden frames and simple presentation | Two pages and per-page sprite state consume VRAM | `demos/modex_demo/src/demo_1942.c` |
 | Hybrid page flip and split | Parallax games with a fixed lower region or HUD | Independent playfield and split behavior | Requires a custom, non-overlapping VRAM map | `demos/modex_demo/src/parallax_demo.c` |
-| Static single screen | Puzzle, board, and arcade games | Simplest addressing and maximum freedom | No scrolling architecture supplied | `demos/sprite_demo/src/main_minimal.c` |
+| Static single screen | Puzzle, board, and arcade games | Simplest addressing and maximum freedom | No scrolling architecture supplied | `demos/starter_game/src/main.c` |
 
 ### Horizontal Scrolling
 
@@ -110,7 +110,7 @@ scanline. Horizontal world movement is unlimited; vertical map capacity depends
 on cache placement.
 
 Read [Mode X Architecture](MODEX_ARCHITECTURE.md) and use
-`demos/modex_demo/src/test_tilemap.c` as the loop-order reference.
+`demos/modex_demo/src/test_tilemap_scroll.c` as the loop-order reference.
 
 ### Vertical Scrolling
 
@@ -120,7 +120,7 @@ buffer. Visible bytes occupy the left side of each row and tiles or sprites can
 be cached in undisplayed columns on the right.
 
 Read [Mode X Scrolling](MODE_X_SCROLLING.md) and use
-`demos/modex_demo/src/shmup_demo2.c` as the reference.
+`shmup_demo2.c` (`archive/legacy-demos` branch) as the reference.
 
 ### Page Flipping
 
@@ -130,7 +130,7 @@ have independent saved-background addresses and flags. Page flipping prevents
 incomplete frames from being displayed, but sprite batching and efficient
 blitters are still required.
 
-Read [Render Pipeline](RENDER_PIPELINE.md) and use
+Read [Mode X Game Loop](MODEX_GAME_LOOP.md) and use
 `demos/modex_demo/src/demo_1942.c` as the reference.
 
 ### Hybrid Split-Screen Rendering
@@ -294,16 +294,13 @@ Use one owner for startup and one cleanup path. A typical game initializes:
 6. Camera, collision, entities, and gameplay managers.
 7. Initial background or tile buffers.
 
-There are two ownership models. Do not stack them:
+The game owns video and input setup:
 
-- Manual ownership: call `retro_modex_init()` or `retro_modex_init_ex()`, then
+- Call `retro_modex_init()` or `retro_modex_init_ex()`, then
   `retro_keyboard_init()`. Exit through `retro_keyboard_shutdown()` followed by
   `retro_modex_shutdown()`.
-- High-level ownership: call `retro_game_init()` and exit through
-  `retro_game_shutdown()`. That wrapper owns both VGA setup and the keyboard
-  interrupt handler for its common static, horizontal, and vertical layouts.
 
-The starter uses the manual model. Its complete C89 loop is:
+The starter follows this model. Its complete C89 loop is:
 
 ```c
 #include <stddef.h>
@@ -551,7 +548,7 @@ Read [Audio System](AUDIO_SYSTEM.md), [RAD Player](RAD_PLAYER.md),
 ./build.sh engine
 ./build.sh starter
 ./build.sh tests
-./build.sh shmup2
+./build.sh pageflip
 ./build.sh pageflip
 ./build.sh demo1942
 ./build.sh parallax

@@ -4,8 +4,7 @@
 
 The engine builds 16-bit DOS programs with Open Watcom's large memory model.
 Its primary graphics target is VGA Mode X at 320x200 with 256 indexed colors.
-The repository also retains a separate 16-color Mode 0Dh tilemap and sprite
-stack; never mix its strides, asset layouts, or blitters with Mode X.
+The minimum CPU is a 386: every program calls `retro_require_386()` first.
 
 The engine is delivered as `build/lib/retro_sprite.lib`. The historical library
 name now contains the complete engine: video, input, rendering, assets,
@@ -37,28 +36,15 @@ reaches VGA memory.
 
 ## Initialization Ownership
 
-### High-Level Common Layouts
-
-`retro_game_init()` and `retro_game_init_default()` configure one of the
-engine's common single-page static, horizontal, or vertical layouts and install
-the keyboard interrupt handler. Exit through `retro_game_shutdown()`.
-
-Use this path when the returned `retro_game_state_t` layout meets the game's
-needs and no custom page or split-screen map is required.
-
-### Manual Layouts
-
-Custom games call `retro_modex_init()` for the standard two-page layout or
+Games call `retro_modex_init()` for the standard two-page layout or
 `retro_modex_init_ex()` for a caller-owned stride. They initialize input with
 `retro_keyboard_init()` and clean up with `retro_keyboard_shutdown()` followed
 by `retro_modex_shutdown()`.
 
-Manual ownership is required when a game defines custom page columns, an
-interleaved cache, fixed Line Compare regions, or a hybrid layout. The game
+The game owns its layout, including custom page columns, an
+interleaved cache, fixed Line Compare regions, and hybrid layouts. It
 must prove that every page, tile cache, sprite cache, background slot, and HUD
 region is non-overlapping.
-
-Do not call both initialization models in one program.
 
 ## Rendering Architectures
 
@@ -67,7 +53,7 @@ Rendering architecture is selected per game, not globally.
 | Architecture | Contract | Reference |
 |--------------|----------|-----------|
 | Standard page flip | Draw the built-in hidden page, then call `retro_modex_flip()` | `demos/starter_game/src/main.c` |
-| Single-page scrolling | Apply scroll during VBlank, stream off-screen tiles, then restore/save/draw ahead of the raster | `demos/modex_demo/src/test_tilemap.c` |
+| Single-page scrolling | Apply scroll during VBlank, stream off-screen tiles, then restore/save/draw ahead of the raster | `demos/modex_demo/src/test_tilemap_scroll.c` |
 | Explicit page flip | Keep tile and sprite state for both custom pages; restore, stream, save, draw, then present | `demos/modex_demo/src/demo_1942.c` |
 | Hybrid page and split | Page-flip the upper field while Line Compare restarts a fixed lower region | `demos/modex_demo/src/parallax_demo.c` |
 
