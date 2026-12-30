@@ -13,8 +13,9 @@ CFLAGS = -ml -0 -s -oc -os -zc -zp1 -i=engine/include
 # ISR-critical code: prefer speed over size
 CFLAGS_FAST = -ml -0 -s -oc -ot -zc -zp1 -i=engine/include
 
-# Linker
-LD = wlink
+# Linker. The 2 KB default stack is too small: sprite and MOD loading keep
+# 1-4 KB buffers in locals, and stack checks are off (-s).
+LD = wlink option stack=8192
 
 # Library tool
 LIBTOOL = wlib
