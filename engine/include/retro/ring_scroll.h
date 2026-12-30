@@ -13,12 +13,13 @@
  * sprites need no background save at all. A grid of 16x4 pixel cells records
  * what was drawn on each page, so overlapping sprites are restored once.
  *
- * Only the first backed_rows rows have a master. Redraw the rows below on
- * every frame, for example with modex_draw_lines().
+ * Only the first backed_rows rows have a master. The rows below come from
+ * system RAM with modex_draw_lines(): redraw them on every frame, or, where
+ * they mostly drift along with the scroll, only the cells in `stale`.
  *
  *   every frame:
  *     retro_ring_scroll(&ring, scroll_x);        moves, streams, cleans
- *     modex_draw_lines(lines, 92, RETRO_RING_ADDRESS(&ring, 108), ...);
+ *     modex_draw_lines(lines, 0, 92, RETRO_RING_LINES(&ring, 108), 84);
  *     retro_ring_add(&ring, sprite, x, y);       any number of times
  *     retro_ring_draw(&ring);
  *     retro_ring_flip(&ring);
@@ -32,14 +33,19 @@
 
 /** Row length: 80 visible bytes, one for panning, one left, two right. */
 #define RETRO_RING_STRIDE    84
-#define RETRO_RING_COLUMNS   81     /**< Bytes to draw per visible row */
 #define RETRO_RING_MAX_ROWS  200
 #define RETRO_RING_CELL_ROWS 4
+#define RETRO_RING_ALL_CELLS 0x1FFFFFUL
 #define RETRO_RING_MAX_BANDS (RETRO_RING_MAX_ROWS / RETRO_RING_CELL_ROWS)
 
 /** Address of the leftmost visible byte of a row on the hidden page. */
 #define RETRO_RING_ADDRESS(ring, row) \
     ((uint16_t)((ring)->page + 1 + (uint16_t)(row) * RETRO_RING_STRIDE))
+
+/** Where modex_draw_lines() draws a row: that address, rounded down to a
+ *  dword. Lines start `lead` pixels before the left edge of the screen. */
+#define RETRO_RING_LINES(ring, row) \
+    ((uint16_t)(RETRO_RING_ADDRESS(ring, row) & ~3U))
 
 /** Repeating planar picture that feeds the scroll. Rows may span segments. */
 typedef struct {
@@ -63,18 +69,27 @@ typedef struct {
     uint16_t page_base[2];
     uint16_t master_base;
     /* Sprite list and clipping, all in screen pixels. */
-    retro_draw_item_t __far *items;
-    uint16_t item_capacity;
-    uint16_t item_count;
+    retro_draw_list_t list;
+    uint16_t left;                  /**< pan + 4: screen to page pixels */
+    uint16_t dirty_offset;          /**< Of dirty[hidden] in its segment */
     int16_t clip_top;
     int16_t clip_bottom;
     uint32_t dirty[2][RETRO_RING_MAX_BANDS];
+    uint8_t lead;                   /**< Pixels from a line's start to the
+                                         left edge of the screen, 0-15 */
+    uint8_t planes_ahead;           /**< Of the next column, in the master */
+    /** Per band of 4 rows below backed_rows: line cells on the hidden page
+     *  that hold old sprites or have just scrolled in. */
+    uint32_t stale[RETRO_RING_MAX_BANDS];
 } retro_ring_t;
 
-/** Set up both pages and the master. The mode must use RETRO_RING_STRIDE. */
+/**
+ * Set up both pages and the master. The mode must use RETRO_RING_STRIDE.
+ * list_memory holds RETRO_DRAW_LIST_BYTES(capacity) bytes.
+ */
 void retro_ring_init(retro_ring_t *ring, const retro_ring_source_t *source,
                      uint8_t backed_rows, uint8_t rows,
-                     retro_draw_item_t __far *items, uint16_t item_capacity);
+                     void __far *list_memory, uint16_t capacity);
 
 /**
  * Move to scroll_x pixels and make the hidden page clean there. Positions may
@@ -109,7 +124,8 @@ void modex_ring_copy_columns(uint16_t dest, uint16_t src, uint16_t columns,
 void modex_ring_upload_column(const uint8_t __far * __far *row_table,
                               uint16_t rows, uint16_t source_column,
                               uint16_t plane_pitch, uint16_t dest,
-                              uint16_t stride);
+                              uint16_t stride, uint16_t plane,
+                              uint16_t planes);
 void modex_ring_show(uint16_t start, uint16_t pan);
 
 #ifdef __WATCOMC__

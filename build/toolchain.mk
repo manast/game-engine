@@ -25,7 +25,7 @@ LIBTOOL = wlib
 
 # NASM assembler for 16-bit real mode
 NASM = nasm
-ASMFLAGS = -f obj -DMODEL_LARGE -Ox -w-label-redef-late
+ASMFLAGS = -f obj -DMODEL_LARGE -Ox -w-label-redef-late -iengine/asm/modex/
 
 # Output directories
 OBJDIR = build/obj

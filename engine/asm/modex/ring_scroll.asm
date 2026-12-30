@@ -10,6 +10,9 @@ CPU 386
 SECTION .text
 USE16
 
+%include "draw_list.inc"
+
+EXTERN modex_draw_clipped
 GLOBAL _modex_ring_copy_cells
 GLOBAL modex_ring_copy_cells_
 GLOBAL _modex_ring_copy_columns
@@ -144,7 +147,9 @@ _modex_ring_copy_columns:
 ;     uint16_t source_column,                  [bp+12]
 ;     uint16_t plane_pitch,                    [bp+14]
 ;     uint16_t dest,                           [bp+16]
-;     uint16_t stride)                         [bp+18]
+;     uint16_t stride,                         [bp+18]
+;     uint16_t plane,                          [bp+20]
+;     uint16_t planes)                         [bp+22]
 modex_ring_upload_column_:
 _modex_ring_upload_column:
     push bp
@@ -155,7 +160,12 @@ _modex_ring_upload_column:
     push di
     mov ax, 0xA000
     mov ds, ax
+    mov cx, [bp+20]
+    mov ax, [bp+14]
+    mul cx
+    add [bp+12], ax             ; the first plane to upload
     mov bx, 0x0102              ; BX = Map Mask word
+    shl bh, cl
 .plane:
     mov ax, bx
     mov dx, 0x3C4
@@ -178,8 +188,8 @@ _modex_ring_upload_column:
     add [bp+12], ax             ; same column, next plane
     pop bx
     shl bh, 1
-    cmp bh, 16
-    jb .plane
+    dec word [bp+22]
+    jnz .plane
     mov dx, 0x3C4
     mov ax, 0x0F02
     out dx, ax
@@ -257,44 +267,141 @@ _modex_ring_show:
 ;                    int16_t x,                                       [bp+14]
 ;                    int16_t y)                                       [bp+16]
 ;
-; Clips a sprite, appends it to the draw list and marks the cells it covers.
+; Clips a sprite, links it into the draw list and marks the cells it covers.
 ; ============================================================================
 
 ; retro_ring_t
-RG_BACKED       equ 6
-RG_HIDDEN       equ 8
-RG_PAN          equ 9
 RG_PAGE         equ 10
-RG_ITEMS        equ 30
-RG_CAPACITY     equ 34
-RG_COUNT        equ 36
-RG_CLIP_TOP     equ 38
-RG_CLIP_BOTTOM  equ 40
-RG_DIRTY        equ 42
-RG_DIRTY_SIZE   equ 200         ; per page
+RG_LIST         equ 30
+RG_LEFT         equ 42
+RG_DIRTY_AT     equ 44
+RG_CLIP_TOP     equ 46
+RG_CLIP_BOTTOM  equ 48
 RING_STRIDE     equ 84
+RG_MAX_ROWS     equ 200
 
 GLOBAL _retro_ring_add
 GLOBAL retro_ring_add_
+; Cells from a first byte column to the right edge, and up to a last column.
+FIRST_CELLS:
+%assign n 0
+%rep RING_STRIDE
+    dd 0x1FFFFF & (0xFFFFFFFF << (n >> 2))
+%assign n n+1
+%endrep
+LAST_CELLS:
+%assign n 0
+%rep RING_STRIDE
+    dd (2 << (n >> 2)) - 1
+%assign n n+1
+%endrep
+
 retro_ring_add_:
 _retro_ring_add:
     push bp
     mov bp, sp
-    sub sp, 6
-%define SKIP_ROWS byte [bp-2]
-%define SKIP_COLS byte [bp-1]
-%define COLUMN    word [bp-4]
-%define COLS      word [bp-6]
     push ds
+    push fs
     push si
     push di
-
     lds si, [bp+6]
-    les bx, [bp+10]
-    movzx di, byte [es:bx+16]   ; DI = columns to draw
-    movzx cx, byte [es:bx+17]   ; CX = rows to draw
+    lfs bx, [bp+10]
+
+    ; Completely visible sprites take the short way.
+    mov dx, [bp+16]             ; DX = y
+    cmp dx, [si+RG_CLIP_TOP]
+    jl near add_clipped
+    movzx cx, byte [fs:bx+CS_HEIGHT]
+    add cx, dx
+    cmp cx, [si+RG_CLIP_BOTTOM]
+    jg near add_clipped
+    xor eax, eax
+    mov ax, [bp+14]
+    add ax, [si+RG_LEFT]        ; from the left margin of the page
+    js near add_clipped
+    mov di, ax
+    and di, 3                   ; DI = x offset
+    shr ax, 2                   ; EAX = first column
+    movzx ecx, byte [fs:bx+CS_ROW_BYTES]
+    add cx, ax
+    cmp di, 1                   ; an x offset spills into one more
+    sbb cx, 0                   ; ECX = last column
+    cmp cx, RING_STRIDE
+    jae near add_clipped
+    cmp word [si+RG_PAGE], 0xFFFF - RG_MAX_ROWS * RING_STRIDE
+    ja near .near_end
+.safe:
+    mov bp, [si+RG_LIST+DL_COUNT]
+    cmp bp, [si+RG_LIST+DL_CAPACITY]
+    jae near .full
+    inc bp
+    mov [si+RG_LIST+DL_COUNT], bp
+
+    mov ecx, [cs:LAST_CELLS+ecx*4]
+    and ecx, [cs:FIRST_CELLS+eax*4]
+    push bx
+    movzx bp, byte [fs:bx+CS_HEIGHT]
+    add bp, dx
+    dec bp
+    shr bp, 2
+    mov bx, dx
+    shr bx, 2
+    sub bp, bx                  ; BP = bands - 1
+    shl bx, 2
+    add bx, [si+RG_DIRTY_AT]
+.mark:
+    or [bx], ecx
+    add bx, 4
+    dec bp
+    jns .mark
+    pop bx
+
+    imul dx, dx, RING_STRIDE
+    add dx, ax
+    add dx, [si+RG_PAGE]        ; DX = destination
+    mov cx, [si+RG_LIST+DL_PITCH]
+    mov es, [si+RG_LIST+DL_SEGMENT]
+    mov ax, di
+    mov di, [si+RG_LIST+DL_NEXT]
+    add word [si+RG_LIST+DL_NEXT], LK_SIZE
+    mov si, ax
+    LINK_SPRITE
+    mov ax, 1
+.return:
+    pop di
+    pop si
+    pop fs
+    pop ds
+    pop bp
+    retf
+.full:
+    xor ax, ax
+    jmp .return
+
+; The page runs up to the end of VRAM: a wide write must not cross it.
+.near_end:
+    push cx
+    movzx cx, byte [fs:bx+CS_HEIGHT]
+    add cx, dx
+    imul cx, cx, RING_STRIDE
+    add cx, [si+RG_PAGE]
+    pop cx
+    jc add_clipped
+    jmp .safe
+
+; The general way: clips, and draws byte by byte from the pixels when some of
+; the sprite is hidden or a wide write could straddle FFFFh.
+; In: the stack frame of retro_ring_add, DS:SI = ring, FS:BX = sprite.
+add_clipped:
+    sub sp, 6
+%define SKIP_ROWS byte [bp-10]
+%define SKIP_COLS byte [bp-9]
+%define COLUMN    word [bp-12]
+%define COLS      word [bp-14]
+    movzx di, byte [fs:bx+CS_ROW_BYTES] ; DI = columns to draw
+    movzx cx, byte [fs:bx+CS_HEIGHT]    ; CX = rows to draw
     xor bx, bx                  ; BL = clipped, BH = x offset
-    mov [bp-2], bx
+    mov [bp-10], bx
     mov dx, [bp+16]             ; DX = y
 
     mov ax, [si+RG_CLIP_TOP]
@@ -316,9 +423,8 @@ _retro_ring_add:
     jle near .invisible
 
     ; x counts from the left margin of the page from here on.
-    movzx ax, byte [si+RG_PAN]
-    add ax, [bp+14]
-    add ax, 4
+    mov ax, [bp+14]
+    add ax, [si+RG_LEFT]
     mov bh, al
     and bh, 3
     sar ax, 2
@@ -343,47 +449,52 @@ _retro_ring_add:
     jle near .invisible
     mov COLS, di
 
-    mov ax, [si+RG_COUNT]
-    cmp ax, [si+RG_CAPACITY]
+    mov ax, [si+RG_LIST+DL_COUNT]
+    cmp ax, [si+RG_LIST+DL_CAPACITY]
     jae near .invisible
-    inc word [si+RG_COUNT]
-    imul ax, ax, 12
-    les di, [si+RG_ITEMS]
-    add di, ax                  ; ES:DI = new list item
+    inc word [si+RG_LIST+DL_COUNT]
+    mov es, [si+RG_LIST+DL_SEGMENT]
 
+    ; One record keeps the details and all four chains link to it.
+    push si
+    push dx
+    push cx
+    push ax
     imul ax, dx, RING_STRIDE
     add ax, [si+RG_PAGE]
-    add ax, COLUMN
-    mov [es:di], ax
-    push dx                     ; past FFFFh wide writes are not safe
-    imul dx, cx, RING_STRIDE
-    add dx, ax
+    add ax, COLUMN              ; AX = destination
+    mov di, [si+RG_LIST+DL_NEXT]
+    add word [si+RG_LIST+DL_NEXT], LK_SIZE
+    mov cx, [si+RG_LIST+DL_PITCH]
     pop dx
-    jnc .no_wrap
-    mov bl, 1
-.no_wrap:
-    mov [es:di+2], bh
-    mov [es:di+3], bl
+    imul dx, dx, CR_SIZE
+    add dx, [si+RG_LIST+DL_FIRST]
+    mov si, cx
+    shl si, 2
+    add dx, si                  ; DX = record
+%rep 4
+    mov [es:di+LK_DEST], dx
+    mov word [es:di+LK_CODE], modex_draw_clipped
+    mov word [es:di+LK_SEGMENT], seg modex_draw_clipped
+    add di, cx
+%endrep
+    mov di, dx
+    mov [es:di+CR_DEST], ax
     mov eax, [bp+10]
-    mov [es:di+4], eax
-    test bl, bl
-    jz .item_done
-    mov ax, [bp-2]
-    mov [es:di+8], ah           ; skip_cols
-    mov [es:di+10], al          ; skip_rows
+    mov [es:di+CR_SPRITE], eax
+    mov [es:di+CR_XOFF], bh
+    mov ax, [bp-10]
+    mov [es:di+CR_SKIP_COLS], ah
+    mov [es:di+CR_SKIP_ROWS], al
     mov al, byte COLS
-    mov [es:di+9], al
-    mov [es:di+11], cl
-.item_done:
+    mov [es:di+CR_COLS], al
+    pop cx
+    pop dx
+    pop si
+    mov [es:di+CR_ROWS], cl
 
-    movzx ax, byte [si+RG_BACKED]
-    cmp dx, ax
-    jge .visible
+
     add cx, dx
-    cmp cx, ax
-    jle .end_ok
-    mov cx, ax
-.end_ok:
     dec cx
     shr cx, 2
     shr dx, 2
@@ -409,25 +520,21 @@ _retro_ring_add:
     and eax, ebx
 
     shl dx, 2
+    mov si, [si+RG_DIRTY_AT]
     add si, dx
-    mov bx, [bp+6]
-    cmp byte [bx+RG_HIDDEN], 0
-    je .page_found
-    add si, RG_DIRTY_SIZE
-.page_found:
 .mark:
-    or [si+RG_DIRTY], eax
+    or [si], eax
     add si, 4
     dec di
     jns .mark
 
-.visible:
     mov ax, 1
 .return:
+    add sp, 6
     pop di
     pop si
+    pop fs
     pop ds
-    mov sp, bp
     pop bp
     retf
 .invisible:

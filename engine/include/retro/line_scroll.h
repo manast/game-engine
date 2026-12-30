@@ -8,12 +8,12 @@
  *
  * Source rows are planar: plane_pitch bytes of plane 0, then plane 1, 2, 3.
  * For a repeating texture W pixels wide, make plane_pitch at least
- * W / 4 + columns + 1 and repeat the texture into the extra bytes. Then keep
- * x in 0..W-1.
+ * W / 4 + RETRO_LINE_BYTES + 1 and repeat the texture into the extra bytes.
+ * Then keep x in 0..W-1.
  *
- * Lines are drawn at a byte address, before any fine scroll. On a page shown
- * with a pel pan of 0-3, start each line that many pixels earlier. Otherwise
- * the pan is added on top and the line jumps back every fourth pixel.
+ * Lines are drawn at a dword address, before any fine scroll. On a page shown
+ * from a later byte, or with a pel pan, start each line that many pixels
+ * earlier. A retro_ring_t gives both: RETRO_RING_LINES() and `lead`.
  */
 
 #ifndef RETRO_LINE_SCROLL_H
@@ -31,13 +31,22 @@ typedef struct {
     uint16_t x;                     /**< First source pixel shown */
 } retro_line_t;
 
+/** A line is 21 cells of 4 bytes, 16 pixels each. */
+#define RETRO_LINE_CELLS     21
+#define RETRO_LINE_BYTES     (RETRO_LINE_CELLS * 4)
+#define RETRO_LINE_ALL_CELLS 0x1FFFFFUL
+
 /**
- * Draw `rows` lines of `columns` bytes at dest_vram. Leaves all planes
- * enabled. The stride must be a multiple of 4: every aligned 32-bit write is
- * then safe at the 64 KB wrap too.
+ * Draw lines at dest_vram, which must be a multiple of 4, as must be the
+ * stride: every 32-bit write is then aligned, also at the 64 KB wrap.
+ *
+ * With `cells`, only the cells whose bit is set in cells[row] are drawn. That
+ * is for lines that mostly keep their place in a scrolling page. A null
+ * pointer draws whole lines. Leaves all planes enabled. Not reentrant.
  */
-void modex_draw_lines(const retro_line_t __far *lines, uint16_t rows,
-                      uint16_t dest_vram, uint16_t stride, uint16_t columns);
+void modex_draw_lines(const retro_line_t __far *lines,
+                      const uint32_t __far *cells, uint16_t rows,
+                      uint16_t dest_vram, uint16_t stride);
 
 #ifdef __WATCOMC__
 #pragma aux modex_draw_lines parm caller [] modify [ax bx cx dx si di es]
