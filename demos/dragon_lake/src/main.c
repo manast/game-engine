@@ -6,7 +6,7 @@
  *   Everything else     compiled sprites in a single four-plane pass
  *
  * Keys: arrows steer the dragon, Space breathes fire, + and - change the
- * number of balls, T moves on to the next time of day, H hides the counters,
+ * number of balls, T moves on to the next time of day, H changes the counters,
  * Esc quits. Without input the demo flies by itself.
  *
  *   DRAGON [song.rad]     default song: ASSETS\GRID.RAD
@@ -33,8 +33,8 @@
 #define ROWS          200
 #define WATER_TOP     ART_SKY_ROWS
 #define GROUND_TOP    (ART_SKY_ROWS + ART_WATER_ROWS)
-#define WATER_LINE    128           /* where the dragon meets the lake */
-#define MAX_ITEMS     400
+#define WATER_LINE    144           /* where the dragon meets the lake */
+#define MAX_ITEMS     360
 #define MAX_STEPS     8
 
 #define PIT_RATE      1193182UL
@@ -49,9 +49,11 @@ extern const uint8_t __far art_sprite1[];
 extern const uint8_t __far art_palette[];
 
 static retro_ring_t g_ring;
-static retro_draw_item_t __far g_items[MAX_ITEMS];
+static uint8_t __far g_list[RETRO_DRAW_LIST_BYTES(MAX_ITEMS)];
 static const uint8_t __far * __far g_sky_rows[ART_SKY_ROWS];
 static retro_line_t __far g_lines[ART_WATER_ROWS + ART_GROUND_ROWS];
+static uint32_t __far g_cells[ART_WATER_ROWS];
+static int8_t g_wave[2][ART_WATER_ROWS];   /* as last drawn on each page */
 static uint16_t g_ground_center[ART_GROUND_ROWS];
 static retro_sprite_pool_t g_pool;
 static const retro_compiled_sprite_t __far *g_sprites[ART_SPRITE_COUNT];
@@ -169,6 +171,83 @@ static void write_timing(uint16_t frames, uint32_t sprites)
 }
 
 /*----------------------------------------------------------------------------
+ * Detail: the only smooth motion is one frame per retrace, so every frame has
+ * to fit. The show opens with the scene that a 386DX-33 with a 16-bit VGA card
+ * should draw in time, measures how long it takes, and then adds what the
+ * machine has room for during the rest of the show.
+ *--------------------------------------------------------------------------*/
+
+typedef struct {
+    uint8_t balls;
+    uint8_t take_turns;             /* the balls and the text do not overlap */
+    uint8_t ball_mirrors;
+    uint8_t mirror_step;            /* every n-th body segment reflects,
+                                     * 0 for none */
+    uint8_t flame_mask;             /* a flame when (time & mask) is 0 */
+    uint8_t pillars;                /* rows of them */
+    uint16_t cost;                  /* longest frame of the show against the
+                                     * average measured one, in 1/64 */
+} detail_t;
+
+/* The costs were worked out with a model of the 386, the 486 and ISA cards. */
+static const detail_t g_details[] = {
+    {  0, 1, 0, 0, 7, 0,  74 },
+    {  6, 1, 0, 0, 7, 0,  84 },         /* the show opens with this one */
+    {  8, 1, 0, 4, 7, 1,  96 },
+    { 16, 0, 0, 2, 3, 1, 132 },
+    { 24, 0, 0, 2, 1, 2, 220 },
+    { 40, 0, 1, 1, 1, 2, 265 },
+    { 64, 0, 1, 1, 1, 2, 300 },
+};
+#define DETAILS       (sizeof(g_details) / sizeof(g_details[0]))
+#define WORK_LIMIT    (FRAME_CLOCKS - 1300U)    /* some time to spare */
+#define MEASURE_FROM  200           /* the logo is complete */
+#define MEASURE_FRAMES 192
+
+static const detail_t *g_detail = g_details + 1;
+/* Balls and text take turns where both would not fit in a frame: the one
+ * whose turn is over slides out, the balls up and the text down. */
+#define AWAY        128
+
+static uint8_t g_text_away = AWAY;
+static uint8_t g_balls_away = AWAY;
+
+static uint8_t g_auto = 1;          /* 0 once the user picks the balls */
+
+static void set_ball_count(uint8_t count);
+
+static void govern(uint32_t work)
+{
+    static uint32_t total;
+    static uint16_t frames;
+    static uint8_t late;
+
+    if (!g_auto) return;
+    if (g_time < MEASURE_FROM) return;
+    if (frames < MEASURE_FRAMES) {
+        total += work;
+        if (++frames < MEASURE_FRAMES) return;
+        total /= MEASURE_FRAMES;
+        if (total * g_detail->cost / 64 > FRAME_CLOCKS) g_detail--;
+        while (g_detail < g_details + DETAILS - 1 &&
+               total * g_detail[1].cost / 64 < WORK_LIMIT) {
+            g_detail++;
+        }
+    } else {
+        /* Late frames now and then can come from anywhere. Several of them
+         * mean that there is too much on the screen. */
+        if (++frames == MEASURE_FRAMES + 128) {
+            frames = MEASURE_FRAMES;
+            late = 0;
+        }
+        if (work <= FRAME_CLOCKS || ++late < 4) return;
+        late = 0;
+        if (g_detail > g_details) g_detail--;
+    }
+    set_ball_count(g_detail->balls);
+}
+
+/*----------------------------------------------------------------------------
  * Sprites
  *--------------------------------------------------------------------------*/
 
@@ -208,18 +287,34 @@ static int16_t find_letter(const char *set, char c)
     return p && c ? (int16_t)(p - set) : -1;
 }
 
+/* Sprite of each character, 0 for none, so drawing text needs no search. */
+static uint8_t g_scroll_font[96], g_small_font[96];
+
+static void init_fonts(void)
+{
+    uint8_t c;
+
+    for (c = 0; c < 96; c++) {
+        int16_t i = find_letter(ART_SCROLL_CHARS, (char)(c + 32));
+        if (i >= 0) g_scroll_font[c] = (uint8_t)(SPR_SCROLL + i);
+        i = find_letter(ART_SMALL_CHARS, (char)(c + 32));
+        if (i >= 0) g_small_font[c] = (uint8_t)(SPR_SMALL + i);
+    }
+}
+
 static void put_text(int16_t x, int16_t y, const char *text)
 {
     for (; *text; text++) {
-        int16_t i = find_letter(ART_SMALL_CHARS, *text);
-        if (i < 0) x += 4;
-        else x += put_letter(SPR_SMALL + i, x, y);
+        uint8_t id = g_small_font[*text - 32];
+        x += id ? put_letter(id, x, y) : 4;
     }
 }
 
 /*----------------------------------------------------------------------------
  * Lake and terrace: one line table entry per screen row
  *--------------------------------------------------------------------------*/
+
+static uint8_t g_ripple[ART_WATER_ROWS];
 
 static void init_lines(void)
 {
@@ -229,6 +324,7 @@ static void init_lines(void)
     for (r = 0; r < ART_WATER_ROWS; r++) {
         g_lines[r].row = row;
         g_lines[r].plane_pitch = ART_WORLD_WIDTH / 4 + ART_LINE_EXTRA;
+        g_ripple[r] = (uint8_t)(((r * r) >> 3) - r * 23);
         row += 4 * (ART_WORLD_WIDTH / 4 + ART_LINE_EXTRA);
     }
     row = art_ground;
@@ -243,31 +339,53 @@ static void init_lines(void)
     }
 }
 
-/* The page itself is shown `pan` pixels further left, so every line starts
- * that much earlier. */
-static void update_lines(uint16_t sky_x, uint8_t pan)
+/* The lake drifts with the mountains, so a page keeps most of it. A line is
+ * drawn again only when its wave has moved it, and other lines only where
+ * sprites were or where the scroll shows a new column. Every other line may
+ * move per frame, which nobody sees and halves the work of a wave. */
+static void update_lake(uint16_t sky_x)
+{
+    uint8_t phase = (uint8_t)g_time;
+    uint8_t slow = (uint8_t)g_time;
+    int8_t *drawn = g_wave[g_ring.hidden];
+    const uint32_t *stale = g_ring.stale + WATER_TOP / RETRO_RING_CELL_ROWS;
+    static uint8_t frame;
+    uint8_t r;
+    int16_t start = (int16_t)(sky_x - g_ring.lead);
+
+    frame++;
+    for (r = 0; r < ART_WATER_ROWS; r++) {
+        int16_t x;
+
+        g_cells[r] = stale[r >> 2];
+        if (((r ^ (frame >> 1)) & 1) == 0) {
+            /* Waves get wider and stronger toward the viewer. */
+            int8_t wave = (int8_t)(
+                (SIN(phase + g_ripple[r]) * (int16_t)(r + 8) +
+                 SIN(slow + r * 9) * (int16_t)(r + 4)) >> 10);
+            if (wave != drawn[r]) {
+                drawn[r] = wave;
+                g_cells[r] = RETRO_RING_ALL_CELLS;
+            }
+        }
+        x = start + drawn[r];
+        if (x < 0) x += ART_WORLD_WIDTH;
+        else if (x >= ART_WORLD_WIDTH) x -= ART_WORLD_WIDTH;
+        g_lines[r].x = x;
+    }
+}
+
+static void update_floor(void)
 {
     /* Terrace position inside its 512-pixel tile period, 17 bits. */
     uint32_t inside = g_travel & 0x1FFFFUL;
-    uint8_t phase = (uint8_t)(g_time * 2);
-    uint8_t slow = (uint8_t)g_time;
     uint16_t r;
-    retro_line_t __far *line = g_lines;
+    retro_line_t __far *line = g_lines + ART_WATER_ROWS;
 
-    for (r = 0; r < ART_WATER_ROWS; r++, line++) {
-        /* Waves get wider and stronger toward the viewer. */
-        int16_t wave = SIN(phase - r * 23 + ((r * r) >> 3)) * (int16_t)(r + 8)
-                     + SIN(slow + r * 9) * (int16_t)(r + 4);
-        int16_t x = (int16_t)(sky_x - pan) + (wave >> 10);
-
-        if (x < 0) x += ART_WORLD_WIDTH;
-        else if (x >= ART_WORLD_WIDTH) x -= ART_WORLD_WIDTH;
-        line->x = x;
-    }
     for (r = 0; r < ART_GROUND_ROWS; r++, line++) {
         uint16_t period = art_ground_rows[r][0];
         int16_t x = (int16_t)((inside * period) >> 17) + g_ground_center[r] -
-                    pan;
+                    g_ring.lead;
         if (x < 0) x += period;
         else if (x >= (int16_t)period) x -= period;
         line->x = x;
@@ -275,27 +393,33 @@ static void update_lines(uint16_t sky_x, uint8_t pan)
 }
 
 /*----------------------------------------------------------------------------
- * Time of day: 32 colors are blended and sent per frame
+ * Time of day: 16 colors are blended and sent per frame
  *--------------------------------------------------------------------------*/
 
 #define BLEND_STEPS  64
 #define HOLD_FRAMES  900
 
-static uint8_t g_palette[96];
+#define CHUNK 16
+#define CHUNKS (256 / CHUNK)
+
+static uint8_t g_palette[CHUNK * 3];
 static uint8_t g_day;               /* palette we come from */
 static uint8_t g_blend;             /* 0 to BLEND_STEPS */
 static uint8_t g_chunk;
 static uint16_t g_hold = HOLD_FRAMES;
 static uint8_t g_fade;              /* start-up fade, 0 to BLEND_STEPS */
+static uint8_t g_colors_left = CHUNKS;  /* chunks still to be sent */
 
 static void palette_blend(void)
 {
-    const uint8_t __far *from = art_palette + g_day * 768U + g_chunk * 96U;
+    const uint8_t __far *from = art_palette + g_day * 768U +
+        g_chunk * (CHUNK * 3U);
     const uint8_t __far *to = art_palette +
-        ((g_day + 1) % ART_PALETTE_COUNT) * 768U + g_chunk * 96U;
+        ((g_day + 1) % ART_PALETTE_COUNT) * 768U +
+        g_chunk * (CHUNK * 3U);
     uint8_t i;
 
-    for (i = 0; i < 96; i++) {
+    for (i = 0; i < CHUNK * 3; i++) {
         uint16_t color = (from[i] * (uint16_t)(BLEND_STEPS - g_blend) +
                           to[i] * (uint16_t)g_blend) >> 6;
         g_palette[i] = (uint8_t)((color * g_fade) >> 6);
@@ -309,11 +433,14 @@ static void palette_step(uint8_t steps)
     } else {
         g_hold = 0;
     }
-    if (++g_chunk < 8) return;
+    if (g_colors_left) g_colors_left--;
+    if (++g_chunk < CHUNKS) return;
     g_chunk = 0;
     if (g_fade < BLEND_STEPS) {
-        g_fade += 8;
+        g_fade += 16;
+        g_colors_left = CHUNKS;
     } else if (g_hold == 0) {
+        g_colors_left = CHUNKS;
         g_blend++;
         if (g_blend >= BLEND_STEPS) {
             g_blend = 0;
@@ -394,7 +521,7 @@ static void draw_particles(void)
  * The dragon: the body follows the path of the head through the air
  *--------------------------------------------------------------------------*/
 
-#define SEGMENTS    24
+#define SEGMENTS    16
 #define TRAIL       128             /* power of two */
 #define TRAIL_STEP  48              /* 3 pixels */
 #define AIR_SPEED   26              /* 1/16 pixels per step */
@@ -413,7 +540,7 @@ static uint8_t g_wet[SEGMENTS];
 static uint16_t g_manual;           /* steps left under user control */
 
 static const uint8_t g_body_size[SEGMENTS] = {
-    2, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4
+    2, 1, 1, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4
 };
 /* Distance along the trail, in 1/16 pixels. */
 static int16_t g_body_distance[SEGMENTS];
@@ -443,7 +570,7 @@ static uint8_t direction(int16_t dx, int16_t dy)
 
 static void init_dragon(void)
 {
-    static const uint8_t spacing[5] = { 144, 128, 108, 84, 64 };
+    static const uint8_t spacing[] = ART_SPACING;
     int16_t at = 14 * 16;
     uint8_t i;
 
@@ -464,20 +591,20 @@ static void autopilot(void)
     uint16_t t = g_time;
     uint16_t part = t % 1500;
     int16_t x = 176 + (SIN(t >> 1) * 60 >> 7) + (SIN(t * 3 >> 2) * 20 >> 7);
-    int16_t y = 66 + (SIN(t + (t >> 2)) * 36 >> 7) + (SIN(t >> 1) * 10 >> 7);
+    int16_t y = 74 + (SIN(t + (t >> 2)) * 36 >> 7) + (SIN(t >> 1) * 10 >> 7);
 
-    if (t < 160) x = -70;
+    if (t < 690) x = -70;              /* the logo comes first */
     g_fire = 0;
     if (part >= 420 && part < 420 + 256) {
         /* Two loops */
         uint8_t a = (uint8_t)((part - 420) * 2);
         x = 170 + (SIN(a) * 58 >> 7);
-        y = 66 + (COS(a) * 50 >> 7);
+        y = 74 + (COS(a) * 50 >> 7);
     } else if (part >= 850 && part < 1130) {
         /* Dive into the lake and leap out again */
         uint8_t a = (uint8_t)((part - 850) * 256UL / 140);
         x = 180 + (SIN((part - 850) >> 1) * 40 >> 7);
-        y = 116 - (SIN(a + 64) * 66 >> 7);
+        y = 128 - (SIN(a + 64) * 72 >> 7);
     }
     if ((part >= 250 && part < 380) || (part >= 1210 && part < 1400)) {
         g_fire = 1;
@@ -503,7 +630,7 @@ static void step_dragon(void)
         if (g_aim_x < 20 * 16) g_aim_x = 20 * 16;
         if (g_aim_x > 300 * 16) g_aim_x = 300 * 16;
         if (g_aim_y < 12 * 16) g_aim_y = 12 * 16;
-        if (g_aim_y > 150 * 16) g_aim_y = 150 * 16;
+        if (g_aim_y > 158 * 16) g_aim_y = 158 * 16;
     } else {
         autopilot();
     }
@@ -531,7 +658,7 @@ static void step_dragon(void)
         g_head_angle = direction(x - g_trail_x[back], y - g_trail_y[back]);
     }
 
-    if (g_fire && (g_time & 1)) {
+    if (g_fire && !(g_time & g_detail->flame_mask)) {
         uint8_t a = (uint8_t)((g_head_angle * 171U) >> 3);  /* 256 / 12 */
         int16_t c = COS(a), s = SIN(a);
         int16_t noise = (int16_t)(random16() & 15) - 8;
@@ -580,7 +707,9 @@ static void place_dragon(void)
         wet = s->y > WATER_LINE;
         if (wet != g_wet[i]) {
             g_wet[i] = wet;
-            for (k = i < 14 ? 4 : 2; k; k--) {
+            k = i < 9 ? 4 : 2;
+            if (g_detail->take_turns) k >>= 1;
+            for (; k; k--) {
                 spawn(P_SPRAY, s->x * 16, WATER_LINE * 16,
                       (int16_t)(random16() & 63) - 44,
                       -20 - (int16_t)(random16() & 31));
@@ -596,7 +725,7 @@ static void draw_dragon(void)
     g_ring.clip_bottom = WATER_LINE;
     for (i = SEGMENTS - 1; i >= 0; i--) {
         const segment_t *s = &g_segments[i];
-        if (i == 4 || i == 13) {
+        if (i == 4 || i == 8) {
             put(SPR_LEGS + s->angle, s->x, s->y);
         } else {
             put(SPR_BODY + g_body_size[i] * ART_ANGLES + s->angle,
@@ -630,8 +759,11 @@ static void draw_dragon_reflection(void)
     int8_t i;
 
     for (i = SEGMENTS - 1; i >= -1; i--) {
-        int16_t x = i < 0 ? g_head_x >> 4 : g_segments[i].x;
-        int16_t y = i < 0 ? g_head_y >> 4 : g_segments[i].y;
+        int16_t x, y;
+
+        if (i >= 0 && i % g_detail->mirror_step) continue;
+        x = i < 0 ? g_head_x >> 4 : g_segments[i].x;
+        y = i < 0 ? g_head_y >> 4 : g_segments[i].y;
         if (y > WATER_LINE) continue;
         y = mirror_y(y);
         put(i < 0 ? SPR_HEAD_REFLECTION
@@ -659,10 +791,21 @@ static ball_t g_balls[MAX_BALLS];
 static int16_t g_push_x[MAX_BALLS], g_push_y[MAX_BALLS];   /* 1/16 pixels */
 static int16_t g_speed_x[MAX_BALLS], g_speed_y[MAX_BALLS];
 static uint8_t g_order[MAX_BALLS];
-static uint8_t g_ball_count = MAX_BALLS;
+static uint8_t g_ball_count;
 static uint8_t g_bucket_end[BUCKETS + 1];
 
 /* Fire kicks balls away and springs pull them home. */
+static void set_ball_count(uint8_t count)
+{
+    while (g_ball_count < count) {      /* new ones drop in from above */
+        g_push_x[g_ball_count] = 0;
+        g_push_y[g_ball_count] = -150 * 16;
+        g_speed_x[g_ball_count] = g_speed_y[g_ball_count] = 0;
+        g_ball_count++;
+    }
+    g_ball_count = count;
+}
+
 static void step_balls(void)
 {
     uint8_t i;
@@ -706,23 +849,23 @@ static void place_balls(void)
     uint8_t b = (uint8_t)(SIN(g_time >> 1) >> 1);
     int16_t sa = SIN(a), ca = COS(a), sb = SIN(b), cb = COS(b);
     int16_t cx = 168 + (SIN(g_time >> 1) * 70 >> 7);
-    int16_t cy = 60 + (SIN(g_time) * 12 >> 7);
+    int16_t cy = 66 + (SIN(g_time) * 12 >> 7) - g_balls_away;
     uint8_t count[BUCKETS];
     uint8_t i;
 
-    /* They fall in from above at the start. */
-    if (g_time < 900) cy -= (900 - g_time) >> 1;
-
     memset(count, 0, sizeof(count));
     for (i = 0; i < g_ball_count; i++) {
-        int16_t x = to[i][0], y = to[i][1], z = to[i][2];
+        /* Spread over the shape, also when only some of them are shown. */
+        const int8_t __far *t = to[(i * 37) & (MAX_BALLS - 1)];
+        const int8_t __far *f = from[(i * 37) & (MAX_BALLS - 1)];
+        int16_t x = t[0], y = t[1], z = t[2];
         int16_t x1, y1, z1;
         uint16_t scale;
 
         if (morph < MORPH_STEPS) {
-            x = from[i][0] + ((x - from[i][0]) * morph >> 6);
-            y = from[i][1] + ((y - from[i][1]) * morph >> 6);
-            z = from[i][2] + ((z - from[i][2]) * morph >> 6);
+            x = f[0] + ((x - f[0]) * morph >> 6);
+            y = f[1] + ((y - f[1]) * morph >> 6);
+            z = f[2] + ((z - f[2]) * morph >> 6);
         }
         x1 = (x * ca - z * sa) >> 7;
         z1 = (x * sa + z * ca) >> 7;
@@ -767,6 +910,8 @@ static void draw_ball_reflections(void)
 {
     uint8_t i;
 
+    if (!g_detail->ball_mirrors) return;
+
     for (i = 0; i < g_ball_count; i++) {
         const ball_t *ball = &g_balls[i];
         int16_t y = mirror_y(ball->y);
@@ -779,50 +924,11 @@ static void draw_ball_reflections(void)
  * Scenery and text
  *--------------------------------------------------------------------------*/
 
-#define MOON_X 262
-#define MOON_Y 25
-#define STARS  26
-
-static void draw_moon_and_stars(void)
-{
-    static const uint8_t stars[STARS][2] = {
-        { 5, 12 }, { 17, 38 }, { 29, 6 }, { 38, 25 }, { 46, 47 }, { 55, 15 },
-        { 63, 33 }, { 71, 4 }, { 79, 21 }, { 86, 42 }, { 94, 10 },
-        { 101, 29 }, { 109, 18 }, { 117, 45 }, { 126, 7 }, { 133, 35 },
-        { 140, 23 }, { 148, 13 }, { 153, 40 }, { 12, 24 }, { 34, 44 },
-        { 52, 28 }, { 75, 36 }, { 98, 48 }, { 121, 27 }, { 144, 3 }
-    };
-    uint8_t i;
-
-    /* Noon hides the stars, so they are not drawn then. */
-    if (g_day != 3 || g_blend) {
-        for (i = 0; i < STARS; i++) {
-            int16_t x = stars[i][0] * 2 + (i & 1);
-            uint8_t level = (uint8_t)((i + ((g_time + i * 37) >> 5)) % 3);
-            if (x > MOON_X - 24 && x < MOON_X + 24) continue;
-            put(SPR_STAR + level, x, stars[i][1]);
-        }
-    }
-    put(SPR_MOON, MOON_X, MOON_Y);
-}
-
-static void draw_moon_path(void)
-{
-    uint8_t i;
-
-    for (i = 0; i < 14; i++) {
-        int16_t y = WATER_TOP + 3 + i * 3;
-        int8_t s = SIN(g_time * 2 + i * 67);
-        put(SPR_GLINT + (s > 60 ? 2 : s > -30 ? 1 : 0),
-            MOON_X + (SIN(g_time + i * 41) * (i + 3) >> 7), y);
-    }
-}
-
 /* Columns stand on the terrace: same camera as the floor. */
 static void draw_pillars(uint8_t near_row)
 {
     uint16_t camera = (uint16_t)(g_travel >> 8);
-    uint16_t spacing = near_row ? 1024 : 512;
+    uint16_t spacing = near_row || g_detail->pillars < 2 ? 1024 : 512;
     int16_t scale = near_row ? 310 : 112;           /* 8.8 */
     int16_t at = (int16_t)(spacing / 2 - (camera & (spacing - 1)));
     int8_t i;
@@ -831,7 +937,7 @@ static void draw_pillars(uint8_t near_row)
         int16_t x = 160 + (int16_t)(((long)(at + i * (int16_t)spacing) *
                                      scale) >> 8);
         if (x > -40 && x < 360) {
-            put(SPR_PILLAR + near_row, x, near_row ? 206 : GROUND_TOP + 7);
+            put(SPR_PILLAR + near_row, x, near_row ? 206 : GROUND_TOP + 6);
         }
     }
 }
@@ -839,22 +945,22 @@ static void draw_pillars(uint8_t near_row)
 static void draw_logo(void)
 {
     static const char *line[2] = { "DRAGON", "LAKE" };
-    static const uint8_t start[2] = { 66, 100 };
+    static const uint8_t start[2] = { 78, 110 };
     uint8_t row, i;
     uint8_t index = 0;
 
-    if (g_time < 60 || g_time > 1000) return;
+    if (g_time < 60 || g_time > 720) return;
     for (row = 0; row < 2; row++) {
         int16_t x = start[row];
         for (i = 0; line[row][i]; i++, index++) {
             int16_t t = g_time - 60 - index * 9;
-            int16_t y = 26 + row * 40;
+            int16_t y = 28 + row * 34;
             uint16_t id = SPR_LOGO +
                           find_letter(ART_LOGO_CHARS, line[row][i]);
 
             if (t < 64) y -= (int16_t)((long)(64 - t) * (64 - t) >> 5);
             else y += SIN((t - 64) * 2) >> 5;
-            if (t > 780) y -= (int16_t)((long)(t - 780) * (t - 780) >> 6);
+            if (t > 500) y -= (int16_t)((long)(t - 500) * (t - 500) >> 6);
             if (y > -40) put_letter(id, x, y);
             x += art_sprites[id].origin_y + 3;
         }
@@ -866,37 +972,51 @@ static const char g_message[] =
     "DRAWN WITH 32-BIT WRITES IN ONE PASS PER VGA PLANE.   "
     "THE MOUNTAINS USE HARDWARE SCROLLING IN A 64K RING.   "
     "THE LAKE AND THE FLOOR SCROLL EVERY LINE AT ITS OWN SPEED.   "
+    "ONE FRAME PER RETRACE, 70 TIMES A SECOND.   "
     "STEER THE DRAGON WITH THE ARROW KEYS, SPACE BREATHES FIRE...   "
     "386 AND VGA, 320X200, 256 COLORS, MODE X.          ";
+
+#define TURN_STEPS  1600
+
+static void step_turns(void)
+{
+    uint8_t text_turn = (uint8_t)((g_time / TURN_STEPS) & 1);
+    uint8_t text = !g_detail->take_turns || text_turn;
+    uint8_t balls = !g_detail->take_turns || !text_turn;
+
+    if (g_time < 700) text = balls = 0; /* only the logo */
+    if (!text && g_text_away < AWAY) g_text_away++;
+    if (!balls && g_balls_away < AWAY) g_balls_away++;
+    /* Each waits until the other one is gone. */
+    if (text && g_text_away &&
+        (balls || g_balls_away == AWAY)) g_text_away--;
+    if (balls && g_balls_away &&
+        (text || g_text_away == AWAY)) g_balls_away--;
+}
 
 static void draw_message(void)
 {
     static uint16_t first;
     static int16_t offset = 320;
     static uint16_t last_time;
-    static uint8_t running;
     int16_t x;
     uint16_t i;
 
-    if (!running) {
-        if (g_time < 1100) return;
-        running = 1;
-        last_time = g_time;
-    }
-    offset -= (int16_t)(g_time - last_time) * 2;
+    if (g_text_away < 32) offset -= (int16_t)(g_time - last_time) * 2;
     last_time = g_time;
+    if (g_text_away >= 32) return;      /* below the screen, and waiting */
 
     /* The wave runs against the text. If it ran along with it, every letter
      * would keep its height and the line would look frozen. */
     x = offset;
     i = first;
     while (x < 320) {
-        int16_t glyph = find_letter(ART_SCROLL_CHARS, g_message[i]);
+        uint8_t id = g_scroll_font[g_message[i] - 32];
         uint8_t advance = 7;
 
-        if (glyph >= 0) {
-            advance = put_letter(SPR_SCROLL + glyph, x,
-                                 10 + (SIN(x - g_time) * 5 >> 6)) + 1;
+        if (id) {
+            advance = put_letter(id, x, GROUND_TOP + 9 + g_text_away +
+                                 (SIN(x - g_time) * 7 >> 7)) + 1;
         }
         if (x + advance < -24) {
             first = i + 1;
@@ -924,7 +1044,8 @@ static void put_number(char *out, uint16_t value)
 
 static void run(void)
 {
-    static char counters[] = "SPRITES     FPS    ";
+    static char fps[] = "FPS    ";
+    static char sprites[] = "SPRITES    ";
     uint32_t last;
     uint32_t second;
     uint16_t frames = 0;
@@ -941,14 +1062,22 @@ static void run(void)
 
         retro_keyboard_update();
         if (retro_key_down(KEY_ESC)) break;
-        if (retro_key_pressed(KEY_H)) show_counters ^= 1;
+        if (retro_key_pressed(KEY_H)) {
+            show_counters = (show_counters + 1) % 3;
+        }
         if (retro_key_pressed(KEY_T)) g_hold = 0;
         if ((retro_key_pressed(KEY_EQUALS) ||
              retro_key_pressed(KEY_NUMPAD_PLUS)) &&
-            g_ball_count <= MAX_BALLS - 8) g_ball_count += 8;
+            g_ball_count <= MAX_BALLS - 8) {
+            g_auto = 0;
+            set_ball_count(g_ball_count + 8);
+        }
         if ((retro_key_pressed(KEY_MINUS) ||
              retro_key_pressed(KEY_NUMPAD_MINUS)) &&
-            g_ball_count >= 8) g_ball_count -= 8;
+            g_ball_count >= 8) {
+            g_auto = 0;
+            set_ball_count(g_ball_count - 8);
+        }
 
         for (i = 0; i < steps; i++) {
             g_time++;
@@ -956,55 +1085,62 @@ static void run(void)
             step_dragon();
             step_particles();
             step_balls();
+            step_turns();
         }
         place_dragon();
-        place_balls();
+        if (g_balls_away < AWAY) place_balls();
         sky_x = (uint16_t)((g_travel >> SKY_SHIFT) % ART_WORLD_WIDTH);
 
         spent_on(T_LOGIC);
         retro_ring_scroll(&g_ring, g_travel >> SKY_SHIFT);
         spent_on(T_SCROLL);
-        update_lines(sky_x, g_ring.pan);
-        modex_draw_lines(g_lines, ART_WATER_ROWS + ART_GROUND_ROWS,
-                         RETRO_RING_ADDRESS(&g_ring, WATER_TOP),
-                         RETRO_RING_STRIDE, RETRO_RING_COLUMNS);
+        update_lake(sky_x);
+        modex_draw_lines(g_lines, g_cells, ART_WATER_ROWS,
+                         RETRO_RING_LINES(&g_ring, WATER_TOP),
+                         RETRO_RING_STRIDE);
+        update_floor();
+        modex_draw_lines(g_lines + ART_WATER_ROWS, NULL, ART_GROUND_ROWS,
+                         RETRO_RING_LINES(&g_ring, GROUND_TOP),
+                         RETRO_RING_STRIDE);
         spent_on(T_LINES);
 
         /* Back to front */
-        draw_moon_and_stars();
         g_ring.clip_top = WATER_TOP;
         g_ring.clip_bottom = GROUND_TOP;
-        draw_moon_path();
-        draw_ball_reflections();
-        draw_dragon_reflection();
+        if (g_balls_away < 60) draw_ball_reflections();
+        if (g_detail->mirror_step) draw_dragon_reflection();
         g_ring.clip_top = 0;
         g_ring.clip_bottom = ROWS;
-        draw_balls(0, BUCKETS / 2);
+        if (g_balls_away < AWAY) draw_balls(0, BUCKETS / 2);
         draw_dragon();
-        draw_balls(BUCKETS / 2, BUCKETS);
+        if (g_balls_away < AWAY) draw_balls(BUCKETS / 2, BUCKETS);
         draw_particles();
         draw_logo();
         draw_message();
-        draw_pillars(0);
-        draw_pillars(1);
-        if (show_counters) {
-            put_number(counters + 8, g_ring.item_count + 13);
-            put_text(6, 188, counters);
+        if (g_detail->pillars > 0) draw_pillars(0);
+        if (g_detail->pillars > 1) draw_pillars(1);
+        if (show_counters) put_text(6, 4, fps);
+        if (show_counters == 2) {
+            put_number(sprites + 8, g_ring.list.count + 10);
+            put_text(60, 4, sprites);
         }
         all_frames++;
-        all_sprites += g_ring.item_count;
+        all_sprites += g_ring.list.count;
         spent_on(T_LIST);
         retro_ring_draw(&g_ring);
         spent_on(T_SPRITES);
 
-        palette_blend();
+        if (g_colors_left) palette_blend();
+        govern(clock_read() - last);
         retro_ring_flip(&g_ring);
-        retro_modex_palette_set_range(g_chunk * 32, 32, g_palette);
-
         now = clock_read();
+        if (g_colors_left) {
+            retro_modex_palette_set_range(g_chunk * CHUNK, CHUNK,
+                                          g_palette);
+        }
         frames++;
         if (now - second >= PIT_RATE / 2) {
-            put_number(counters + 16,
+            put_number(fps + 4,
                        (uint16_t)((frames * PIT_RATE + (now - second) / 2) /
                                   (now - second)));
             frames = 0;
@@ -1057,8 +1193,10 @@ static int demo(int argc, char **argv)
             ? art_sky0 + (uint16_t)i * ART_WORLD_WIDTH
             : art_sky1 + (uint16_t)(i - half) * ART_WORLD_WIDTH;
     }
+    init_fonts();
     init_lines();
     init_dragon();
+    set_ball_count(g_detail->balls);
 
     if (retro_modex_init_ex(ROWS, RETRO_RING_STRIDE, &state)
         != RETRO_MODEX_OK) {
@@ -1070,7 +1208,7 @@ static int demo(int argc, char **argv)
     }
     source.rows = g_sky_rows;
     source.columns = ART_WORLD_WIDTH / 4;
-    retro_ring_init(&g_ring, &source, ART_SKY_ROWS, ROWS, g_items, MAX_ITEMS);
+    retro_ring_init(&g_ring, &source, ART_SKY_ROWS, ROWS, g_list, MAX_ITEMS);
 
     if (music) {
         retro_rad_set_looping(1);

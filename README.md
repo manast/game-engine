@@ -104,6 +104,10 @@ balls, T moves on to the next time of day, H hides the counters. `DRAGON /T`
 writes the time spent in each part of a frame to `DRAGON.LOG`. It needs a 386,
 VGA and about 560 KB of free conventional memory.
 
+The demo draws one frame per retrace, 70 per second. It opens with a light
+scene, measures how long a frame takes, and adds balls, pillars and
+reflections if the machine has room for them.
+
 The parts are reusable: [compiled sprites](engine/include/retro/compiled_sprite.h),
 [ring scroll](engine/include/retro/ring_scroll.h) and
 [line scroll](engine/include/retro/line_scroll.h).

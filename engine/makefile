@@ -51,7 +51,7 @@ $(OBJDIR_ENGINE)/debug_visual.obj: engine/src/debug/debug_visual.c
 $(OBJDIR_ENGINE)/ring_scroll.obj: engine/src/modex/ring_scroll.c engine/include/retro/ring_scroll.h
 	$(CC) $(CFLAGS_386) -fo=$@ engine/src/modex/ring_scroll.c
 
-$(OBJDIR_ENGINE)/ring_scroll_asm.obj: engine/asm/modex/ring_scroll.asm
+$(OBJDIR_ENGINE)/ring_scroll_asm.obj: engine/asm/modex/ring_scroll.asm engine/asm/modex/draw_list.inc
 	$(NASM) $(ASMFLAGS) -o $@ engine/asm/modex/ring_scroll.asm
 
 $(OBJDIR_ENGINE)/line_scroll_asm.obj: engine/asm/modex/line_scroll.asm
@@ -187,7 +187,7 @@ $(OBJDIR_ENGINE)/file_loader.obj: engine/src/file/file_loader.c
 $(OBJDIR_ENGINE)/compiled_sprite.obj: engine/src/sprite/compiled_sprite.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/sprite/compiled_sprite.c
 
-$(OBJDIR_ENGINE)/compiled_sprite_asm.obj: engine/asm/modex/compiled_sprite.asm
+$(OBJDIR_ENGINE)/compiled_sprite_asm.obj: engine/asm/modex/compiled_sprite.asm engine/asm/modex/draw_list.inc
 	$(NASM) $(ASMFLAGS) -o $@ engine/asm/modex/compiled_sprite.asm
 
 $(OBJDIR_ENGINE)/pageflip.obj: engine/src/pageflip/pageflip.c

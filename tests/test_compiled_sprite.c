@@ -13,14 +13,14 @@ static uint8_t g_vram[65536], g_hits[65536];
 static uint8_t g_code[60000], g_pixels[64 * 64];
 static uint32_t g_writes;
 
-/* Only what the generator emits: MOV [DI+disp],imm / ADD DI,imm16 / RETF. */
+/* Only what the generator emits: MOV [DI+disp],imm / ADD DI,imm16 / POP DI, RETF. */
 static int run(const uint8_t *code, uint16_t di)
 {
     for (;;) {
         int size = 2, i;
         uint16_t at = di;
 
-        if (*code == 0xCB) return 1;
+        if (code[0] == 0x5F && code[1] == 0xCB) return 1;
         if (code[0] == 0x81 && code[1] == 0xC7) {
             di += code[2] | code[3] << 8;
             code += 4;

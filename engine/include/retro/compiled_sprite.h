@@ -84,28 +84,60 @@ void retro_sprite_pool_free(retro_sprite_pool_t *pool);
 /*----------------------------------------------------------------------------
  * Draw list: any number of sprites of any size, drawn back to front with four
  * Map Mask writes in total.
+ *
+ * There is one chain of links per plane: destination, then the far address of
+ * the code. Drawing points SS:SP at a chain. Every compiled sprite ends with
+ * POP DI and RETF, so it goes straight to the next one and there is no loop
+ * and no call. Interrupts push below SP, over links that are already used,
+ * and the slack in front of the first chain gives them room at the start.
  *--------------------------------------------------------------------------*/
 
+#define RETRO_DRAW_LINK_BYTES  6
+#define RETRO_DRAW_CLIP_BYTES  12       /* per sprite, used when clipped */
+#define RETRO_DRAW_LIST_SLACK  1024
+
+/** Memory for a list of up to `capacity` sprites. Must stay below 64 KB. */
+#define RETRO_DRAW_LIST_BYTES(capacity) \
+    (RETRO_DRAW_LIST_SLACK + 1 + \
+     ((capacity) + 1) * 4 * RETRO_DRAW_LINK_BYTES + \
+     (capacity) * RETRO_DRAW_CLIP_BYTES)
+
+/* draw_list.inc knows this layout. */
 typedef struct {
-    uint16_t dest_vram;             /**< Address of the first drawn byte */
-    uint8_t x_offset;               /**< Pixel offset inside it, 0-3 */
-    uint8_t clipped;                /**< 0: run the compiled code */
-    const retro_compiled_sprite_t __far *sprite;
-    /* Used only when clipped is set. */
-    uint8_t skip_cols;              /**< Bytes skipped at the left */
-    uint8_t cols;                   /**< Bytes drawn per plane and row */
-    uint8_t skip_rows;
-    uint8_t rows;
-} retro_draw_item_t;
+    uint16_t first;                 /**< Offset of the chain of plane 0 */
+    uint16_t segment;
+    uint16_t pitch;                 /**< Bytes from one chain to the next */
+    uint16_t capacity;
+    uint16_t count;
+    uint16_t next;                  /**< Next free link of plane 0 */
+} retro_draw_list_t;
+
+void retro_draw_list_clear(retro_draw_list_t *list);
+
+void retro_draw_list_init(retro_draw_list_t *list, void __far *memory,
+                          uint16_t capacity);
+
+/**
+ * Append a sprite that is completely visible.
+ *
+ * @param dest_vram Address of the byte that holds the left edge
+ * @param x_offset  Pixel offset inside that byte, 0-3
+ * @return 0 when the list is full
+ */
+int retro_draw_list_add(retro_draw_list_t *list,
+                        const retro_compiled_sprite_t __far *sprite,
+                        uint16_t dest_vram, uint16_t x_offset);
 
 /** True when `rows` rows from address `dest` run past the end of VRAM. */
 #define RETRO_VRAM_WRAPS(dest, rows, stride) \
     ((uint16_t)((dest) + (uint16_t)(rows) * (stride)) < (uint16_t)(dest))
 
-/** Draw a list in Write Mode 0. Leaves all planes enabled. */
-void modex_draw_list(const retro_draw_item_t __far *items, uint16_t count);
+/** Draw a list in Write Mode 0. Leaves all planes enabled, keeps the list. */
+void modex_draw_list(const retro_draw_list_t *list);
 
 #ifdef __WATCOMC__
+#pragma aux retro_draw_list_add parm caller [] value [ax] \
+    modify [ax bx cx dx si di es]
 #pragma aux modex_draw_list parm caller [] modify [ax bx cx dx si di es]
 #endif
 

@@ -2,9 +2,10 @@
  * @file compiled_sprite.c
  * @brief Compiled sprite code generator
  *
- * Generated routines run with DS = A000h and DI = destination, change only
- * DI, and end with RETF. DS:DI needs no segment prefix, which saves a byte
- * and a 486 clock per write.
+ * Generated routines run with DS = A000h and DI = destination and change only
+ * DI. DS:DI needs no segment prefix, which saves a byte and a 486 clock per
+ * write. They end with POP DI and RETF, so each one loads the destination of
+ * the next sprite and jumps there: see the draw list.
  */
 
 #include <retro/compiled_sprite.h>
@@ -39,9 +40,9 @@ static void block_shrink(uint8_t __far *block, uint16_t size)
 #define block_shrink(block, size) ((void)(block))
 #endif
 
-/* Longest write (66 C7 85 disp16 imm32) plus ADD DI, imm16 and RETF. */
+/* Longest write (66 C7 85 disp16 imm32) plus ADD DI, imm16, POP DI, RETF. */
 #define MAX_WRITE_BYTES 9
-#define MAX_TAIL_BYTES  5
+#define MAX_TAIL_BYTES  6
 
 /* Moving DI costs 4 bytes and saves one per write that then fits disp8. */
 #define REBASE_MIN_WRITES 5
@@ -141,6 +142,7 @@ static uint8_t __far *compile_plane(uint8_t __far *out,
         plane += pitch;
         at += stride;
     }
+    *out++ = 0x5F;                                  /* POP DI */
     *out++ = 0xCB;                                  /* RETF */
     return out;
 }
@@ -162,7 +164,7 @@ uint16_t retro_compile_sprite(void __far *dst, uint16_t dst_size,
         dst_size = (uint16_t)-FP_OFF(dst);
     }
 #endif
-    if (dst_size < sizeof(*sprite) + 8 || width == 0 || height == 0 ||
+    if (dst_size < sizeof(*sprite) + 12 || width == 0 || height == 0 ||
         width > 252) {
         return 0;
     }
@@ -185,6 +187,30 @@ uint16_t retro_compile_sprite(void __far *dst, uint16_t dst_size,
     }
     sprite->size = (uint16_t)((out - start + 1) & ~1);
     return sprite->size;
+}
+
+void retro_draw_list_init(retro_draw_list_t *list, void __far *memory,
+                          uint16_t capacity)
+{
+#ifdef __WATCOMC__
+    /* Words stay aligned, which matters for a list read as a stack. */
+    list->first = (uint16_t)((FP_OFF(memory) + 1) & ~1) +
+                  RETRO_DRAW_LIST_SLACK;
+    list->segment = FP_SEG(memory);
+#else
+    (void)memory;
+    list->first = 0;
+    list->segment = 0;
+#endif
+    list->pitch = (capacity + 1) * RETRO_DRAW_LINK_BYTES;
+    list->capacity = capacity;
+    retro_draw_list_clear(list);
+}
+
+void retro_draw_list_clear(retro_draw_list_t *list)
+{
+    list->count = 0;
+    list->next = list->first;
 }
 
 void retro_sprite_pool_init(retro_sprite_pool_t *pool, uint16_t block_size)

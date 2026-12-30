@@ -20,13 +20,16 @@
 #define ROWS        200
 #define SRC_COLUMNS 100
 #define SPRITES     24
+#define DRIFT_ROWS  44              /* lines that drift with the sky */
 #define KINDS       5
 
 static retro_ring_t g_ring;
-static retro_draw_item_t __far g_items[SPRITES];
+static uint8_t __far g_list[RETRO_DRAW_LIST_BYTES(SPRITES)];
 static const uint8_t __far * __far g_rows[SKY_ROWS];
 static retro_line_t __far g_lines[ROWS - SKY_ROWS];
-static uint8_t __far g_texture[4 * (SRC_COLUMNS + 82)];
+static uint32_t __far g_cells[DRIFT_ROWS];
+static uint16_t g_wave[DRIFT_ROWS], g_drawn_wave[2][DRIFT_ROWS];
+static uint8_t __far g_texture[4 * (SRC_COLUMNS + 85)];
 static uint8_t __far g_expect[ROWS][320];
 static uint8_t __far *g_pixels[KINDS];
 static const uint8_t g_size[KINDS][2] = {
@@ -66,8 +69,8 @@ int main(void)
             row[(x & 3) * SRC_COLUMNS + (x >> 2)] = sky_pixel(x, y);
         }
     }
-    for (x = 0; x < (SRC_COLUMNS + 82) * 4; x++) {
-        g_texture[(x & 3) * (SRC_COLUMNS + 82) + (x >> 2)] =
+    for (x = 0; x < (SRC_COLUMNS + 85) * 4; x++) {
+        g_texture[(x & 3) * (SRC_COLUMNS + 85) + (x >> 2)] =
             sky_pixel(x % (SRC_COLUMNS * 4), 500);
     }
     retro_sprite_pool_init(&pool, 0xF000);
@@ -95,7 +98,7 @@ int main(void)
         != RETRO_MODEX_OK) return 1;
     source.rows = g_rows;
     source.columns = SRC_COLUMNS;
-    retro_ring_init(&g_ring, &source, SKY_ROWS, ROWS, g_items, SPRITES);
+    retro_ring_init(&g_ring, &source, SKY_ROWS, ROWS, g_list, SPRITES);
 
     for (frame = 0; frame < 9000; frame++) {
         uint8_t check = frame % 97 < 3 || (g_ring.page > 0xBE00 &&
@@ -107,19 +110,34 @@ int main(void)
         for (y = SKY_ROWS; y < ROWS; y++) {
             retro_line_t __far *line = &g_lines[y - SKY_ROWS];
             line->row = g_texture;
-            line->plane_pitch = SRC_COLUMNS + 82;
+            line->plane_pitch = SRC_COLUMNS + 85;
             line->x = rand() % (SRC_COLUMNS * 4);
         }
-        modex_draw_lines(g_lines, ROWS - SKY_ROWS,
-                         RETRO_RING_ADDRESS(&g_ring, SKY_ROWS),
-                         RETRO_RING_STRIDE, RETRO_RING_COLUMNS);
+        /* The first ones drift with the sky, and now and then one of them
+         * moves by itself. Only what changed is drawn. */
+        for (y = 0; y < DRIFT_ROWS; y++) {
+            uint16_t *drawn = &g_drawn_wave[g_ring.hidden][y];
+            if (rand() % 8 == 0) g_wave[y] = rand() % 13;
+            g_cells[y] = g_ring.stale[(SKY_ROWS + y) >> 2];
+            if (*drawn != g_wave[y]) g_cells[y] = RETRO_RING_ALL_CELLS;
+            *drawn = g_wave[y];
+            g_lines[y].x = (uint16_t)((scroll + g_wave[y] + SRC_COLUMNS * 4 -
+                                       g_ring.lead) % (SRC_COLUMNS * 4));
+        }
+        modex_draw_lines(g_lines, g_cells, DRIFT_ROWS,
+                         RETRO_RING_LINES(&g_ring, SKY_ROWS),
+                         RETRO_RING_STRIDE);
+        modex_draw_lines(g_lines + DRIFT_ROWS, NULL,
+                         ROWS - SKY_ROWS - DRIFT_ROWS,
+                         RETRO_RING_LINES(&g_ring, SKY_ROWS + DRIFT_ROWS),
+                         RETRO_RING_STRIDE);
         if (check) {
             for (y = 0; y < ROWS; y++) {
                 for (x = 0; x < 320; x++) {
                     g_expect[y][x] = y < SKY_ROWS
                         ? sky_pixel((uint16_t)((scroll + x) %
                                     (SRC_COLUMNS * 4)), y)
-                        : sky_pixel((g_lines[y - SKY_ROWS].x + g_ring.pan +
+                        : sky_pixel((g_lines[y - SKY_ROWS].x + g_ring.lead +
                                      x) % (SRC_COLUMNS * 4), 500);
                 }
             }

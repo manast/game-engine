@@ -38,7 +38,8 @@ static retro_batch_bg_vram_desc_t g_bg_vram_descriptors[MAX_SPRITES];
 static uint8_t __far g_sprite[256];
 static uint8_t __far g_opaque_sprite[16][16];
 static uint8_t __far g_compiled[2048];
-static retro_draw_item_t g_items[MAX_SPRITES];
+static uint8_t __far g_list_memory[RETRO_DRAW_LIST_BYTES(MAX_SPRITES)];
+static retro_draw_list_t g_list;
 static retro_sprite_batch_entry_t g_opaque_vram_entries[OPAQUE_TEST_COUNT];
 static retro_sprite_batch_entry_ram_t
     g_opaque_ram_entries[OPAQUE_TEST_COUNT + 1];
@@ -587,7 +588,8 @@ static void draw_monolithic(uint16_t count)
 
 static void draw_compiled(uint16_t count)
 {
-    modex_draw_list((retro_draw_item_t __far *)g_items, count);
+    (void)count;                    /* the list knows its length */
+    modex_draw_list(&g_list);
 }
 
 static uint32_t measure(void (*draw)(uint16_t), uint16_t count)
@@ -634,11 +636,12 @@ static void report_case(FILE *log, uint16_t count, uint8_t mixed_offsets)
     save_ticks = measure(save_backgrounds, count);
     split_ticks = measure(draw_split, count);
     monolithic_ticks = measure(draw_monolithic, count);
+    retro_draw_list_init(&g_list, g_list_memory, MAX_SPRITES);
     for (index = 0; index < count; index++) {
-        g_items[index].dest_vram = g_descriptors[index].dest_vram;
-        g_items[index].x_offset = g_descriptors[index].x_offset;
-        g_items[index].clipped = 0;
-        g_items[index].sprite = (retro_compiled_sprite_t __far *)g_compiled;
+        retro_draw_list_add(&g_list,
+                            (retro_compiled_sprite_t __far *)g_compiled,
+                            g_descriptors[index].dest_vram,
+                            g_descriptors[index].x_offset);
     }
     compiled_ticks = measure(draw_compiled, count);
     /* Add the phases instead of timing them together: a full frame of 16

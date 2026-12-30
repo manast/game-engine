@@ -19,9 +19,10 @@ DATA = os.path.join(ROOT, "demos/dragon_lake/data")
 HEADER = os.path.join(ROOT, "demos/dragon_lake/src/art.h")
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 
-SKY_ROWS, WATER_ROWS, GROUND_ROWS = 108, 44, 48
+MOON = (330, 28)       # center, in world pixels
+SKY_ROWS, WATER_ROWS, GROUND_ROWS = 124, 44, 32
 WORLD = 512            # sky and water period in pixels
-SCREEN_COLUMNS = 82    # bytes per row the line scroller may read past x
+SCREEN_COLUMNS = 85    # bytes per row the line scroller may read past x
 
 rng = np.random.default_rng(7)
 
@@ -176,6 +177,17 @@ def make_sky():
     streak = np.clip((clouds - .5) * 3.2, -.2, 1) * np.sin(np.pi * t) ** 2
     img = dither(t * np.ones((1, w)) + streak * .2, "sky")
 
+    # Stars belong to the background, so they cost nothing per frame.
+    for i in range(70):
+        y, x = int(rng.integers(2, 62)), int(rng.integers(0, w))
+        img[y, x] = RAMPS["star"][0] + i % 3
+
+    # So does the moon: it drifts with the mountains and the lake.
+    disc = moon()
+    y, x = MOON[1] - 22, MOON[0] - 22
+    area = img[y:y + 44, x:x + 44]
+    area[disc > 0] = disc[disc > 0]
+
     depth = 220
     ridges = fractal(depth, w, 3, 7, 7, ridged=True, gain=.5)
     big = fractal(depth, w, 2, 4, 3)
@@ -226,12 +238,17 @@ def make_water(sky):
     first = RAMPS["water"][0]
     for r in range(h):
         # Rows further down the lake look at steeper angles.
-        source = SKY_ROWS - 1 - min(int(r * 1.35 + r * r * .024), 107)
+        source = SKY_ROWS - 1 - min(int(r * 1.5 + r * r * .027), SKY_ROWS - 1)
         row = sky[source]
         value = np.zeros(w)
         s, f, n = (RAMPS[k][0] for k in ("sky", "far", "near"))
         is_sky = row < f
         is_far = (row >= f) & (row < n)
+        is_moon = (row >= RAMPS["moon"][0]) & (row < RAMPS["text"][0])
+        row = np.where(is_moon, 12, row)
+        is_star = row >= RAMPS["star"][0]
+        row = np.where(is_star, np.roll(row, 1), row)
+        is_sky, is_far = row < f, (row >= f) & (row < n)
         value[is_sky] = (40 - (row[is_sky] - s + 1)) / 39 * 23
         value[is_far] = 26 + (row[is_far] - f) / 15 * 5
         rest = ~is_sky & ~is_far
@@ -247,6 +264,12 @@ def make_water(sky):
         out[r][spark & is_sky] = first + np.clip(level[spark & is_sky] - 7,
                                                  0, 23)
         out[r][spark & ~is_sky] = first + 14
+        # The path of the moon: broken streaks, wider toward the viewer
+        if r % 3 != 1:
+            half = int((3 + r * .32) * (.35 + rng.random()))
+            at = MOON[0] + int((rng.random() - .5) * (4 + r * .3))
+            out[r][at - half:at + half + 1] = RAMPS["moon"][0] + \
+                (4 if r % 3 else 2)
     return out
 
 
@@ -465,6 +488,16 @@ def dragon_segment(diameter, angle, legs=False):
     return img
 
 
+def cut_covered(img, center, angle, spacing, diameter):
+    """Drop the pixels that the next segment toward the head always covers."""
+    ys, xs = np.mgrid[0:img.shape[0], 0:img.shape[1]]
+    x = xs + .5 - center - np.cos(angle) * spacing
+    y = ys + .5 - center + np.sin(angle) * spacing
+    out = img.copy()
+    out[np.hypot(x, y) < diameter / 2 - 2.5] = 0
+    return out
+
+
 def ball(diameter, name, over=6):
     s = Scene()
     s.ball(name, (0, 0, 0), 1)
@@ -623,6 +656,7 @@ SCROLL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!-'"
 SMALL_CHARS = "0123456789SPRITEFKLUDANQOWHMCBGY"
 LOGO = "DRAGONLKE"
 SEGMENTS = (20, 18, 15, 12, 9)
+SPACING = (144, 128, 108, 84, 64)    # to the next segment, 1/16 pixels
 ANGLES = 12
 
 
@@ -641,9 +675,14 @@ def main():
     for a in (11, 0, 1):
         s.add(dragon_head(a * turn, True), (22, 23))
     s.begin("BODY")
-    for d in SEGMENTS:
+    for i, d in enumerate(SEGMENTS):
         for a in range(ANGLES):
-            s.add(dragon_segment(d, a * turn))
+            img = dragon_segment(d, a * turn)
+            half = img.shape[0] / 2
+            # Near the head the body gets thinner, so count on a smaller one.
+            cover = SEGMENTS[min(i + 1, len(SEGMENTS) - 1)]
+            s.add(cut_covered(img, half, a * turn, SPACING[i] / 16, cover),
+                  (int(half), int(half)))
     s.begin("LEGS")
     for a in range(ANGLES):
         s.add(dragon_segment(18, a * turn, True))
@@ -666,23 +705,14 @@ def main():
     s.begin("FOAM")
     for d in (7, 4):
         s.add(ball(d, "moon"))
-    s.begin("MOON")
-    s.add(moon())
-    s.begin("STAR")
-    for i in range(3):
-        s.add(np.array([[RAMPS["star"][0] + i]], np.uint8), (0, 0))
-    s.begin("GLINT")
-    for w in (4, 9, 16):
-        s.add(np.full((1, w), RAMPS["moon"][0] + (3 if w > 4 else 5),
-                      np.uint8))
     s.begin("PILLAR")
-    s.add(pillar(20, 74), (10, 74))
+    s.add(pillar(16, 68), (8, 68))
     s.add(pillar(44, 168), (22, 168))
     s.begin("LOGO")
-    for img, advance in glyphs(34, LOGO, 40, 36):
+    for img, advance in glyphs(29, LOGO, 36, 30):
         s.add(img, advance=advance)
     s.begin("SCROLL")
-    for img, advance in glyphs(17, SCROLL_CHARS, 24, 20):
+    for img, advance in glyphs(15, SCROLL_CHARS, 20, 18):
         used = max(4, np.nonzero(img.any(0))[0][-1] + 1)
         s.add(img[:, :used], advance=advance)
     s.begin("SMALL")
@@ -717,6 +747,8 @@ def main():
                      ("SPRITE_COUNT", len(s.table)), ("ANGLES", ANGLES),
                      ("BODY_SIZES", len(SEGMENTS))):
             f.write("#define ART_%s %d\n" % (k, v))
+        f.write("/* Distance between body segments per size, 1/16 pixels. */\n"
+                "#define ART_SPACING { %s }\n" % ", ".join(map(str, SPACING)))
         for name, index in s.names:
             f.write("#define SPR_%s %d\n" % (name, index))
         for k, v in (("SCROLL", SCROLL_CHARS), ("SMALL", SMALL_CHARS),
