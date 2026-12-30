@@ -190,6 +190,23 @@ _modex_ring_upload_column:
     pop bp
     retf
 
+; void modex_ring_latch_mode(uint16_t on)
+GLOBAL _modex_ring_latch_mode
+GLOBAL modex_ring_latch_mode_
+modex_ring_latch_mode_:
+_modex_ring_latch_mode:
+    push bp
+    mov bp, sp
+    mov dx, 0x3CE
+    mov ax, 0x4005              ; 256-color shift, Write Mode 0
+    or ah, [bp+6]
+    out dx, ax
+    mov dx, 0x3C4
+    mov ax, 0x0F02
+    out dx, ax
+    pop bp
+    retf
+
 ; void modex_ring_show(uint16_t start, uint16_t pan)
 ;
 ; Queues the start address outside the retrace, waits for the retrace that
@@ -233,3 +250,186 @@ _modex_ring_show:
     sti
     pop bp
     retf
+
+; ============================================================================
+; int retro_ring_add(retro_ring_t *ring,                              [bp+6]
+;                    const retro_compiled_sprite_t __far *sprite,     [bp+10]
+;                    int16_t x,                                       [bp+14]
+;                    int16_t y)                                       [bp+16]
+;
+; Clips a sprite, appends it to the draw list and marks the cells it covers.
+; ============================================================================
+
+; retro_ring_t
+RG_BACKED       equ 6
+RG_HIDDEN       equ 8
+RG_PAN          equ 9
+RG_PAGE         equ 10
+RG_ITEMS        equ 30
+RG_CAPACITY     equ 34
+RG_COUNT        equ 36
+RG_CLIP_TOP     equ 38
+RG_CLIP_BOTTOM  equ 40
+RG_DIRTY        equ 42
+RG_DIRTY_SIZE   equ 200         ; per page
+RING_STRIDE     equ 84
+
+GLOBAL _retro_ring_add
+GLOBAL retro_ring_add_
+retro_ring_add_:
+_retro_ring_add:
+    push bp
+    mov bp, sp
+    sub sp, 6
+%define SKIP_ROWS byte [bp-2]
+%define SKIP_COLS byte [bp-1]
+%define COLUMN    word [bp-4]
+%define COLS      word [bp-6]
+    push ds
+    push si
+    push di
+
+    lds si, [bp+6]
+    les bx, [bp+10]
+    movzx di, byte [es:bx+16]   ; DI = columns to draw
+    movzx cx, byte [es:bx+17]   ; CX = rows to draw
+    xor bx, bx                  ; BL = clipped, BH = x offset
+    mov [bp-2], bx
+    mov dx, [bp+16]             ; DX = y
+
+    mov ax, [si+RG_CLIP_TOP]
+    sub ax, dx
+    jle .top_ok
+    mov SKIP_ROWS, al
+    sub cx, ax
+    add dx, ax
+    inc bx
+.top_ok:
+    mov ax, [si+RG_CLIP_BOTTOM]
+    sub ax, dx
+    cmp cx, ax
+    jle .bottom_ok
+    mov cx, ax
+    mov bl, 1
+.bottom_ok:
+    test cx, cx
+    jle near .invisible
+
+    ; x counts from the left margin of the page from here on.
+    movzx ax, byte [si+RG_PAN]
+    add ax, [bp+14]
+    add ax, 4
+    mov bh, al
+    and bh, 3
+    sar ax, 2
+    jns .left_ok
+    add di, ax
+    neg al
+    mov SKIP_COLS, al
+    xor ax, ax
+    mov bl, 1
+.left_ok:
+    mov COLUMN, ax
+    neg ax                      ; room to the right of it, less one byte
+    add ax, RING_STRIDE - 1     ; when an x offset spills into the next
+    cmp bh, 1
+    adc ax, 0
+    cmp di, ax
+    jle .right_ok
+    mov di, ax
+    mov bl, 1
+.right_ok:
+    test di, di
+    jle near .invisible
+    mov COLS, di
+
+    mov ax, [si+RG_COUNT]
+    cmp ax, [si+RG_CAPACITY]
+    jae near .invisible
+    inc word [si+RG_COUNT]
+    imul ax, ax, 12
+    les di, [si+RG_ITEMS]
+    add di, ax                  ; ES:DI = new list item
+
+    imul ax, dx, RING_STRIDE
+    add ax, [si+RG_PAGE]
+    add ax, COLUMN
+    mov [es:di], ax
+    push dx                     ; past FFFFh wide writes are not safe
+    imul dx, cx, RING_STRIDE
+    add dx, ax
+    pop dx
+    jnc .no_wrap
+    mov bl, 1
+.no_wrap:
+    mov [es:di+2], bh
+    mov [es:di+3], bl
+    mov eax, [bp+10]
+    mov [es:di+4], eax
+    test bl, bl
+    jz .item_done
+    mov ax, [bp-2]
+    mov [es:di+8], ah           ; skip_cols
+    mov [es:di+10], al          ; skip_rows
+    mov al, byte COLS
+    mov [es:di+9], al
+    mov [es:di+11], cl
+.item_done:
+
+    movzx ax, byte [si+RG_BACKED]
+    cmp dx, ax
+    jge .visible
+    add cx, dx
+    cmp cx, ax
+    jle .end_ok
+    mov cx, ax
+.end_ok:
+    dec cx
+    shr cx, 2
+    shr dx, 2
+    sub cx, dx
+    mov di, cx                  ; DI = bands - 1
+
+    ; EAX = one bit per 16-pixel cell from the first to the last column
+    mov cx, COLUMN
+    mov ax, cx
+    add ax, COLS
+    cmp bh, 1
+    cmc
+    adc ax, -1
+    shr ax, 2
+    xchg ax, cx                 ; CL = last cell, AX = first column
+    mov ebx, -2
+    shl ebx, cl
+    mov cx, ax
+    shr cx, 2
+    mov eax, -1
+    shl eax, cl
+    not ebx
+    and eax, ebx
+
+    shl dx, 2
+    add si, dx
+    mov bx, [bp+6]
+    cmp byte [bx+RG_HIDDEN], 0
+    je .page_found
+    add si, RG_DIRTY_SIZE
+.page_found:
+.mark:
+    or [si+RG_DIRTY], eax
+    add si, 4
+    dec di
+    jns .mark
+
+.visible:
+    mov ax, 1
+.return:
+    pop di
+    pop si
+    pop ds
+    mov sp, bp
+    pop bp
+    retf
+.invisible:
+    xor ax, ax
+    jmp .return

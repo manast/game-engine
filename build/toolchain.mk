@@ -13,6 +13,9 @@ CFLAGS = -ml -0 -s -oc -os -zc -zp1 -i=engine/include
 # ISR-critical code: prefer speed over size
 CFLAGS_FAST = -ml -0 -s -oc -ot -zc -zp1 -i=engine/include
 
+# Code that only runs after retro_require_386() has passed
+CFLAGS_386 = -ml -3 -s -oc -ot -zc -zp1 -i=engine/include
+
 # Linker. The 2 KB default stack is too small: sprite and MOD loading keep
 # 1-4 KB buffers in locals, and stack checks are off (-s).
 LD = wlink option stack=8192

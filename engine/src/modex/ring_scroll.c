@@ -5,8 +5,6 @@
 
 #include <string.h>
 #include <retro/ring_scroll.h>
-#include <retro/modex.h>
-#include <retro/modex_sprite_blit.h>
 
 #define PAGE_GAP RETRO_RING_STRIDE
 
@@ -82,7 +80,7 @@ void retro_ring_scroll(retro_ring_t *ring, uint32_t scroll_x)
     ring->page_origin[page] = ring->origin;
     ring->page = ring->origin + ring->page_base[page];
 
-    modex_set_write_mode_1();
+    modex_ring_latch_mode(1);
     modex_ring_copy_cells(ring->dirty[page],
                           ring->backed_rows / RETRO_RING_CELL_ROWS,
                           old_page, old_page + to_master, RETRO_RING_STRIDE);
@@ -91,93 +89,8 @@ void retro_ring_scroll(retro_ring_t *ring, uint32_t scroll_x)
         modex_ring_copy_columns(dest, dest + to_master, behind,
                                 ring->backed_rows, RETRO_RING_STRIDE);
     }
-    modex_restore_write_mode_0();
+    modex_ring_latch_mode(0);
     memset(ring->dirty[page], 0, sizeof(ring->dirty[page]));
-}
-
-int retro_ring_add(retro_ring_t *ring,
-                   const retro_compiled_sprite_t __far *sprite,
-                   int16_t x, int16_t y)
-{
-    retro_draw_item_t __far *item;
-    int16_t column;
-    int16_t rows = sprite->height;
-    int16_t cols = sprite->row_bytes;
-    int16_t span;
-    uint8_t skip_rows = 0;
-    uint8_t skip_cols = 0;
-    uint8_t clipped = 0;
-    uint8_t x_offset;
-    uint16_t dest;
-
-    if (y < ring->clip_top) {
-        skip_rows = (uint8_t)(ring->clip_top - y);
-        rows -= ring->clip_top - y;
-        y = ring->clip_top;
-        clipped = 1;
-    }
-    if (y + rows > ring->clip_bottom) {
-        rows = ring->clip_bottom - y;
-        clipped = 1;
-    }
-    if (rows <= 0) return 0;
-
-    /* From here on x counts from the left margin of the page. */
-    x += 4 + ring->pan;
-    x_offset = (uint8_t)x & 3;
-    column = x >> 2;
-    span = x_offset ? 1 : 0;
-    if (column < 0) {
-        skip_cols = (uint8_t)-column;
-        cols += column;
-        column = 0;
-        clipped = 1;
-    }
-    if (column + cols + span > RETRO_RING_STRIDE) {
-        cols = RETRO_RING_STRIDE - span - column;
-        clipped = 1;
-    }
-    if (cols <= 0 || ring->item_count == ring->item_capacity) return 0;
-    span += cols;
-
-    dest = ring->page + (uint16_t)y * RETRO_RING_STRIDE + column;
-    if (RETRO_VRAM_WRAPS(dest, rows, RETRO_RING_STRIDE)) clipped = 1;
-
-    item = &ring->items[ring->item_count++];
-    item->dest_vram = dest;
-    item->x_offset = x_offset;
-    item->clipped = clipped;
-    item->sprite = sprite;
-    if (clipped) {
-        item->skip_cols = skip_cols;
-        item->cols = (uint8_t)cols;
-        item->skip_rows = skip_rows;
-        item->rows = (uint8_t)rows;
-    }
-
-    if (y < ring->backed_rows) {
-        static const uint32_t from[21] = {
-            0x1FFFFFUL, 0x1FFFFEUL, 0x1FFFFCUL, 0x1FFFF8UL, 0x1FFFF0UL,
-            0x1FFFE0UL, 0x1FFFC0UL, 0x1FFF80UL, 0x1FFF00UL, 0x1FFE00UL,
-            0x1FFC00UL, 0x1FF800UL, 0x1FF000UL, 0x1FE000UL, 0x1FC000UL,
-            0x1F8000UL, 0x1F0000UL, 0x1E0000UL, 0x1C0000UL, 0x180000UL,
-            0x100000UL
-        };
-        uint32_t mask = from[(uint16_t)column >> 2];
-        uint16_t last = (uint16_t)(column + span - 1) >> 2;
-        int16_t end = y + rows;
-        uint32_t *band = &ring->dirty[ring->hidden][(uint16_t)y >> 2];
-        uint8_t bands;
-
-        if (last < 20) mask &= ~from[last + 1];
-        if (end > ring->backed_rows) end = ring->backed_rows;
-        bands = (uint8_t)(((uint16_t)(end - 1) >> 2) -
-                          ((uint16_t)y >> 2) + 1);
-        do {
-            *band++ |= mask;
-        } while (--bands);
-    }
-    return 1;
 }
 
 void retro_ring_draw(retro_ring_t *ring)

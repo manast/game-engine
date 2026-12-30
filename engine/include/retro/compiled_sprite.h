@@ -57,8 +57,8 @@ uint16_t retro_compile_sprite(void __far *dst, uint16_t dst_size,
                               uint8_t width, uint8_t height,
                               uint16_t stride);
 
-/** Growing store for compiled sprites, made of far-heap blocks. */
-#define RETRO_SPRITE_POOL_BLOCKS 8
+/** Growing store for compiled sprites, made of DOS memory blocks. */
+#define RETRO_SPRITE_POOL_BLOCKS 16
 typedef struct {
     uint8_t __far *blocks[RETRO_SPRITE_POOL_BLOCKS];
     uint16_t block_size;
@@ -72,6 +72,12 @@ void retro_sprite_pool_init(retro_sprite_pool_t *pool, uint16_t block_size);
 retro_compiled_sprite_t __far *retro_sprite_pool_compile(
     retro_sprite_pool_t *pool, const uint8_t __far *pixels,
     uint8_t width, uint8_t height, uint16_t stride);
+
+/**
+ * Give the unused end of the newest block back to DOS. The pool does this by
+ * itself when it moves on to another block.
+ */
+void retro_sprite_pool_trim(retro_sprite_pool_t *pool);
 
 void retro_sprite_pool_free(retro_sprite_pool_t *pool);
 

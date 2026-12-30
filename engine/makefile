@@ -25,7 +25,7 @@ OBJS = $(OBJDIR_ENGINE)/vga.obj $(OBJDIR_ENGINE)/debug_serial.obj $(OBJDIR_ENGIN
 	$(OBJDIR_ENGINE)/gus.obj $(OBJDIR_ENGINE)/gus_update.obj $(OBJDIR_ENGINE)/opl.obj &
 	$(OBJDIR_ENGINE)/lzh.obj $(OBJDIR_ENGINE)/apack.obj $(OBJDIR_ENGINE)/a2m_loader.obj &
 	$(OBJDIR_ENGINE)/a2m_player.obj $(OBJDIR_ENGINE)/rad_player.obj $(OBJDIR_ENGINE)/splitscreen.obj &
-	$(OBJDIR_ENGINE)/ring_scroll.obj $(OBJDIR_ENGINE)/ring_scroll_asm.obj $(OBJDIR_ENGINE)/line_scroll_asm.obj
+	$(OBJDIR_ENGINE)/modex_vram.obj $(OBJDIR_ENGINE)/ring_scroll.obj $(OBJDIR_ENGINE)/ring_scroll_asm.obj $(OBJDIR_ENGINE)/line_scroll_asm.obj
 
 all: .SYMBOLIC prebuild $(LIB_NAME)
 
@@ -49,7 +49,7 @@ $(OBJDIR_ENGINE)/debug_visual.obj: engine/src/debug/debug_visual.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/debug/debug_visual.c
 
 $(OBJDIR_ENGINE)/ring_scroll.obj: engine/src/modex/ring_scroll.c engine/include/retro/ring_scroll.h
-	$(CC) $(CFLAGS) -fo=$@ engine/src/modex/ring_scroll.c
+	$(CC) $(CFLAGS_386) -fo=$@ engine/src/modex/ring_scroll.c
 
 $(OBJDIR_ENGINE)/ring_scroll_asm.obj: engine/asm/modex/ring_scroll.asm
 	$(NASM) $(ASMFLAGS) -o $@ engine/asm/modex/ring_scroll.asm
@@ -65,6 +65,9 @@ $(OBJDIR_ENGINE)/font_blit.obj: engine/asm/font/font_blit.asm
 
 $(OBJDIR_ENGINE)/modex.obj: engine/src/modex/modex.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/modex/modex.c
+
+$(OBJDIR_ENGINE)/modex_vram.obj: engine/src/modex/modex_vram.c
+	$(CC) $(CFLAGS) -fo=$@ engine/src/modex/modex_vram.c
 
 $(OBJDIR_ENGINE)/modex_surface.obj: engine/src/modex/modex_surface.c &
 	engine/include/retro/modex_surface.h engine/include/retro/modex_blit.h

@@ -10,12 +10,33 @@
 #include <retro/compiled_sprite.h>
 #include <stddef.h>
 #ifdef __WATCOMC__
-#include <malloc.h>
+#include <dos.h>
 #include <i86.h>
+
+/* Blocks come straight from DOS: the far heap rounds them up by up to 16 KB. */
+static uint8_t __far *block_alloc(uint16_t size)
+{
+    unsigned segment;
+
+    if (_dos_allocmem((size + 15) >> 4, &segment) != 0) return NULL;
+    return (uint8_t __far *)MK_FP(segment, 0);
+}
+
+static void block_free(uint8_t __far *block)
+{
+    _dos_freemem(FP_SEG(block));
+}
+
+static void block_shrink(uint8_t __far *block, uint16_t size)
+{
+    unsigned most;
+    _dos_setblock((size + 15) >> 4, FP_SEG(block), &most);
+}
 #else
 #include <stdlib.h>
-#define _fmalloc malloc
-#define _ffree free
+#define block_alloc(size) ((uint8_t *)malloc(size))
+#define block_free free
+#define block_shrink(block, size) ((void)(block))
 #endif
 
 /* Longest write (66 C7 85 disp16 imm32) plus ADD DI, imm16 and RETF. */
@@ -173,6 +194,16 @@ void retro_sprite_pool_init(retro_sprite_pool_t *pool, uint16_t block_size)
     pool->block_count = 0;
 }
 
+void retro_sprite_pool_trim(retro_sprite_pool_t *pool)
+{
+    uint16_t size = pool->used;
+
+    if (pool->block_count == 0) return;
+    /* DOS works in paragraphs, so the block may stay a little larger. */
+    block_shrink(pool->blocks[pool->block_count - 1], size);
+    pool->used = pool->block_size;
+}
+
 retro_compiled_sprite_t __far *retro_sprite_pool_compile(
     retro_sprite_pool_t *pool, const uint8_t __far *pixels,
     uint8_t width, uint8_t height, uint16_t stride)
@@ -180,7 +211,7 @@ retro_compiled_sprite_t __far *retro_sprite_pool_compile(
     uint8_t attempt;
 
     for (attempt = 0; attempt < 2; attempt++) {
-        if (pool->block_count > 0) {
+        if (pool->used < pool->block_size && pool->block_count > 0) {
             uint8_t __far *at =
                 pool->blocks[pool->block_count - 1] + pool->used;
             uint16_t size = retro_compile_sprite(
@@ -194,7 +225,8 @@ retro_compiled_sprite_t __far *retro_sprite_pool_compile(
         if (attempt == 0) {
             uint8_t __far *block;
             if (pool->block_count == RETRO_SPRITE_POOL_BLOCKS) break;
-            block = (uint8_t __far *)_fmalloc(pool->block_size);
+            retro_sprite_pool_trim(pool);
+            block = block_alloc(pool->block_size);
             if (block == NULL) break;
             pool->blocks[pool->block_count++] = block;
             pool->used = 0;
@@ -206,7 +238,7 @@ retro_compiled_sprite_t __far *retro_sprite_pool_compile(
 void retro_sprite_pool_free(retro_sprite_pool_t *pool)
 {
     while (pool->block_count > 0) {
-        _ffree(pool->blocks[--pool->block_count]);
+        block_free(pool->blocks[--pool->block_count]);
     }
     pool->used = 0;
 }

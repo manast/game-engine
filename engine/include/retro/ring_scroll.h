@@ -48,6 +48,7 @@ typedef struct {
                                              is also the plane pitch */
 } retro_ring_source_t;
 
+/* ring_scroll.asm knows this layout. */
 typedef struct {
     retro_ring_source_t source;
     uint8_t backed_rows;            /**< Multiple of 4 */
@@ -97,6 +98,9 @@ void retro_ring_draw(retro_ring_t *ring);
 /** Show the hidden page. Returns at the start of the vertical retrace. */
 void retro_ring_flip(retro_ring_t *ring);
 
+/* Write Mode 1 (latch copies) or 0, with all planes enabled. */
+void modex_ring_latch_mode(uint16_t on);
+
 /* Latch copies in Write Mode 1 and column upload in Write Mode 0. */
 void modex_ring_copy_cells(const uint32_t __far *dirty, uint16_t bands,
                            uint16_t dest, uint16_t src, uint16_t stride);
@@ -109,12 +113,15 @@ void modex_ring_upload_column(const uint8_t __far * __far *row_table,
 void modex_ring_show(uint16_t start, uint16_t pan);
 
 #ifdef __WATCOMC__
+#pragma aux retro_ring_add parm caller [] value [ax] \
+    modify [ax bx cx dx si di es]
 #pragma aux modex_ring_copy_cells parm caller [] \
     modify [ax bx cx dx si di es]
 #pragma aux modex_ring_copy_columns parm caller [] \
     modify [ax bx cx dx si di es]
 #pragma aux modex_ring_upload_column parm caller [] \
     modify [ax bx cx dx si di es]
+#pragma aux modex_ring_latch_mode parm caller [] modify [ax dx]
 #pragma aux modex_ring_show parm caller [] modify [ax bx cx dx]
 #endif
 
