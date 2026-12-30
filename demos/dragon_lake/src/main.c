@@ -1043,6 +1043,19 @@ static void put_number(char *out, uint16_t value)
  * Main loop
  *--------------------------------------------------------------------------*/
 
+/* The music interrupt could hide the short retrace signal, so it is held back
+ * for the last moments before the flip. The rest of the wait runs with
+ * interrupts on, also when this frame has missed its retrace and has to wait
+ * for a later one: holding the music that long makes its tempo wobble. */
+static void wait_for_retrace_window(uint32_t last)
+{
+    uint32_t quiet = FRAME_CLOCKS - QUIET_CLOCKS;
+    uint32_t elapsed = clock_read() - last;
+
+    while (elapsed >= quiet + QUIET_CLOCKS - 60) quiet += FRAME_CLOCKS;
+    while (clock_read() - last < quiet) {}
+}
+
 static void run(void)
 {
     static char fps[] = "FPS    ";
@@ -1133,9 +1146,7 @@ static void run(void)
 
         if (g_colors_left) palette_blend();
         govern(clock_read() - last);
-        /* The music interrupt could hide the short retrace signal, so it has
-         * to wait for the last moments of the frame. */
-        while (clock_read() - last < FRAME_CLOCKS - QUIET_CLOCKS) {}
+        wait_for_retrace_window(last);
         _disable();
         retro_ring_flip(&g_ring);
         _enable();
