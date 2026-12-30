@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #include <malloc.h>
 
+#include "retro/cpu.h"
 #include "retro/keyboard.h"
 #include "retro/vga.h"
 #include "retro/modex.h"
@@ -2969,6 +2970,8 @@ int main(void)
 {
     int running = 1;
     uint16_t audio_refill_overruns = 0;
+
+    if (!retro_require_386()) return 1;
 
     printf("1942 Pacific Theater - Engine Tech Demo\n");
     printf("========================================\n");

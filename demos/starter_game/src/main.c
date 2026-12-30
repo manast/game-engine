@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "retro/cpu.h"
 #include "retro/keyboard.h"
 #include "retro/modex.h"
 
@@ -14,6 +15,8 @@ int main(void)
     int16_t player_x = 152;
     int16_t player_y = 92;
     retro_modex_error_t error;
+
+    if (!retro_require_386()) return 1;
 
     error = retro_modex_init(MODEX_HEIGHT_200, NULL);
     if (error != RETRO_MODEX_OK) {

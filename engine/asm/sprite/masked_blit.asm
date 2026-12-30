@@ -1,6 +1,7 @@
 ; Planar masked blitter - 16x16 sprites using VGA hardware bit mask
 ; Uses GC Bit Mask register for transparency
 
+CPU 386
 BITS 16
 
 SECTION _TEXT CLASS=CODE PUBLIC ALIGN=2

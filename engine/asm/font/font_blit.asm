@@ -8,6 +8,7 @@
 ;
 ; This gives us hardware-accelerated transparency with no software overhead!
 
+CPU 386
 BITS 16
 
 SECTION _TEXT CLASS=CODE PUBLIC ALIGN=2

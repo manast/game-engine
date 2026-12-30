@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "retro/cpu.h"
 #include "retro/depth_scene.h"
 #include "retro/depth_sprite.h"
 #include "retro/font.h"
@@ -3998,6 +3999,8 @@ static void init_engine(void)
 int main(int argc, char **argv)
 {
     int running = 1;
+
+    if (!retro_require_386()) return 1;
 
     if (argc > 1 && strcmp(argv[1], "-auto") == 0) {
         g_auto_mode = 1;

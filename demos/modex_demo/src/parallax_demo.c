@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "retro/cpu.h"
 #include "retro/font.h"
 #include "retro/keyboard.h"
 #include "retro/modex.h"
@@ -1037,6 +1038,8 @@ int main(int argc, char *argv[])
     uint32_t shown_hud_points = 0xFFFFFFFFUL;
     int page;
     int arg;
+
+    if (!retro_require_386()) return 1;
 
     for (arg = 1; arg < argc; arg++) {
         if (strcmp(argv[arg], "-auto") == 0) auto_mode = 1;
