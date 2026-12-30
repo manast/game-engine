@@ -3,6 +3,7 @@
  * @brief Endless hardware scroll with a clean background copy
  */
 
+#include <conio.h>
 #include <string.h>
 #include <retro/ring_scroll.h>
 
@@ -158,7 +159,19 @@ void retro_ring_draw(retro_ring_t *ring)
 
 void retro_ring_flip(retro_ring_t *ring)
 {
-    modex_ring_show(ring->page + 1, ring->pan);
+    retro_ring_queue_flip(ring);
+    while (!(inp(0x3DA) & 8)) {}
+    retro_ring_finish_flip(ring);
+}
+
+void retro_ring_queue_flip(retro_ring_t *ring)
+{
+    modex_ring_start(ring->page + 1);
+}
+
+void retro_ring_finish_flip(retro_ring_t *ring)
+{
+    modex_ring_pan(ring->pan);
     ring->hidden ^= 1;
     ring->page = ring->page_origin[ring->hidden] +
                  ring->page_base[ring->hidden];

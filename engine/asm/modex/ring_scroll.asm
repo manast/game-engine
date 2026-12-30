@@ -19,8 +19,10 @@ GLOBAL _modex_ring_copy_columns
 GLOBAL modex_ring_copy_columns_
 GLOBAL _modex_ring_upload_column
 GLOBAL modex_ring_upload_column_
-GLOBAL _modex_ring_show
-GLOBAL modex_ring_show_
+GLOBAL _modex_ring_start
+GLOBAL modex_ring_start_
+GLOBAL _modex_ring_pan
+GLOBAL modex_ring_pan_
 
 ; One row of a cell: four bytes, sixteen pixels.
 %macro CELL_ROW 0
@@ -217,12 +219,11 @@ _modex_ring_latch_mode:
     pop bp
     retf
 
-; void modex_ring_show(uint16_t start, uint16_t pan)
+; void modex_ring_start(uint16_t start)
 ;
-; Queues the start address outside the retrace, waits for the retrace that
-; latches it, then sets the fine scroll for the same frame.
-modex_ring_show_:
-_modex_ring_show:
+; Queues the start address outside the retrace. The next retrace latches it.
+modex_ring_start_:
+_modex_ring_start:
     push bp
     mov bp, sp
     mov dx, 0x3DA
@@ -231,7 +232,7 @@ _modex_ring_show:
     test al, 8
     jnz .leave_retrace
 
-    pushf                       ; the caller may keep interrupts off
+    pushf
     cli
     mov bx, [bp+6]
     mov dx, 0x3D4
@@ -242,21 +243,24 @@ _modex_ring_show:
     mov ah, bl
     out dx, ax
     popf
+    pop bp
+    retf
 
-    mov dx, 0x3DA
-.wait_retrace:
-    in al, dx
-    test al, 8
-    jz .wait_retrace
-
-    ; Reading 3DAh has reset the attribute flip-flop.
+; void modex_ring_pan(uint16_t pan)
+;
+; Sets the fine scroll. Call it when the retrace has started.
+modex_ring_pan_:
+_modex_ring_pan:
+    push bp
+    mov bp, sp
     pushf
     cli
-    in al, dx
+    mov dx, 0x3DA
+    in al, dx                   ; reset the attribute flip-flop
     mov dx, 0x3C0
     mov al, 0x33                ; pel panning, palette access on
     out dx, al
-    mov al, [bp+8]
+    mov al, [bp+6]
     add al, al                  ; 256-color modes pan in half pixels
     out dx, al
     popf

@@ -19,8 +19,7 @@ DATA = os.path.join(ROOT, "demos/dragon_lake/data")
 HEADER = os.path.join(ROOT, "demos/dragon_lake/src/art.h")
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 
-MOON = (330, 28)       # center, in world pixels
-SKY_ROWS, WATER_ROWS, GROUND_ROWS = 124, 44, 32
+SKY_ROWS, WATER_ROWS, GROUND_ROWS = 124, 48, 28
 WORLD = 512            # sky and water period in pixels
 SCREEN_COLUMNS = 85    # bytes per row the line scroller may read past x
 
@@ -182,11 +181,7 @@ def make_sky():
         y, x = int(rng.integers(2, 62)), int(rng.integers(0, w))
         img[y, x] = RAMPS["star"][0] + i % 3
 
-    # So does the moon: it drifts with the mountains and the lake.
-    disc = moon()
-    y, x = MOON[1] - 22, MOON[0] - 22
-    area = img[y:y + 44, x:x + 44]
-    area[disc > 0] = disc[disc > 0]
+    disc = moon()                                # a sprite: it does not scroll
 
     depth = 220
     ridges = fractal(depth, w, 3, 7, 7, ridged=True, gain=.5)
@@ -227,7 +222,7 @@ def make_sky():
             level = np.where(level < goal, np.minimum(level + lift, goal),
                              level)
             img[y][m] = (first + level)[m]
-    return img
+    return img, disc
 
 
 def make_water(sky):
@@ -244,8 +239,6 @@ def make_water(sky):
         s, f, n = (RAMPS[k][0] for k in ("sky", "far", "near"))
         is_sky = row < f
         is_far = (row >= f) & (row < n)
-        is_moon = (row >= RAMPS["moon"][0]) & (row < RAMPS["text"][0])
-        row = np.where(is_moon, 12, row)
         is_star = row >= RAMPS["star"][0]
         row = np.where(is_star, np.roll(row, 1), row)
         is_sky, is_far = row < f, (row >= f) & (row < n)
@@ -264,12 +257,6 @@ def make_water(sky):
         out[r][spark & is_sky] = first + np.clip(level[spark & is_sky] - 7,
                                                  0, 23)
         out[r][spark & ~is_sky] = first + 14
-        # The path of the moon: broken streaks, wider toward the viewer
-        if r % 3 != 1:
-            half = int((3 + r * .32) * (.35 + rng.random()))
-            at = MOON[0] + int((rng.random() - .5) * (4 + r * .3))
-            out[r][at - half:at + half + 1] = RAMPS["moon"][0] + \
-                (4 if r % 3 else 2)
     return out
 
 
@@ -525,13 +512,13 @@ def reflect(img, name, height):
 
 
 def moon():
-    n = 44
+    n = 32
     ys, xs = np.mgrid[0:n, 0:n]
-    r = np.hypot(xs - 21.5, ys - 21.5)
+    r = np.hypot(xs - 15.5, ys - 15.5)
     craters = fractal(64, 64, 6, 6, 4)[:n, :n]
-    v = .95 - np.clip(craters - .5, 0, 1) * 2.4 - (r / 21.5) ** 4 * .25
+    v = .95 - np.clip(craters - .5, 0, 1) * 2.4 - (r / 15.5) ** 4 * .25
     out = dither(v, "moon", .8)
-    out[r > 21.3] = 0
+    out[r > 15.6] = 0
     return out
 
 
@@ -662,7 +649,7 @@ ANGLES = 12
 
 def main():
     os.makedirs(DATA, exist_ok=True)
-    sky = make_sky()
+    sky, disc = make_sky()
     water = make_water(sky)
     ground, scales = make_ground()
 
@@ -705,6 +692,12 @@ def main():
     s.begin("FOAM")
     for d in (7, 4):
         s.add(ball(d, "moon"))
+    s.begin("MOON")
+    s.add(disc, (16, 16))
+    s.begin("GLINT")
+    for w in (4, 9, 16):
+        s.add(np.full((1, w), RAMPS["moon"][0] + (3 if w > 4 else 5),
+                      np.uint8))
     s.begin("PILLAR")
     s.add(pillar(16, 68), (8, 68))
     s.add(pillar(44, 168), (22, 168))
