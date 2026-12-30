@@ -77,7 +77,6 @@ export default defineConfig({
           { text: 'Mode X Architecture', link: '/MODEX_ARCHITECTURE' },
           { text: 'Mode X Scrolling', link: '/MODE_X_SCROLLING' },
           { text: 'Mode X Game Loop', link: '/MODEX_GAME_LOOP' },
-          { text: 'Render Pipeline', link: '/RENDER_PIPELINE' },
           { text: 'Scanline Pipeline', link: '/SCANLINE_PIPELINE' },
           { text: 'Sprite Blitting', link: '/MODEX_SPRITE_BLITTING' },
           { text: 'Sprite Cache', link: '/SPRITE_CACHE_ARCHITECTURE' },
@@ -96,7 +95,6 @@ export default defineConfig({
         items: [
           { text: 'VRAM Assets', link: '/VRAM_ASSETS' },
           { text: 'VRAM Cache', link: '/VRAM_CACHE' },
-          { text: 'Mode X Cache Manager', link: '/MODEX_CACHE_SYSTEM' },
           { text: 'Palette System', link: '/PALETTE_SYSTEM' },
           { text: 'Test Assets', link: '/TEST_ASSETS' }
         ]
@@ -129,8 +127,6 @@ export default defineConfig({
         text: 'Legacy Mode 0Dh',
         collapsed: true,
         items: [
-          { text: 'Tilemap Quick Reference', link: '/TILEMAP_QUICK_REFERENCE' },
-          { text: 'Tilemap Implementation', link: '/TILEMAP_IMPLEMENTATION_GUIDE' },
           { text: 'Legacy Scrolling Filename', link: '/MODE-X-SCROLLING' }
         ]
       }

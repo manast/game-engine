@@ -8,7 +8,7 @@ the game's VRAM layout and preserve its order:
 | Renderer | Presentation rule | Reference |
 |----------|-------------------|-----------|
 | Standard page flip | Finish the built-in hidden page, then present it | `demos/starter_game/src/main.c` |
-| Single-page scrolling | Apply scroll in VBlank, then update off-screen data and race the raster | `demos/modex_demo/src/test_tilemap.c` |
+| Single-page scrolling | Apply scroll in VBlank, then update off-screen data and race the raster | `demos/modex_demo/src/test_tilemap_scroll.c` |
 | Explicit page-aware rendering | Restore, stream, save, and draw one hidden page before presenting it | `demos/modex_demo/src/demo_1942.c` |
 | Oriented RPG page flip | Stream one primary-axis edge into the hidden room page, redraw depth sprites, then present | `demos/modex_demo/src/topdown_depth.c` |
 | Hybrid page and split | Present the hidden upper page, then update fixed lower bands in the same retrace | `demos/modex_demo/src/parallax_demo.c` |
@@ -149,8 +149,7 @@ retro_sprite_batch_execute_draw(&batch);
 Use the split form only when you understand the mode preconditions. The
 high-level invariant remains restore, stream, save all, draw all, present.
 
-The generic `retro_render_pipeline_end_frame()` implements that invariant for
-callback-driven page-flipped sprites. The production demos also use the lower
+The production demos use the lower
 level page, tilemap, composite, and sprite-batch APIs directly when they need a
 custom layout or fewer register transitions.
 
@@ -253,5 +252,5 @@ When a frame flickers or tears, check these in order:
    correct?
 
 Continue with [Mode X Scrolling](MODE_X_SCROLLING.md),
-[Render Pipeline](RENDER_PIPELINE.md), and
+[Mode X Game Loop](MODEX_GAME_LOOP.md), and
 [Scanline Pipeline](SCANLINE_PIPELINE.md).

@@ -5,9 +5,6 @@
 # Targets:
 #   engine      - Build the engine library
 #   starter     - Build the minimal starter game
-#   shmup2      - Build shmup_demo2
-#   shmup_pack  - Build the legacy shmup_pack demo
-#   pathtest    - Build the path-system demo
 #   filetest    - Build the file-loader demo
 #   tilescrl    - Build the file-backed tilemap demo
 #   pageflip    - Build the page-flipped shooter demo
@@ -17,8 +14,6 @@
 #   modtest     - Build the MOD/SFX Sound Blaster validation harness
 #   rad         - Build the RAD music player demo
 #   pflip       - Build the minimal page-flip test
-#   tile        - Build tile_demo
-#   sprite      - Build sprite_demo
 #   modex       - Build all modex demos
 #   tests       - Build all tests
 #   bench       - Build all DOS benchmarks
@@ -29,7 +24,7 @@
 # Examples:
 #   ./build.sh              # Build everything
 #   ./build.sh engine       # Build engine only
-#   ./build.sh shmup2       # Build shmup_demo2
+#   ./build.sh parallax     # Build the parallax demo
 
 set -e
 
@@ -52,20 +47,6 @@ case "$TARGET" in
         echo "Building starter game..."
         wmake -f engine/makefile
         wmake -f demos/starter_game/makefile
-        ;;
-    shmup2)
-        echo "Building shmup_demo2..."
-        wmake -f engine/makefile
-        wmake -f demos/modex_demo/makefile shmup2
-        ;;
-    shmup_pack)
-        echo "Building shmup_pack demo..."
-        wmake -f engine/makefile
-        wmake -f demos/shmup_pack/makefile
-        ;;
-    pathtest)
-        echo "Building path_test..."
-        wmake -f demos/modex_demo/makefile pathtest
         ;;
     filetest)
         echo "Building file_loader test..."
@@ -112,17 +93,10 @@ case "$TARGET" in
         wmake -f engine/makefile
         wmake -f demos/modex_demo/makefile pflip
         ;;
-    tile)
-        echo "Building tile_demo..."
-        wmake -f demos/tile_demo/makefile
-        ;;
-    sprite)
-        echo "Building sprite_demo..."
-        wmake -f demos/sprite_demo/makefile
-        ;;
     modex)
         echo "Building all modex demos..."
-        wmake -f demos/modex_demo/makefile
+        wmake -f engine/makefile
+        wmake -f demos/modex_demo/makefile demos
         ;;
     tests)
         echo "Building and running host tests..."
@@ -142,21 +116,18 @@ case "$TARGET" in
         wmake -f engine/makefile clean
         wmake -f demos/modex_demo/makefile clean
         wmake -f demos/rad_demo/makefile clean
-        wmake -f demos/tile_demo/makefile clean
-        wmake -f demos/sprite_demo/makefile clean
         rm -rf build/tests
         ;;
     all)
         echo "Building core demos and running host tests..."
         wmake -f engine/makefile
-        wmake -f demos/modex_demo/makefile
-        wmake -f demos/tile_demo/makefile
-        wmake -f demos/sprite_demo/makefile
+        wmake -f demos/modex_demo/makefile demos
+        wmake -f demos/starter_game/makefile
         ./test.sh
         ;;
     *)
         echo "Unknown target: $TARGET"
-        echo "Usage: ./build.sh [engine|starter|shmup2|shmup_pack|pathtest|filetest|tilescrl|pageflip|demo1942|parallax|rpg|modtest|rad|pflip|tile|sprite|modex|tests|bench|benchvram|clean|all]"
+        echo "Usage: ./build.sh [engine|starter|filetest|tilescrl|pageflip|demo1942|parallax|rpg|modtest|rad|pflip|modex|tests|bench|benchvram|clean|all]"
         exit 1
         ;;
 esac

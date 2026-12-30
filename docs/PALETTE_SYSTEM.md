@@ -293,7 +293,7 @@ Total size: ~800 bytes
 
 ## Example: Exhaust Flame
 
-From `shmup_demo2.c`:
+From `shmup_demo2.c` (`archive/legacy-demos` branch):
 
 ```c
 /* Palette setup: indices 128-143 are flame colors */

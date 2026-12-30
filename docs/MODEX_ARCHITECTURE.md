@@ -140,12 +140,12 @@ with four plane-batched destination passes.
 │                     GAME CODE                                   │
 │  - Handle input                                                 │
 │  - Update player/enemy positions                                │
-│  - Submit sprites via frame_add_sprite()                        │
+│  - Submit sprites to the sprite batch                           │
 └─────────────────────────────────────────────────────────────────┘
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                 FRAME SUBSYSTEM (modex_frame.h)                 │
+│              FRAME ORDER (owned by each demo)                   │
 │  - Coordinates timing between scroll and sprites                │
 │  - Sorts sprites by Y for beam racing                           │
 │  - Calls scroll_apply() during VBLANK                           │
@@ -156,7 +156,7 @@ with four plane-batched destination passes.
               ┌───────────────┴───────────────┐
               ▼                               ▼
 ┌─────────────────────────┐     ┌─────────────────────────┐
-│ SCROLL (modex_scroll.h) │     │ BLITTER (modex_blit.h)  │
+│ SCROLL (modex_tilemap.h)│     │ BLITTER (modex_blit.h)  │
 │ - Circular tile buffer  │     │ - Write Mode 1 copies   │
 │ - Tile streaming        │     │ - modex_blit_tile()     │
 │ - CRTC register setup   │     │ - modex_blit_column()   │
@@ -257,16 +257,14 @@ Same pattern for vertical scrolling with `prev_tile_y` and `prev_bottom_tile`.
 
 | File | Purpose |
 |------|---------|
-| `modex_frame.h` | Frame manager - coordinates scroll + sprites |
-| `modex_scroll.h` | Scroll state and tile streaming API |
+| `modex_tilemap.h` | Scroll state and tile streaming API |
 | `modex_blit.h` | Tile blitter function declarations |
 
 ### Implementation (engine/src/modex/)
 
 | File | Purpose |
 |------|---------|
-| `modex_frame.c` | Frame execution, sprite sorting, timing |
-| `modex_scroll.c` | Scroll logic, tile boundary tracking |
+| `modex_tilemap.c` | Scroll logic, tile boundary tracking |
 | `modex.c` | Mode X init/shutdown, basic VGA ops |
 
 ### Assembly (engine/asm/modex/)
@@ -279,8 +277,8 @@ Same pattern for vertical scrolling with `prev_tile_y` and `prev_bottom_tile`.
 
 | File | Purpose |
 |------|---------|
-| `ruff_scroll.c` | Full-featured Ruff 'n' Tumble style demo |
-| `frame_demo.c` | Clean reference using frame subsystem pattern |
+| `test_tilemap_scroll.c` | Single-page scrolling loop order |
+| `demo_1942.c`, `topdown_depth.c` | Page-flipped references |
 
 ## Implementation Status
 
@@ -391,6 +389,6 @@ while (prev_right_tile < right_tile) { ... }
 
 ## References
 
-- `demos/modex_demo/src/ruff_scroll.c` - Working reference implementation
+- `demos/modex_demo/src/test_tilemap_scroll.c` - Working reference implementation
 - `engine/asm/modex/tile_blit.asm` - Production ASM blitters
 - `AGENTS.md` - Engine-wide development guidelines

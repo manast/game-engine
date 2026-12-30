@@ -13,5 +13,5 @@ production layouts are:
   vertical games.
 
 The live API is `retro/modex_tilemap.h`, with complete examples in
-`demos/modex_demo/src/test_tilemap.c` and
-`demos/modex_demo/src/shmup_demo2.c`.
+`test_tilemap.c` (`archive/legacy-demos` branch) and
+`shmup_demo2.c` (`archive/legacy-demos` branch).

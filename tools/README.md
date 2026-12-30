@@ -185,8 +185,7 @@ for (i = 0; i < TERRAIN_COUNT; i++) {
 ```c
 #include "player_data.h"  /* Generated header */
 
-/* Upload sprite to VRAM cache. */
-uint16_t player_cache = retro_modex_cache_alloc_sprite(&cache);
+/* player_cache: VRAM offset your layout reserves for this sprite. */
 modex_upload_sprite_16x16(player_cache, player_data, 0);
 ```
 

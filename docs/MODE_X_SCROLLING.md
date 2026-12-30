@@ -6,12 +6,8 @@ This guide covers the production 320x200x256 Mode X tilemap layouts. The
 public API is in `engine/include/retro/modex_tilemap.h`; the two reference
 implementations are:
 
-- `demos/modex_demo/src/test_tilemap.c`: horizontal stride-168 scroller.
-- `demos/modex_demo/src/shmup_demo2.c`: vertical stride-256 scroller.
-
-The similarly named `retro/tilemap.h` belongs to the separate 16-color Mode
-0Dh engine. Its strides, asset formats, and addresses are not interchangeable
-with Mode X.
+- `test_tilemap.c` (`archive/legacy-demos` branch): horizontal stride-168 scroller.
+- `shmup_demo2.c` (`archive/legacy-demos` branch): vertical stride-256 scroller.
 
 ## Hardware Units
 
@@ -37,7 +33,7 @@ VGA layer owns any hardware encoding; game code must not double these values.
 | Unlimited axis | Horizontal | Vertical |
 | Constrained axis | Vertical range chosen by the VRAM plan | Normally a 22-tile map within 24 tile columns |
 | Tile cache | Packed | Interleaved in columns 96-255 |
-| Reference demo | `test_tilemap.c` | `shmup_demo2.c` |
+| Reference demo | `test_tilemap.c` (`archive/legacy-demos` branch) | `shmup_demo2.c` (`archive/legacy-demos` branch) |
 
 These are address-space layouts, not allocations made automatically by the
 tilemap. The game owns cache, scratch, split-screen, and page addresses and
@@ -211,7 +207,7 @@ state for both pages:
 
 Do not reuse one page's background-save addresses or drawn flags on the other
 page. Use `demos/modex_demo/src/demo_1942.c` as the complete reference and read
-the [Render Pipeline](RENDER_PIPELINE.md) before designing a custom page map.
+the [Mode X Game Loop](MODEX_GAME_LOOP.md) before designing a custom page map.
 
 Top-down rooms use oriented page-flipped rings. A horizontal room keeps its
 complete height resident and streams one mirrored tile column. A vertical room

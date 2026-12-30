@@ -33,13 +33,12 @@
  *
  * 1. ALIGNED MODE (X % 4 == 0) - Fastest, uses Write Mode 1 latch copy
  *    - modex_sprite_blit_aligned()   - Ultra-fast sprite blit
- *    - modex_latch_save_4x16()       - Background save (all planes at once!)
- *    - modex_latch_restore_4x16()    - Background restore (all planes at once!)
+ *    - modex_save_bg_aligned()       - Background save (all planes at once!)
+ *    - modex_restore_bg_aligned()    - Background restore (all planes at once!)
  *    - modex_set_write_mode_1()      - Setup for batch latch operations
  *    - modex_restore_write_mode_0()  - Teardown after batch operations
  * 
  * 2. PRECISE MODE (any X) - Pixel-perfect positioning, per-plane processing
- *    - modex_sprite_blit_plane()     - Single-plane sprite blit
  *    - modex_save_bg_plane()         - Single-plane background save
  *    - modex_restore_bg_plane()      - Single-plane background restore
  *    - modex_set_plane_read_write()  - Setup for specific plane
@@ -189,17 +188,11 @@ void modex_upload_sprite_16x16_opaque_strided(uint16_t vram_addr,
  * ============================================================================ */
 
 /* General blitters */
-#pragma aux modex_blit_sprite_16x16 parm caller [] modify [ax bx cx dx si di es ds]
-#pragma aux modex_blit_sprite_fast parm caller [] modify [ax bx cx dx si di es ds]
-#pragma aux modex_blit_sprite_compiled parm caller [] modify [ax bx cx dx si di es ds]
 
 /* Aligned mode (fast path) */
 #pragma aux modex_sprite_blit_aligned parm caller [] modify [ax bx cx dx si di es ds]
-#pragma aux modex_sprite_blit_aligned_mirror parm caller [] modify [ax bx cx dx si di es ds]
 #pragma aux modex_set_write_mode_1 parm caller [] modify [ax dx]
 #pragma aux modex_restore_write_mode_0 parm caller [] modify [ax dx]
-#pragma aux modex_latch_save_4x16 parm caller [] modify [ax bx si di es ds]
-#pragma aux modex_latch_restore_4x16 parm caller [] modify [ax bx si di es ds]
 
 /* Precise mode (per-plane) */
 #pragma aux modex_sprite_blit_fast parm caller [] modify [ax bx cx dx si di es ds]
@@ -208,9 +201,6 @@ void modex_upload_sprite_16x16_opaque_strided(uint16_t vram_addr,
 #pragma aux modex_save_bg_plane parm caller [] modify [ax bx si di es ds]
 #pragma aux modex_restore_bg_plane parm caller [] modify [ax bx si di es ds]
 /* Strided scratch variants (screen + scratch stride) */
-#pragma aux modex_save_bg_plane_strided parm caller [] modify [ax bx cx si di es ds]
-#pragma aux modex_restore_bg_plane_strided parm caller [] modify [ax bx cx si di es ds]
-#pragma aux modex_sprite_blit_plane parm caller [] modify [ax bx cx dx si di es ds]
 /* Color0 precise blitter (strided cache) */
 #pragma aux modex_sprite_blit_plane_color0_strided parm caller [] modify [ax bx cx dx si di es ds]
 
@@ -229,9 +219,6 @@ void modex_upload_sprite_16x16_opaque_strided(uint16_t vram_addr,
 #pragma aux modex_restore_bg_aligned_strided parm caller [] modify [ax bx cx dx si di es ds]
 
 /* Clipping functions for edge sprites (variable row count) */
-#pragma aux modex_save_bg_clipped parm caller [] modify [ax bx cx dx si di es ds]
-#pragma aux modex_restore_bg_clipped parm caller [] modify [ax bx cx dx si di es ds]
-#pragma aux modex_draw_color0_ram_clipped parm caller [] modify [ax bx cx dx si di es ds]
 
 /* ============================================================================
  * ALIGNED MODE - FAST PATH (X % 4 == 0)
@@ -257,28 +244,6 @@ void modex_set_write_mode_1(void);
 void modex_restore_write_mode_0(void);
 
 /*
- * Save 16x16 background using Write Mode 1 latch copy.
- * REQUIREMENT: Must be called between set_write_mode_1/restore_write_mode_0.
- * REQUIREMENT: Screen address must be 4-pixel aligned (x % 4 == 0).
- * 
- * @param screen    VRAM offset of screen location (must be aligned)
- * @param scratch   VRAM offset of scratch buffer (64 bytes needed)
- * @param stride    Screen stride (bytes per scanline)
- */
-void modex_latch_save_4x16(uint16_t screen, uint16_t scratch, uint16_t stride);
-
-/*
- * Restore 16x16 background using Write Mode 1 latch copy.
- * REQUIREMENT: Must be called between set_write_mode_1/restore_write_mode_0.
- * REQUIREMENT: Screen address must be 4-pixel aligned (x % 4 == 0).
- * 
- * @param screen    VRAM offset of screen location (must be aligned)
- * @param scratch   VRAM offset of scratch buffer (previously saved)
- * @param stride    Screen stride (bytes per scanline)
- */
-void modex_latch_restore_4x16(uint16_t screen, uint16_t scratch, uint16_t stride);
-
-/*
  * Ultra-fast sprite blit for 4-pixel aligned positions.
  * Fully unrolled, all constants computed at assembly time.
  * 
@@ -290,24 +255,6 @@ void modex_latch_restore_4x16(uint16_t screen, uint16_t scratch, uint16_t stride
  * Use when: Sprite X position is a multiple of 4
  */
 void modex_sprite_blit_aligned(uint16_t dest, uint16_t src, uint16_t stride);
-
-/*
- * Horizontally MIRRORED sprite blit for 4-pixel aligned positions.
- * Same parameters and performance as modex_sprite_blit_aligned, but the
- * sprite is drawn horizontally flipped (for left-facing characters).
- * 
- * This allows storing only one direction (e.g., right-facing) and
- * rendering the opposite direction via mirroring, saving 50% VRAM
- * for character animations.
- * 
- * @param dest      VRAM offset of destination (must be aligned)
- * @param src       VRAM offset of sprite data (320-byte format)
- * @param stride    Screen stride
- * 
- * Performance: Same as modex_sprite_blit_aligned (~800 cycles)
- * Use when: Sprite X position is a multiple of 4 AND sprite faces opposite direction
- */
-void modex_sprite_blit_aligned_mirror(uint16_t dest, uint16_t src, uint16_t stride);
 
 /*
  * Save 16x16 background - SELF-CONTAINED (sets up Write Mode 1 internally).
@@ -406,45 +353,6 @@ void modex_restore_bg_aligned_strided(uint16_t screen, uint16_t scratch,
  * Only the visible rows are processed.
  * ============================================================================ */
 
-/**
- * Save N rows of background (for clipped sprites).
- * Pre-condition: Write Mode 1 must be set up.
- * 
- * @param screen    VRAM offset where sprite will be drawn (adjusted for clip)
- * @param scratch   VRAM offset of scratch buffer (adjusted for clip)
- * @param stride    Screen stride (e.g., 256)
- * @param rows      Number of rows to save (1-16)
- */
-void modex_save_bg_clipped(uint16_t screen, uint16_t scratch,
-                            uint16_t stride, uint16_t rows);
-
-/**
- * Restore N rows of background (for clipped sprites).
- * Pre-condition: Write Mode 1 must be set up.
- * 
- * @param screen    VRAM offset to restore to (adjusted for clip)
- * @param scratch   VRAM offset of scratch buffer (adjusted for clip)
- * @param stride    Screen stride
- * @param rows      Number of rows to restore (1-16)
- */
-void modex_restore_bg_clipped(uint16_t screen, uint16_t scratch,
-                               uint16_t stride, uint16_t rows);
-
-/**
- * Draw N rows of COLOR0 sprite from RAM (for clipped sprites).
- * Handles pixel-precise positioning with x_offset.
- * 
- * @param dest         VRAM offset of destination (adjusted for clip)
- * @param sprite_ram   Far pointer to sprite data (adjusted to skip rows)
- * @param stride       Destination stride
- * @param src_stride   Source sprite row stride (16 for 16x16 sprites)
- * @param rows         Number of rows to draw (1-16)
- * @param x_offset     Sub-pixel X offset (0-3)
- */
-void modex_draw_color0_ram_clipped(uint16_t dest, uint8_t __far *sprite_ram,
-                                    uint16_t stride, uint16_t src_stride,
-                                    uint16_t rows, uint16_t x_offset);
-
 /* ============================================================================
  * PRECISE MODE - ANY X POSITION
  * 
@@ -483,11 +391,6 @@ void modex_sprite_blit_fast(uint16_t dest, uint16_t src, uint16_t stride,
  */
 void modex_save_bg_plane(uint16_t screen, uint16_t scratch, uint16_t stride);
 
-/* Save background for ONE plane with strided scratch rows. */
-void modex_save_bg_plane_strided(uint16_t screen, uint16_t scratch,
-                                  uint16_t screen_stride,
-                                  uint16_t scratch_stride);
-
 /*
  * Restore background for ONE plane.
  * REQUIREMENT: Plane must be set via modex_set_plane_read_write() first.
@@ -497,24 +400,6 @@ void modex_save_bg_plane_strided(uint16_t screen, uint16_t scratch,
  * @param stride    Screen stride
  */
 void modex_restore_bg_plane(uint16_t screen, uint16_t scratch, uint16_t stride);
-
-/* Restore background for ONE plane with strided scratch rows. */
-void modex_restore_bg_plane_strided(uint16_t screen, uint16_t scratch,
-                                     uint16_t screen_stride,
-                                     uint16_t scratch_stride);
-
-/*
- * Blit sprite for ONE plane with arbitrary X offset.
- * REQUIREMENT: Plane must be set via modex_set_plane_read_write() first.
- * 
- * @param dest      VRAM offset of destination
- * @param src       VRAM offset of sprite data (320-byte format)
- * @param stride    Screen stride
- * @param x_offset  Sub-pixel X offset (0-3)
- * @param plane     Plane being processed (0-3)
- */
-void modex_sprite_blit_plane(uint16_t dest, uint16_t src, uint16_t stride,
-                              uint16_t x_offset, uint16_t plane);
 
 /*
  * COLOR0 precise blit for STRIDED sprite storage (no mask).
@@ -530,52 +415,6 @@ void modex_sprite_blit_plane_color0_strided(uint16_t dest, uint16_t src,
 /* ============================================================================
  * GENERAL-PURPOSE BLITTERS
  * ============================================================================ */
-
-/*
- * General-purpose 16x16 masked sprite blit.
- * Handles any X alignment (0-3 sub-pixel offset).
- * 
- * @param dest      VRAM offset of destination (top-left corner, byte-aligned)
- * @param src       VRAM offset of sprite data in cache (320-byte format)
- * @param stride    Destination stride (e.g., 168 for mirrored scroll buffer)
- * @param x_offset  Sub-pixel X offset (0-3), handles non-aligned positions
- * 
- * Performance: ~3000 cycles worst case (all pixels opaque)
- * Use when: Sprites can be at any X position
- */
-void modex_blit_sprite_16x16(uint16_t dest, uint16_t src,
-                              uint16_t stride, uint16_t x_offset);
-
-/*
- * Ultra-fast 16x16 masked sprite blit for ALIGNED sprites only.
- * Assumes x_offset = 0 (sprite X is multiple of 4).
- * 
- * Optimizations:
- * - Processes plane-by-plane (4 register switches vs 64)
- * - Fully unrolled inner loops
- * - No rotation calculations
- * 
- * @param dest      VRAM offset of destination
- * @param src       VRAM offset of sprite data (320-byte format)
- * @param stride    Destination stride
- * 
- * Performance: ~1500 cycles worst case
- * Use when: Sprites are constrained to 4-pixel grid
- */
-void modex_blit_sprite_fast(uint16_t dest, uint16_t src, uint16_t stride);
-
-/*
- * Compiled sprite blit for maximum speed with sparse sprites.
- * 
- * @param dest      VRAM offset of destination
- * @param sprite    Far pointer to compiled sprite data
- * @param stride    Destination stride
- * 
- * Performance: O(opaque_pixels), best for sparse sprites
- * Use when: Sprites have >50% transparency
- */
-void modex_blit_sprite_compiled(uint16_t dest, const uint8_t __far *sprite,
-                                 uint16_t stride);
 
 /* ============================================================================
  * SPRITE CONVERSION UTILITIES (C implementation)
@@ -652,128 +491,6 @@ void modex_convert_sprite_16x16(uint8_t *dest, const uint8_t *src,
  */
 #define MODEX_SCRATCH_OFFSET(slot, mode)   \
     (MODEX_SCRATCH_BASE + (slot) * ((mode) ? MODEX_BG_SAVE_PRECISE : MODEX_BG_SAVE_ALIGNED))
-
-/* ============================================================================
- * AUTO-DISPATCH FUNCTIONS
- * ============================================================================
- * 
- * These inline functions automatically choose between fast aligned routines
- * and slower precise routines based on the X coordinate.
- * 
- * Benefits:
- * - Developers get optimal performance without manual tracking
- * - If sprite X is always nibble-aligned (x % 4 == 0), fastest path is used
- * - Smooth sub-pixel movement still works, just uses slower path
- * 
- * Usage:
- *   // Just use the auto functions - alignment is detected automatically
- *   modex_save_bg_auto(screen_offset, scratch, x_offset, stride);
- *   modex_draw_sprite_auto(dest, src, x_offset, stride);
- *   modex_restore_bg_auto(screen_offset, scratch, x_offset, stride);
- * 
- * Performance:
- *   Aligned (x_offset == 0):  ~1200 cycles/sprite (Write Mode 1 latch)
- *   Precise (x_offset != 0):  ~3100 cycles/sprite (per-plane processing)
- * ============================================================================ */
-
-/**
- * Auto-dispatch background save.
- * Uses fast aligned routine when x_offset == 0, precise routine otherwise.
- * 
- * @param screen_vram   VRAM offset of screen location (byte-aligned)
- * @param scratch_vram  VRAM offset of scratch buffer
- * @param x_offset      Sub-pixel X offset (0-3), 0 = aligned
- * @param stride        Screen and scratch stride (must be same for strided mode)
- */
-static inline void modex_save_bg_auto(uint16_t screen_vram, uint16_t scratch_vram,
-                                       uint8_t x_offset, uint16_t stride)
-{
-    if (x_offset == 0) {
-        /* Fast path: aligned, all planes at once via Write Mode 1 */
-        modex_save_bg_aligned_strided(screen_vram, scratch_vram, stride, stride);
-    } else {
-        /* Slow path: precise, process each plane separately */
-        uint8_t plane;
-        for (plane = 0; plane < 4; plane++) {
-            modex_set_plane_read_write(plane);
-            modex_save_bg_plane_strided(screen_vram, scratch_vram, stride, stride);
-        }
-        modex_restore_all_planes();
-    }
-}
-
-/**
- * Auto-dispatch background restore.
- * Uses fast aligned routine when x_offset == 0, precise routine otherwise.
- * 
- * @param screen_vram   VRAM offset of screen location (byte-aligned)
- * @param scratch_vram  VRAM offset of scratch buffer
- * @param x_offset      Sub-pixel X offset (0-3), 0 = aligned
- * @param stride        Screen and scratch stride (must be same for strided mode)
- */
-static inline void modex_restore_bg_auto(uint16_t screen_vram, uint16_t scratch_vram,
-                                          uint8_t x_offset, uint16_t stride)
-{
-    if (x_offset == 0) {
-        /* Fast path: aligned, all planes at once via Write Mode 1 */
-        modex_restore_bg_aligned_strided(screen_vram, scratch_vram, stride, stride);
-    } else {
-        /* Slow path: precise, process each plane separately */
-        uint8_t plane;
-        for (plane = 0; plane < 4; plane++) {
-            modex_set_plane_read_write(plane);
-            modex_restore_bg_plane_strided(screen_vram, scratch_vram, stride, stride);
-        }
-        modex_restore_all_planes();
-    }
-}
-
-/**
- * Auto-dispatch sprite draw (COLOR0 transparency, VRAM cache source).
- * Uses fast aligned routine when x_offset == 0, precise routine otherwise.
- * 
- * @param dest_vram     VRAM offset of destination (byte-aligned)
- * @param src_vram      VRAM offset of sprite in VRAM cache
- * @param x_offset      Sub-pixel X offset (0-3), 0 = aligned
- * @param stride        Screen and cache stride (must be same for strided mode)
- */
-static inline void modex_draw_sprite_auto(uint16_t dest_vram, uint16_t src_vram,
-                                           uint8_t x_offset, uint16_t stride)
-{
-    if (x_offset == 0) {
-        /* Fast path: aligned sprite blit */
-        modex_sprite_blit_aligned_strided(dest_vram, src_vram, stride, stride);
-    } else {
-        /* Slow path: precise, process each plane separately */
-        uint8_t plane;
-        for (plane = 0; plane < 4; plane++) {
-            modex_set_plane_read_write(plane);
-            modex_sprite_blit_plane_color0_strided(dest_vram, src_vram, stride, stride,
-                                                    x_offset, plane);
-        }
-        modex_restore_all_planes();
-    }
-}
-
-/**
- * Auto-dispatch mirrored sprite draw (horizontal flip, VRAM cache source).
- * Uses fast aligned routine when x_offset == 0, precise routine otherwise.
- * 
- * NOTE: Precise mirrored blit not yet implemented - falls back to aligned.
- *       For precise mirrored sprites, pre-compute mirrored version in cache.
- * 
- * @param dest_vram     VRAM offset of destination (byte-aligned)
- * @param src_vram      VRAM offset of sprite in VRAM cache
- * @param x_offset      Sub-pixel X offset (0-3), 0 = aligned
- * @param stride        Screen and cache stride (must be same for strided mode)
- */
-static inline void modex_draw_sprite_mirror_auto(uint16_t dest_vram, uint16_t src_vram,
-                                                   uint8_t x_offset, uint16_t stride)
-{
-    (void)x_offset;  /* TODO: Implement precise mirrored blit */
-    /* For now, always use aligned (caller should pre-compute mirrored sprite) */
-    modex_sprite_blit_aligned_mirror_strided(dest_vram, src_vram, stride, stride);
-}
 
 #ifdef __cplusplus
 }

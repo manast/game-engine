@@ -266,12 +266,12 @@ Controls:
 See [docs/AUDIO_SYSTEM.md](AUDIO_SYSTEM.md) for the recommended RAD music + MOD SFX architecture.
 
 ```c
-#include <retro/game.h>
+#include <retro/modex.h>
 #include <retro/keyboard.h>
 #include <retro/rad_player.h>
 
-retro_game_state_t state;
-retro_game_init_default(RETRO_GAME_SCROLL_VERTICAL, &state);
+retro_modex_init(MODEX_HEIGHT_200, NULL);
+retro_keyboard_init();
 
 retro_rad_init(0);
 retro_rad_load("LEVEL1.RAD");
@@ -291,7 +291,8 @@ while (running) {
 retro_rad_stop();
 retro_rad_unload();
 retro_rad_shutdown();
-retro_game_shutdown();
+retro_keyboard_shutdown();
+retro_modex_shutdown();
 ```
 
 ## Hardware Compatibility

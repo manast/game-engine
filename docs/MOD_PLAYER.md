@@ -300,13 +300,13 @@ its aligned sample set does not fit. GUS SFX is not implemented; use
 The MOD player is designed to work alongside the game engine's other interrupt-driven system (keyboard INT 9h). Both can coexist since they use different IRQ lines.
 
 ```c
-#include <retro/game.h>
+#include <retro/modex.h>
 #include <retro/keyboard.h>
 #include <retro/mod_player.h>
 
-retro_game_state_t state;
 mod_config_t mod_config = {0};
-retro_game_init_default(RETRO_GAME_SCROLL_VERTICAL, &state);
+retro_modex_init(MODEX_HEIGHT_200, NULL);
+retro_keyboard_init();
 
 mod_config.backend = MOD_BACKEND_AUTO;
 mod_config.master_volume = 64;
@@ -321,7 +321,7 @@ while (running) {
     /* ... game logic ... */
     retro_mod_service();
     /* ... hidden-page rendering ... */
-    retro_game_wait_vblank();
+    retro_vga_wait_vsync();
     /* ... presentation-critical work ... */
     retro_mod_service();
 }
@@ -333,7 +333,8 @@ if (retro_mod_get_refill_overruns() != 0) {
 retro_mod_stop();
 retro_mod_unload();
 retro_mod_shutdown();
-retro_game_shutdown();
+retro_keyboard_shutdown();
+retro_modex_shutdown();
 ```
 
 ## Validation

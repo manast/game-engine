@@ -145,7 +145,7 @@ mod_error_t retro_mod_init(const mod_config_t *config);
 /*
  * Shut down the MOD player and restore hardware state.
  * Stops playback if active. Frees DMA buffer.
- * Call this before program exit or retro_game_shutdown().
+ * Call this before program exit or retro_modex_shutdown().
  */
 void retro_mod_shutdown(void);
 

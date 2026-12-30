@@ -41,17 +41,17 @@ run_test() {
         
         if "$BUILD_DIR/$name" $run_args; then
             echo -e "${GREEN}✓ ${name} passed${NC}"
-            ((TOTAL_PASSED++))
+            TOTAL_PASSED=$((TOTAL_PASSED + 1))
         else
             echo -e "${RED}✗ ${name} failed${NC}"
-            ((TOTAL_FAILED++))
+            TOTAL_FAILED=$((TOTAL_FAILED + 1))
         fi
     else
         echo -e "${RED}✗ ${name} build failed${NC}"
-        ((TOTAL_FAILED++))
+        TOTAL_FAILED=$((TOTAL_FAILED + 1))
     fi
     
-    ((TESTS_RUN++))
+    TESTS_RUN=$((TESTS_RUN + 1))
     echo ""
 }
 
@@ -154,11 +154,6 @@ run_modex_band_scroller_test() {
         "-D__far="
 }
 
-run_render_pipeline_test() {
-    run_test "test_render_pipeline" \
-        "tests/test_render_pipeline.c"
-}
-
 run_depth_scene_test() {
     run_test "test_depth_scene" \
         "tests/test_depth_scene.c engine/src/render/depth_scene.c"
@@ -215,7 +210,6 @@ if [ $# -eq 0 ]; then
     run_pageflip_layout_test
     run_modex_tile_animation_test
     run_modex_band_scroller_test
-    run_render_pipeline_test
     run_depth_scene_test
     run_level_rooms_test
     run_world_test
@@ -278,9 +272,6 @@ else
         modex_band_scroller|band_scroller|bands)
             run_modex_band_scroller_test
             ;;
-        render_pipeline|pipeline)
-            run_render_pipeline_test
-            ;;
         depth|depth_scene|2.5d)
             run_depth_scene_test
             ;;
@@ -298,7 +289,7 @@ else
             ;;
         *)
             echo -e "${RED}Unknown test: $1${NC}"
-            echo "Available tests: camera, viewport, collision, fast_collide, shmup_collide, actor, vram_assets, composite, spawn, path, powerup, npc, palette, vram_cache, pageflip_layout, tile_animation, band_scroller, render_pipeline, depth, level_rooms, world, a2m, mod"
+            echo "Available tests: camera, viewport, collision, fast_collide, shmup_collide, actor, vram_assets, composite, spawn, path, powerup, npc, palette, vram_cache, pageflip_layout, tile_animation, band_scroller, depth, level_rooms, world, a2m, mod"
             exit 1
             ;;
     esac

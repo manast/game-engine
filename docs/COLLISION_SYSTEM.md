@@ -692,7 +692,7 @@ for (y = 0; y < collision.grid_height; y++) {
 | [engine/src/collision/collision.c](../engine/src/collision/collision.c) | Implementation (~965 lines) |
 | [tests/test_collision.c](../tests/test_collision.c) | Unit tests (33 tests) |
 | [tests/bench_collision.c](../tests/bench_collision.c) | Performance benchmarks |
-| [demos/modex_demo/src/test_tilemap.c](../demos/modex_demo/src/test_tilemap.c) | Reference integration |
+| `test_tilemap.c` (`archive/legacy-demos` branch) | Reference integration |
 
 ## See Also
 

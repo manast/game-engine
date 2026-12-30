@@ -5,64 +5,32 @@ OBJDIR_ENGINE = $(OBJDIR)/engine
 LIB_NAME = $(LIBDIR)/retro_sprite.lib
 RESPFILE = $(OBJDIR_ENGINE)/retro_sprite.rsp
 
-OBJS = $(OBJDIR_ENGINE)/sprite_engine.obj $(OBJDIR_ENGINE)/sprite_cache.obj &
-	$(OBJDIR_ENGINE)/sprite_sheet.obj $(OBJDIR_ENGINE)/vga.obj &
-	$(OBJDIR_ENGINE)/debug_serial.obj $(OBJDIR_ENGINE)/debug_visual.obj &
-	$(OBJDIR_ENGINE)/masked_blit.obj &
-	$(OBJDIR_ENGINE)/fast_blit.obj $(OBJDIR_ENGINE)/sprite_convert.obj &
-	$(OBJDIR_ENGINE)/font.obj $(OBJDIR_ENGINE)/font_blit.obj &
-	$(OBJDIR_ENGINE)/tilemap.obj $(OBJDIR_ENGINE)/tilemap_cache.obj &
-	$(OBJDIR_ENGINE)/tilemap_draw.obj $(OBJDIR_ENGINE)/tilemap_horizontal.obj &
-	$(OBJDIR_ENGINE)/tilemap_scroll.obj $(OBJDIR_ENGINE)/tilemap_validate.obj &
-	$(OBJDIR_ENGINE)/tilemap_vertical.obj $(OBJDIR_ENGINE)/overlay.obj &
-	$(OBJDIR_ENGINE)/modex.obj $(OBJDIR_ENGINE)/modex_surface.obj &
-	$(OBJDIR_ENGINE)/tile_blit.obj &
-	$(OBJDIR_ENGINE)/modex_scroll.obj $(OBJDIR_ENGINE)/modex_frame.obj &
-	$(OBJDIR_ENGINE)/modex_band_scroller.obj &
-	$(OBJDIR_ENGINE)/sprite_blit.obj $(OBJDIR_ENGINE)/modex_sprite.obj &
-	$(OBJDIR_ENGINE)/keyboard.obj $(OBJDIR_ENGINE)/viewport.obj &
-	$(OBJDIR_ENGINE)/actor.obj $(OBJDIR_ENGINE)/sprite_manager.obj &
-	$(OBJDIR_ENGINE)/modex_tilemap.obj $(OBJDIR_ENGINE)/modex_tile_animation.obj &
-	$(OBJDIR_ENGINE)/animation.obj &
-	$(OBJDIR_ENGINE)/collision.obj $(OBJDIR_ENGINE)/fast_collide.obj $(OBJDIR_ENGINE)/shmup_collide.obj $(OBJDIR_ENGINE)/camera.obj &
-	$(OBJDIR_ENGINE)/projectile.obj $(OBJDIR_ENGINE)/bullet_pattern.obj $(OBJDIR_ENGINE)/entity.obj $(OBJDIR_ENGINE)/powerup.obj $(OBJDIR_ENGINE)/npc.obj &
-	$(OBJDIR_ENGINE)/level.obj $(OBJDIR_ENGINE)/world.obj $(OBJDIR_ENGINE)/palette.obj &
-	$(OBJDIR_ENGINE)/modex_cache.obj $(OBJDIR_ENGINE)/vram_assets.obj &
+OBJS = $(OBJDIR_ENGINE)/vga.obj $(OBJDIR_ENGINE)/debug_serial.obj $(OBJDIR_ENGINE)/debug_visual.obj &
+	$(OBJDIR_ENGINE)/font.obj $(OBJDIR_ENGINE)/font_blit.obj $(OBJDIR_ENGINE)/modex.obj &
+	$(OBJDIR_ENGINE)/modex_surface.obj $(OBJDIR_ENGINE)/tile_blit.obj $(OBJDIR_ENGINE)/modex_band_scroller.obj &
+	$(OBJDIR_ENGINE)/sprite_blit.obj $(OBJDIR_ENGINE)/modex_sprite.obj $(OBJDIR_ENGINE)/keyboard.obj &
+	$(OBJDIR_ENGINE)/viewport.obj $(OBJDIR_ENGINE)/actor.obj $(OBJDIR_ENGINE)/modex_tilemap.obj &
+	$(OBJDIR_ENGINE)/modex_tile_animation.obj $(OBJDIR_ENGINE)/animation.obj $(OBJDIR_ENGINE)/collision.obj &
+	$(OBJDIR_ENGINE)/fast_collide.obj $(OBJDIR_ENGINE)/shmup_collide.obj $(OBJDIR_ENGINE)/camera.obj &
+	$(OBJDIR_ENGINE)/projectile.obj $(OBJDIR_ENGINE)/bullet_pattern.obj $(OBJDIR_ENGINE)/entity.obj &
+	$(OBJDIR_ENGINE)/powerup.obj $(OBJDIR_ENGINE)/npc.obj $(OBJDIR_ENGINE)/level.obj &
+	$(OBJDIR_ENGINE)/world.obj $(OBJDIR_ENGINE)/palette.obj $(OBJDIR_ENGINE)/vram_assets.obj &
 	$(OBJDIR_ENGINE)/vram_cache.obj $(OBJDIR_ENGINE)/composite_actor.obj $(OBJDIR_ENGINE)/path.obj &
-	$(OBJDIR_ENGINE)/spawn.obj $(OBJDIR_ENGINE)/sprite_batch.obj &
-	$(OBJDIR_ENGINE)/sprite_batch_asm.obj $(OBJDIR_ENGINE)/sprite_batch_386_asm.obj $(OBJDIR_ENGINE)/file_loader.obj &
-	$(OBJDIR_ENGINE)/cpu.obj $(OBJDIR_ENGINE)/cpu_detect.obj &
-	$(OBJDIR_ENGINE)/game.obj $(OBJDIR_ENGINE)/compiled_sprite.obj &
-	$(OBJDIR_ENGINE)/compiled_sprite_asm.obj $(OBJDIR_ENGINE)/pageflip.obj &
-	$(OBJDIR_ENGINE)/pageflip_layout.obj &
-	$(OBJDIR_ENGINE)/pageflip_sprite.obj &
-	$(OBJDIR_ENGINE)/render_pipeline.obj $(OBJDIR_ENGINE)/depth_scene.obj &
-	$(OBJDIR_ENGINE)/depth_sprite.obj $(OBJDIR_ENGINE)/sprite_load.obj &
+	$(OBJDIR_ENGINE)/spawn.obj $(OBJDIR_ENGINE)/sprite_batch.obj $(OBJDIR_ENGINE)/sprite_batch_asm.obj &
+	$(OBJDIR_ENGINE)/sprite_batch_386_asm.obj $(OBJDIR_ENGINE)/file_loader.obj $(OBJDIR_ENGINE)/cpu.obj &
+	$(OBJDIR_ENGINE)/cpu_detect.obj $(OBJDIR_ENGINE)/compiled_sprite.obj $(OBJDIR_ENGINE)/compiled_sprite_asm.obj &
+	$(OBJDIR_ENGINE)/pageflip.obj $(OBJDIR_ENGINE)/pageflip_layout.obj $(OBJDIR_ENGINE)/pageflip_sprite.obj &
+	$(OBJDIR_ENGINE)/depth_scene.obj $(OBJDIR_ENGINE)/depth_sprite.obj $(OBJDIR_ENGINE)/sprite_load.obj &
 	$(OBJDIR_ENGINE)/mod_player.obj $(OBJDIR_ENGINE)/mod_mixer.obj $(OBJDIR_ENGINE)/mod_tracker.obj &
-	$(OBJDIR_ENGINE)/gus.obj $(OBJDIR_ENGINE)/gus_update.obj &
-	$(OBJDIR_ENGINE)/opl.obj $(OBJDIR_ENGINE)/lzh.obj &
-	$(OBJDIR_ENGINE)/apack.obj &
-	$(OBJDIR_ENGINE)/a2m_loader.obj $(OBJDIR_ENGINE)/a2m_player.obj &
-	$(OBJDIR_ENGINE)/rad_player.obj &
-	$(OBJDIR_ENGINE)/splitscreen.obj
+	$(OBJDIR_ENGINE)/gus.obj $(OBJDIR_ENGINE)/gus_update.obj $(OBJDIR_ENGINE)/opl.obj &
+	$(OBJDIR_ENGINE)/lzh.obj $(OBJDIR_ENGINE)/apack.obj $(OBJDIR_ENGINE)/a2m_loader.obj &
+	$(OBJDIR_ENGINE)/a2m_player.obj $(OBJDIR_ENGINE)/rad_player.obj $(OBJDIR_ENGINE)/splitscreen.obj
 
 all: .SYMBOLIC prebuild $(LIB_NAME)
 
 prebuild: .SYMBOLIC
 	-mkdir -p $(OBJDIR_ENGINE)
 	-mkdir -p $(LIBDIR)
-
-$(OBJDIR_ENGINE)/sprite_engine.obj: engine/src/sprite/sprite_engine.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/sprite/sprite_engine.c
-
-$(OBJDIR_ENGINE)/sprite_cache.obj: engine/src/sprite/sprite_cache.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/sprite/sprite_cache.c
-
-$(OBJDIR_ENGINE)/sprite_sheet.obj: engine/src/sprite/sprite_sheet.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/sprite/sprite_sheet.c
-
-$(OBJDIR_ENGINE)/sprite_convert.obj: engine/src/sprite/sprite_convert.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/sprite/sprite_convert.c
 
 $(OBJDIR_ENGINE)/sprite_load.obj: engine/src/sprite/sprite_load.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/sprite/sprite_load.c
@@ -79,41 +47,11 @@ $(OBJDIR_ENGINE)/debug_serial.obj: engine/src/debug/debug_serial.c
 $(OBJDIR_ENGINE)/debug_visual.obj: engine/src/debug/debug_visual.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/debug/debug_visual.c
 
-$(OBJDIR_ENGINE)/masked_blit.obj: engine/asm/sprite/masked_blit.asm
-	$(NASM) $(ASMFLAGS) -o $@ engine/asm/sprite/masked_blit.asm
-
-$(OBJDIR_ENGINE)/fast_blit.obj: engine/asm/sprite/fast_blit.asm
-	$(NASM) $(ASMFLAGS) -o $@ engine/asm/sprite/fast_blit.asm
-
 $(OBJDIR_ENGINE)/font.obj: engine/src/font/font.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/font/font.c
 
 $(OBJDIR_ENGINE)/font_blit.obj: engine/asm/font/font_blit.asm
 	$(NASM) $(ASMFLAGS) -o $@ engine/asm/font/font_blit.asm
-
-$(OBJDIR_ENGINE)/tilemap.obj: engine/src/tilemap/tilemap.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/tilemap/tilemap.c
-
-$(OBJDIR_ENGINE)/tilemap_cache.obj: engine/src/tilemap/tilemap_cache.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/tilemap/tilemap_cache.c
-
-$(OBJDIR_ENGINE)/tilemap_draw.obj: engine/src/tilemap/tilemap_draw.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/tilemap/tilemap_draw.c
-
-$(OBJDIR_ENGINE)/tilemap_horizontal.obj: engine/src/tilemap/tilemap_horizontal.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/tilemap/tilemap_horizontal.c
-
-$(OBJDIR_ENGINE)/tilemap_scroll.obj: engine/src/tilemap/tilemap_scroll.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/tilemap/tilemap_scroll.c
-
-$(OBJDIR_ENGINE)/tilemap_validate.obj: engine/src/tilemap/tilemap_validate.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/tilemap/tilemap_validate.c
-
-$(OBJDIR_ENGINE)/tilemap_vertical.obj: engine/src/tilemap/tilemap_vertical.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/tilemap/tilemap_vertical.c
-
-$(OBJDIR_ENGINE)/overlay.obj: engine/src/overlay/overlay.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/overlay/overlay.c
 
 $(OBJDIR_ENGINE)/modex.obj: engine/src/modex/modex.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/modex/modex.c
@@ -124,12 +62,6 @@ $(OBJDIR_ENGINE)/modex_surface.obj: engine/src/modex/modex_surface.c &
 
 $(OBJDIR_ENGINE)/tile_blit.obj: engine/asm/modex/tile_blit.asm
 	$(NASM) $(ASMFLAGS) -o $@ engine/asm/modex/tile_blit.asm
-
-$(OBJDIR_ENGINE)/modex_scroll.obj: engine/src/modex/modex_scroll.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/modex/modex_scroll.c
-
-$(OBJDIR_ENGINE)/modex_frame.obj: engine/src/modex/modex_frame.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/modex/modex_frame.c
 
 $(OBJDIR_ENGINE)/modex_band_scroller.obj: &
 	engine/src/modex/modex_band_scroller.c &
@@ -151,9 +83,6 @@ $(OBJDIR_ENGINE)/viewport.obj: engine/src/viewport/viewport.c
 
 $(OBJDIR_ENGINE)/actor.obj: engine/src/actor/actor.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/actor/actor.c
-
-$(OBJDIR_ENGINE)/sprite_manager.obj: engine/src/sprite/sprite_manager.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/sprite/sprite_manager.c
 
 $(OBJDIR_ENGINE)/modex_tilemap.obj: engine/src/modex/modex_tilemap.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/modex/modex_tilemap.c
@@ -205,9 +134,6 @@ $(OBJDIR_ENGINE)/world.obj: engine/src/world/world.c &
 $(OBJDIR_ENGINE)/palette.obj: engine/src/palette/palette.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/palette/palette.c
 
-$(OBJDIR_ENGINE)/modex_cache.obj: engine/src/modex/modex_cache.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/modex/modex_cache.c
-
 $(OBJDIR_ENGINE)/vram_assets.obj: engine/src/vram/vram_assets.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/vram/vram_assets.c
 
@@ -245,9 +171,6 @@ $(OBJDIR_ENGINE)/cpu_detect.obj: engine/asm/cpu/cpu_detect.asm
 $(OBJDIR_ENGINE)/file_loader.obj: engine/src/file/file_loader.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/file/file_loader.c
 
-$(OBJDIR_ENGINE)/game.obj: engine/src/game/game.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/game/game.c
-
 $(OBJDIR_ENGINE)/compiled_sprite.obj: engine/src/sprite/compiled_sprite.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/sprite/compiled_sprite.c
 
@@ -264,9 +187,6 @@ $(OBJDIR_ENGINE)/pageflip_layout.obj: engine/src/pageflip/pageflip_layout.c &
 $(OBJDIR_ENGINE)/pageflip_sprite.obj: engine/src/sprite/pageflip_sprite.c &
 	engine/include/retro/pageflip_sprite.h engine/include/retro/sprite_batch.h
 	$(CC) $(CFLAGS) -fo=$@ engine/src/sprite/pageflip_sprite.c
-
-$(OBJDIR_ENGINE)/render_pipeline.obj: engine/src/render/render_pipeline.c
-	$(CC) $(CFLAGS) -fo=$@ engine/src/render/render_pipeline.c
 
 $(OBJDIR_ENGINE)/depth_scene.obj: engine/src/render/depth_scene.c &
 	engine/include/retro/depth_scene.h

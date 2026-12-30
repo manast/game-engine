@@ -107,8 +107,7 @@ Select `player_left` or `player_right` when adding the four quadrants to the
 RAM COLOR0 batch. See `demos/modex_demo/src/demo_1942.c` and
 `demos/modex_demo/src/shmup_pageflip.c` for complete loading and rendering
 examples. The aligned single-sprite VRAM path also provides
-`modex_sprite_blit_aligned_mirror()`, as demonstrated by
-`demos/modex_demo/src/test_tilemap.c`.
+`modex_sprite_blit_aligned_mirror_strided()`.
 
 ## API Usage
 
@@ -214,7 +213,7 @@ for (i = 0; i < enemy_sprites.count; i++) {
  * are not laid out at tile_cache_addr + index * tile_stride. */
 ```
 
-This is the pattern used by `demos/modex_demo/src/shmup_demo2.c`: the manager
+This is the pattern used by `shmup_demo2.c` (`archive/legacy-demos` branch): the manager
 owns address allocation and the Mode X uploaders own pixel conversion. Do not
 pass 64-byte tile records or 320-byte masked-blitter records directly to
 `retro_vram_assets_load_sheet()`.

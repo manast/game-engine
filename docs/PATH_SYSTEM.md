@@ -404,7 +404,6 @@ void on_cutscene_end(void) {
 | `engine/include/retro/path.h` | Header with API and types |
 | `engine/src/path/path.c` | Implementation (~223 lines) |
 | `tests/test_path.c` | Unit tests |
-| `demos/modex_demo/src/path_test.c` | Visual demo |
 
 ## See Also
 

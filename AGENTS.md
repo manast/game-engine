@@ -1,5 +1,9 @@
 # Retro Game Engine - Development Guidelines
 
+Target: 386 to 486 DX2 with VGA. Every DOS `main()` calls `retro_require_386()`
+(`retro/cpu.h`) first. Superseded demos and the 16-color engine live on the
+`archive/legacy-demos` branch.
+
 ## Quick Reference - Extended Documentation
 
 For detailed architecture documentation, see:
@@ -13,7 +17,6 @@ For detailed architecture documentation, see:
 | [docs/SPRITE_BATCH.md](docs/SPRITE_BATCH.md) | Batch sprite renderer for 10× fewer VGA switches |
 | [docs/PARALLAX_DEMO.md](docs/PARALLAX_DEMO.md) | Hybrid page-flipped/split-screen parallax demo and frame order |
 | [docs/MODEX_BAND_SCROLLER.md](docs/MODEX_BAND_SCROLLER.md) | Configurable 1-4 band split-screen scroller API |
-| [docs/MODEX_CACHE_SYSTEM.md](docs/MODEX_CACHE_SYSTEM.md) | Sprite cache manager with automatic spacing |
 | [docs/VRAM_ASSETS.md](docs/VRAM_ASSETS.md) | VRAM asset manager with sheets, level integration |
 | [docs/PALETTE_SYSTEM.md](docs/PALETTE_SYSTEM.md) | Palette cycling, fade, and flash effects |
 | [docs/COLLISION_SYSTEM.md](docs/COLLISION_SYSTEM.md) | Collision detection API and physics |
@@ -23,7 +26,6 @@ For detailed architecture documentation, see:
 | [docs/LEVEL_SYSTEM.md](docs/LEVEL_SYSTEM.md) | Level goals, completion conditions, progression |
 | [docs/PATH_SYSTEM.md](docs/PATH_SYSTEM.md) | Keyframe-based path movement for enemies |
 | [docs/SPAWN_SYSTEM.md](docs/SPAWN_SYSTEM.md) | Trigger-based enemy spawning for scrollers |
-| [docs/RENDER_PIPELINE.md](docs/RENDER_PIPELINE.md) | Page-flip render pipeline with layer sorting |
 | [docs/DEPTH_SCENE.md](docs/DEPTH_SCENE.md) | Top-down 2.5D depth ordering and level-owned rooms |
 | [docs/AUDIO_SYSTEM.md](docs/AUDIO_SYSTEM.md) | Dual-output audio: RAD music + MOD SFX |
 | [docs/RAD_PLAYER.md](docs/RAD_PLAYER.md) | RAD FM music player (OPL2/OPL3) |
@@ -33,7 +35,7 @@ For detailed architecture documentation, see:
 
 ### SMOOTH SCROLLING - Critical Loop Order
 
-**Reference implementation:** `demos/modex_demo/src/test_tilemap.c`
+**Reference implementation:** `demos/modex_demo/src/test_tilemap_scroll.c`
 
 The main loop order is CRITICAL for smooth scrolling. DO NOT CHANGE:
 
@@ -256,8 +258,6 @@ later sprite's saved background cannot reintroduce an earlier sprite.
     (`0x40`) before returning.
 - Cloud cache and scratch ranges do not overlap the tile cache, runner assets, or
     the visible scroll buffers.
-- `modex_sprite_blit_plane()` previously had local-stack corruption; that stack
-    frame was repaired. Do not undo its local allocation/cleanup while optimizing.
 - The precise blitter should not be rewritten solely from the screenshot: its
     isolated pixel output is exact. First test the live predecessor state and beam
     deadline.
@@ -443,7 +443,7 @@ The system **automatically selects** the appropriate mode based on tilemap dimen
 | **64KB Wrap** | Partial (depends on cache) | **Exact** (256×256 = 64KB) |
 | **Trade-off** | More cache → less vertical rows | Fixed 16-tile buffer, large cache |
 | **Best For** | Metroid, Castlevania, platformers | Shoot 'em ups, vertical arcade |
-| **Reference** | `test_tilemap.c` | `shmup_demo2.c` |
+| **Reference** | `test_tilemap.c` (`archive/legacy-demos` branch) | `shmup_demo2.c` (`archive/legacy-demos` branch) |
 
 ### Horizontal Scroller Mode (168-byte stride with mirroring)
 
@@ -608,7 +608,7 @@ Potential improvements for the mirroring technique:
 
 ### Vertical Scroller Mode - Wide Stride Interleaved Cache (RECOMMENDED)
 
-**Reference implementation:** `demos/modex_demo/src/shmup_demo2.c`
+**Reference implementation:** `shmup_demo2.c` (`archive/legacy-demos` branch)
 
 The optimal vertical scroller architecture uses a **wide stride with interleaved cache**. The key insight is that the VGA can only display ~320-384 pixels horizontally, but we can make each scanline much wider and use the extra bytes as cache storage.
 
@@ -798,11 +798,7 @@ if (map_width <= 24 && map_height > 48) {
 
 ### Mode X (256 colors)
 
-For common single-page layouts, use `retro_game_init()` or
-`retro_game_init_default()` from `retro/game.h`. The returned
-`retro_game_state_t` describes the selected stride and cache regions.
-
-For a custom or page-aware layout, initialize the owning stride with
+Initialize the owning stride with
 `retro_modex_init_ex()`, zero and fill a `retro_modex_tilemap_config_t`, then
 call `retro_modex_tilemap_init()`. The game owns every cache, scratch, split,
 and page address in this model.
@@ -826,18 +822,6 @@ config.map_data = map_data;
 
 retro_modex_tilemap_init(&tilemap, &config);
 ```
-
-`retro/modex_scroll.h` also exposes a layout-query API, but its current
-implementation accepts only `RETRO_MODEX_SCROLL_HORIZONTAL`. Do not use it to
-initialize the production stride-256 vertical layout.
-
-### Mode 0Dh (16 colors)
-
-`retro/tilemap.h` is a separate legacy 16-color subsystem. Its public
-lifecycle is `retro_tilemap_validate()`, `retro_tilemap_create()`,
-`retro_tilemap_update()`, `retro_tilemap_apply_scroll()`, and
-`retro_tilemap_destroy()`. Never pass its 42/80-byte strides or asset formats
-to Mode X APIs.
 
 See `docs/MODE_X_SCROLLING.md` and `docs/DUAL_SCROLLING_SUMMARY.md` for the
 current Mode X layouts and frame order.
@@ -1058,251 +1042,6 @@ if (facing_left) {
 }
 ```
 
-## Tilemap API Design
-
-### Overview
-
-The tilemap API provides **automatic mode selection** and **transparent architecture handling**. Users define tilemap dimensions, and the engine:
-
-1. **Validates** dimensions against VGA hardware constraints
-2. **Selects** optimal scrolling mode (horizontal or vertical)
-3. **Allocates** VRAM cache in appropriate location
-4. **Configures** CRTC registers for correct stride
-5. **Reports errors** with clear explanations if dimensions are incompatible
-
-### API Location
-
-Header: `engine/include/retro/tilemap.h`
-
-### Usage Examples
-
-#### Example 1: Horizontal Platformer (Metroid-style)
-
-```c
-#include <retro/tilemap.h>
-
-/* Load tile graphics and map data */
-const uint8_t *tile_gfx = load_tiles("metroid_tiles.dat");  // 128 bytes per tile
-const uint8_t *map_data = load_map("metroid_level1.map");   // tile indices
-
-/* Configure tilemap */
-retro_tilemap_config_t config = {
-    .map_width = 256,          /* 256 tiles wide = 4096 pixels */
-    .map_height = 32,          /* 32 tiles tall = 512 pixels */
-    .tile_size = 16,           /* 16x16 tiles */
-    .tile_cache_size = 128,    /* 128 tiles in cache (16KB) */
-    .tile_data = tile_gfx,
-    .map_data = map_data
-};
-
-/* Create tilemap - engine auto-selects HORIZONTAL mode */
-retro_tilemap_t *tilemap = NULL;
-retro_tilemap_error_t err = retro_tilemap_create(&config, &tilemap);
-if (err != RETRO_TILEMAP_OK) {
-    printf("Failed to create tilemap: %d\n", err);
-    return 1;
-}
-
-/* Verify mode selection */
-printf("Scrolling mode: %s\n", 
-       retro_tilemap_get_mode_name(retro_tilemap_get_mode(tilemap)));
-// Output: "Scrolling mode: HORIZONTAL"
-
-/* Game loop */
-while (running) {
-    /* Update scroll position (unlimited horizontal) */
-    retro_tilemap_set_scroll(tilemap, player_x - 160, player_y - 100);
-    
-    /* Update tilemap (draws new columns as needed) */
-    retro_tilemap_update(tilemap);
-    
-    /* Wait for VBLANK */
-    retro_vga_wait_vsync();
-    
-    /* Apply scroll to hardware */
-    retro_tilemap_apply_scroll(tilemap);
-    
-    /* Draw sprites, etc. */
-}
-
-retro_tilemap_destroy(tilemap);
-```
-
-#### Example 2: Vertical Shoot 'em Up (Gradius-style)
-
-```c
-#include <retro/tilemap.h>
-
-/* Configure vertical scroller */
-retro_tilemap_config_t config = {
-    .map_width = 24,           /* 24 tiles wide = 384 pixels (320 visible + slack) */
-    .map_height = 200,         /* 200 tiles tall = 3200 pixels (long level) */
-    .tile_size = 16,
-    .tile_cache_size = 0,      /* Auto: engine will use ~32KB cache */
-    .tile_data = load_tiles("shmup_tiles.dat"),
-    .map_data = load_map("shmup_stage1.map")
-};
-
-/* Create tilemap - engine auto-selects VERTICAL mode */
-retro_tilemap_t *tilemap = NULL;
-retro_tilemap_error_t err = retro_tilemap_create(&config, &tilemap);
-if (err != RETRO_TILEMAP_OK) {
-    printf("Failed: %d\n", err);
-    return 1;
-}
-
-/* Verify mode */
-assert(retro_tilemap_get_mode(tilemap) == RETRO_SCROLL_MODE_VERTICAL);
-assert(retro_tilemap_get_stride(tilemap) == 80);  /* 80-byte stride */
-
-int16_t horizontal_wobble;
-int i;
-
-/* Game loop */
-while (running) {
-    /* Auto-scroll upward */
-    scroll_y += 2;  /* 2 pixels per frame */
-    
-    /* Horizontal scrolling limited to ~32 pixels for dodging */
-    horizontal_wobble = sin(frame_count) * 16;
-    
-    retro_tilemap_set_scroll(tilemap, horizontal_wobble, scroll_y);
-    retro_tilemap_update(tilemap);
-    
-    /* Dynamic tile loading example */
-    if (reached_boss_trigger) {
-        /* Load boss-specific tiles (indices 180-203) */
-        for (i = 180; i < 204; i++) {
-            retro_tilemap_upload_tile(tilemap, i, boss_tileset[i - 180]);
-        }
-        spawn_boss();
-    }
-    
-    retro_vga_wait_vsync();
-    retro_tilemap_apply_scroll(tilemap);
-}
-
-retro_tilemap_destroy(tilemap);
-```
-
-#### Example 3: Pre-Validation
-
-```c
-/* Validate dimensions BEFORE loading assets */
-retro_tilemap_validate_result_t result;
-retro_tilemap_error_t err = retro_tilemap_validate(128, 64, 256, &result);
-
-if (!result.is_compatible) {
-    printf("ERROR: %s\n", result.error_message);
-    // Output: "Tilemap dimensions incompatible with VGA architecture.
-    //          Use width ≤ 20 OR height ≤ 48."
-    return 1;
-}
-
-printf("Recommended mode: %s\n", 
-       retro_tilemap_get_mode_name(result.recommended_mode));
-printf("Max cache: %u tiles\n", result.max_cache_tiles);
-printf("Max vertical: %u tiles\n", result.max_vertical_tiles);
-```
-
-#### Example 4: Error Handling - Incompatible Dimensions
-
-```c
-/* Attempt to create oversized map */
-retro_tilemap_config_t config = {
-    .map_width = 64,    /* 64 tiles = 1024 pixels */
-    .map_height = 100,  /* 100 tiles = 1600 pixels */
-    .tile_size = 16,
-    .tile_cache_size = 256,
-    .tile_data = tiles,
-    .map_data = map
-};
-
-retro_tilemap_t *tilemap = NULL;
-retro_tilemap_error_t err = retro_tilemap_create(&config, &tilemap);
-
-if (err == RETRO_TILEMAP_ERROR_INCOMPATIBLE_DIM) {
-    /* Engine detects: width > 20 AND height > 48 */
-    printf("Tilemap dimensions incompatible!\n");
-    printf("Choose either:\n");
-    printf("  - Horizontal scroller: width unlimited, height ≤ 48\n");
-    printf("  - Vertical scroller: width ≤ 20, height unlimited\n");
-}
-```
-
-### Validation Logic
-
-The engine uses this decision tree:
-
-```
-IF map_width ≤ 24 AND map_height > 48:
-    → VERTICAL MODE (shmup-style)
-    → Cache in right side (bytes 48-79)
-    → Stride = 80 bytes
-
-ELSE IF map_width > 24 AND map_height ≤ 48:
-    → HORIZONTAL MODE (platformer-style)
-    → Cache at top of VRAM (0xFC00+)
-    → Stride = 42 bytes
-    → Verify cache doesn't block vertical range
-
-ELSE IF map_width ≤ 24 AND map_height ≤ 48:
-    → EITHER MODE WORKS
-    → Prefer HORIZONTAL (simpler, traditional)
-
-ELSE:
-    → ERROR: INCOMPATIBLE
-    → Return RETRO_TILEMAP_ERROR_INCOMPATIBLE_DIM
-```
-
-### Cache Size Calculations
-
-**Horizontal Mode:**
-- Cache location: Top of VRAM (e.g., 0xFC00-0xFFFF)
-- Vertical capacity = (cache_start - 8000) / 42 / 16
-- Example: 1KB cache (0xFC00) → 48 tile rows vertical
-- Example: 16KB cache (0xC000) → 73 tile rows vertical
-
-**Vertical Mode:**
-- Cache location: Right side of screen (bytes 48-79 per row)
-- Cache capacity = 32 bytes × 819 rows ≈ 26KB
-- Vertical capacity: Unlimited (natural 64KB wrap)
-- Horizontal capacity: 24 tiles (384 pixels, ±32 pixel scroll)
-
-## Working Code Reference
-
-### Tilemap Demo
-Location: `demos/tile_demo/src/main_64k.c`
-
-Demonstrates full 64KB vertical scrolling with automatic tile drawing:
-1. `retro_tilemap_create()` - Initialize tilemap with auto mode selection
-2. `retro_tilemap_update()` - Draw new tile rows/columns as needed
-3. `retro_tilemap_apply_scroll()` - Update CRTC during VBLANK
-4. Procedural map generation with 8 visual zones
-
-### Minimal Bouncing Ball Demo
-Location: `demos/sprite_demo/src/main_minimal.c`
-
-This demonstrates the complete render loop:
-1. `retro_vga_wait_vsync()` - Wait for VBLANK
-2. `restore_background()` - Write Mode 1 copy from scratch to screen
-3. `update_ball()` - Update positions
-4. `save_background()` - Write Mode 1 copy from screen to scratch
-5. `draw_ball()` - ASM masked blitter
-
-### ASM Blitters
-Location: `engine/asm/sprite/fast_blit.asm`
-
-- **retro_fast_masked_blit**: RAM→VRAM with hardware transparency
-- **retro_vram_masked_blit_16x16**: VRAM→VRAM with transparency (cache sprites)
-- **retro_vram_opaque_blit_16x16**: VRAM→VRAM opaque (fast tiles)
-- **retro_vram_tile_copy_16x16**: Write Mode 1 copy (fastest, all planes)
-- **retro_vram_save_16x16 / retro_vram_restore_16x16**: Background save/restore
-- 16x16 sprites, 4 planes, fully unrolled (16 rows)
-- Uses VGA Bit Mask register for hardware transparency
-- Far pointer support for large memory model
-- Pragma aux declaration forces stack-based calling convention
-
 ## Build System
 
 ### Build Script
@@ -1312,7 +1051,7 @@ Use `./build.sh` to build the engine and demos:
 ```bash
 ./build.sh              # Build everything
 ./build.sh engine       # Build engine library only
-./build.sh shmup2       # Build shmup_demo2
+./build.sh demo1942     # Build the 1942 demo
 ./build.sh modex        # Build all modex demos
 ./build.sh clean        # Clean all build artifacts
 ```
@@ -1321,9 +1060,6 @@ Use `./build.sh` to build the engine and demos:
 | Target | Description |
 |--------|-------------|
 | `engine` | Build the engine library |
-| `shmup2` | Build shmup_demo2 (vertical shooter) |
-| `tile` | Build tile_demo |
-| `sprite` | Build sprite_demo |
 | `modex` | Build all modex demos |
 | `tests` | Build all tests |
 | `clean` | Clean all build artifacts |
@@ -1343,10 +1079,7 @@ The project uses Open Watcom C compiler for DOS 16-bit targets. The toolchain is
 
 ## File Structure
 
-- `engine/asm/sprite/masked_blit.asm` - Hardware-accelerated masked sprite blitter
 - `engine/src/vga/vga.c` - VGA mode setting, vsync, write mode helpers
-- `engine/src/sprite/sprite_engine.c` - High-level sprite management
-- `demos/sprite_demo/src/main_minimal.c` - Working reference implementation
 
 ### Mode X Files
 
@@ -1356,21 +1089,12 @@ The project uses Open Watcom C compiler for DOS 16-bit targets. The toolchain is
   - `modex_blit_row()` - Batch horizontal tiles (packed only)
   - `modex_blit_column()` - Batch vertical tiles (packed only)
 - `engine/src/modex/modex.c` - Mode X initialization and basic operations
-- `engine/src/modex/modex_scroll.c` - Scroll system implementation
-- `engine/src/modex/modex_frame.c` - Frame manager (coordinates scroll + sprites)
 - `engine/src/modex/modex_tilemap.c` - Tilemap with sprite VRAM calculation
   - Auto-detects interleaved mode when `screen_stride >= 256`
   - Uses `modex_blit_tile_interleaved()` for wide stride mode
-- `engine/src/modex/modex_cache.c` - Sprite cache manager with automatic spacing
 - `engine/include/retro/modex_blit.h` - Tile blitter API
-- `engine/include/retro/modex_scroll.h` - Scroll subsystem API
-- `engine/include/retro/modex_frame.h` - Frame manager API
 - `engine/include/retro/modex_tilemap.h` - Tilemap + sprite integration API
-- `engine/include/retro/modex_cache.h` - Cache allocation API (sprites + scratch)
-- `demos/modex_demo/src/ruff_scroll.c` - Full-featured scrolling demo
-- `demos/modex_demo/src/frame_demo.c` - Clean architecture reference
-- `demos/modex_demo/src/test_tilemap.c` - Sprite + tilemap scrolling reference
-- `demos/modex_demo/src/shmup_demo2.c` - **Vertical scroller with wide stride interleaved cache**
+- `demos/modex_demo/src/test_tilemap_scroll.c` - Tilemap scrolling loop order
 
 ### VRAM Asset Manager Files
 
@@ -1493,7 +1217,7 @@ void retro_modex_tilemap_commit_frame(retro_modex_tilemap_t *tilemap);
 
 ### Complete Sprite + Tilemap Loop
 
-Reference implementation: `demos/modex_demo/src/test_tilemap.c`
+Reference implementation: `test_tilemap.c` (`archive/legacy-demos` branch)
 
 ```c
 while (running) {
@@ -1829,25 +1553,23 @@ Low-level keyboard handler with direct INT 9h access for responsive, simultaneou
 - **Simultaneous keys**: Detect multiple keys pressed at once (diagonal movement)
 - **Edge detection**: `key_pressed()` for single-action triggers (fire, jump)
 - **No BIOS dependency**: Instant response, no key repeat delays
-- **Auto-managed**: Initialized by `retro_game_init()`, shutdown by `retro_game_shutdown()`
+- **Explicit lifetime**: `retro_keyboard_init()` after video setup, `retro_keyboard_shutdown()` before exit
 
 ### Files
 
 | File | Description |
 |------|-------------|
 | `engine/include/retro/keyboard.h` | Full API with scan code definitions |
-| `engine/src/keyboard/keyboard.c` | INT 9h handler implementation |
+| `engine/src/input/keyboard.c` | INT 9h handler implementation |
 
 ### Minimal Example
 
 ```c
-#include <retro/game.h>
+#include <retro/modex.h>
 #include <retro/keyboard.h>
 
-retro_game_state_t state;
-
-/* Game init handles keyboard setup */
-retro_game_init_default(RETRO_GAME_SCROLL_VERTICAL, &state);
+retro_modex_init(MODEX_HEIGHT_200, NULL);
+retro_keyboard_init();
 
 /* Game loop */
 while (running) {
@@ -1872,8 +1594,8 @@ while (running) {
     /* ... rest of game loop ... */
 }
 
-/* Game shutdown handles keyboard cleanup */
-retro_game_shutdown();
+retro_keyboard_shutdown();
+retro_modex_shutdown();
 ```
 
 ### Key Functions
@@ -1914,4 +1636,4 @@ retro_game_shutdown();
 2. **Use `retro_key_down()` for continuous actions** (movement, holding fire)
 3. **Use `retro_key_pressed()` for single triggers** (menu select, jump start)
 4. **Don't use `kbhit()/getch()`** - they cause input lag and block
-5. **Keyboard is auto-initialized** by `retro_game_init()` - don't call `retro_keyboard_init()` manually
+5. **Always call `retro_keyboard_shutdown()`** before exit to restore INT 9h

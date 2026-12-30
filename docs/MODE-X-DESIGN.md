@@ -42,10 +42,6 @@ error = retro_modex_init_ex(MODEX_HEIGHT_200, 256, NULL);
 that the caller's pages, cache, scratch, split screen, and tile buffer are
 non-overlapping. The owning game must calculate that layout.
 
-`retro_game_init()` is a higher-level alternative for common single-page
-static, horizontal, and vertical configurations. Do not combine its ownership
-with manual Mode X and keyboard initialization.
-
 ## Presentation Architectures
 
 The engine supports several presentation strategies. None is globally
@@ -54,7 +50,7 @@ preferred; the VRAM budget and frame contract decide.
 | Strategy | Ownership | Reference |
 |----------|-----------|-----------|
 | Standard two-page drawing | Built-in pages from `retro_modex_init()` | `demos/starter_game/src/main.c` |
-| Single-page raster-aware scrolling | Restore, stream, save, and draw before the beam | `demos/modex_demo/src/test_tilemap.c` |
+| Single-page raster-aware scrolling | Restore, stream, save, and draw before the beam | `test_tilemap.c` (`archive/legacy-demos` branch) |
 | Explicit page-flipped scrolling | Independent tile and sprite state per page | `demos/modex_demo/src/demo_1942.c` |
 | Hybrid page flip plus fixed split | Page-flipped upper field and Line Compare lower bands | `demos/modex_demo/src/parallax_demo.c` |
 
@@ -126,4 +122,4 @@ flags.
 
 Continue with [Mode X Scrolling](MODE_X_SCROLLING.md),
 [Sprite Blitting](MODEX_SPRITE_BLITTING.md), and the
-[Render Pipeline](RENDER_PIPELINE.md).
+[Mode X Game Loop](MODEX_GAME_LOOP.md).

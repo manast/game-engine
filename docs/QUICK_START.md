@@ -132,8 +132,8 @@ screens.
 | Game style | Build | Source authority |
 |------------|-------|------------------|
 | Static or single-screen game | `./build.sh starter` | [starter main](../demos/starter_game/src/main.c) |
-| Horizontal platformer | `wmake -f demos/modex_demo/makefile tilemap` | [tilemap test](../demos/modex_demo/src/test_tilemap.c) |
-| Vertical shooter | `./build.sh shmup2` | [shmup2](../demos/modex_demo/src/shmup_demo2.c) |
+| Horizontal platformer | `./build.sh tilescrl` | [tilemap scroll](../demos/modex_demo/src/test_tilemap_scroll.c) |
+| Vertical shooter | `./build.sh pageflip` | [page-flip shooter](../demos/modex_demo/src/shmup_pageflip.c) |
 | Full page-flipped action | `./build.sh demo1942` | [1942 demo](../demos/modex_demo/src/demo_1942.c) |
 | Hybrid parallax and fixed HUD | `./build.sh parallax` | [parallax demo](../demos/modex_demo/src/parallax_demo.c) |
 
@@ -176,4 +176,4 @@ segment limits.
 - [Demo Guide](DEMO_GUIDE.md): verified demos by subsystem and architecture
 - [Documentation Index](README.md): every subsystem document
 - [Mode X Architecture](MODEX_ARCHITECTURE.md): scrolling and VRAM model
-- [Render Pipeline](RENDER_PIPELINE.md): page-flipped frame ownership
+- [Mode X Game Loop](MODEX_GAME_LOOP.md): page-flipped frame ownership
