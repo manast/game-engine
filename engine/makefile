@@ -24,7 +24,8 @@ OBJS = $(OBJDIR_ENGINE)/vga.obj $(OBJDIR_ENGINE)/debug_serial.obj $(OBJDIR_ENGIN
 	$(OBJDIR_ENGINE)/mod_player.obj $(OBJDIR_ENGINE)/mod_mixer.obj $(OBJDIR_ENGINE)/mod_tracker.obj &
 	$(OBJDIR_ENGINE)/gus.obj $(OBJDIR_ENGINE)/gus_update.obj $(OBJDIR_ENGINE)/opl.obj &
 	$(OBJDIR_ENGINE)/lzh.obj $(OBJDIR_ENGINE)/apack.obj $(OBJDIR_ENGINE)/a2m_loader.obj &
-	$(OBJDIR_ENGINE)/a2m_player.obj $(OBJDIR_ENGINE)/rad_player.obj $(OBJDIR_ENGINE)/splitscreen.obj
+	$(OBJDIR_ENGINE)/a2m_player.obj $(OBJDIR_ENGINE)/rad_player.obj $(OBJDIR_ENGINE)/splitscreen.obj &
+	$(OBJDIR_ENGINE)/ring_scroll.obj $(OBJDIR_ENGINE)/ring_scroll_asm.obj $(OBJDIR_ENGINE)/line_scroll_asm.obj
 
 all: .SYMBOLIC prebuild $(LIB_NAME)
 
@@ -46,6 +47,15 @@ $(OBJDIR_ENGINE)/debug_serial.obj: engine/src/debug/debug_serial.c
 
 $(OBJDIR_ENGINE)/debug_visual.obj: engine/src/debug/debug_visual.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/debug/debug_visual.c
+
+$(OBJDIR_ENGINE)/ring_scroll.obj: engine/src/modex/ring_scroll.c engine/include/retro/ring_scroll.h
+	$(CC) $(CFLAGS) -fo=$@ engine/src/modex/ring_scroll.c
+
+$(OBJDIR_ENGINE)/ring_scroll_asm.obj: engine/asm/modex/ring_scroll.asm
+	$(NASM) $(ASMFLAGS) -o $@ engine/asm/modex/ring_scroll.asm
+
+$(OBJDIR_ENGINE)/line_scroll_asm.obj: engine/asm/modex/line_scroll.asm
+	$(NASM) $(ASMFLAGS) -o $@ engine/asm/modex/line_scroll.asm
 
 $(OBJDIR_ENGINE)/font.obj: engine/src/font/font.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/font/font.c
