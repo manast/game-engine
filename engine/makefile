@@ -31,6 +31,7 @@ OBJS = $(OBJDIR_ENGINE)/sprite_engine.obj $(OBJDIR_ENGINE)/sprite_cache.obj &
 	$(OBJDIR_ENGINE)/vram_cache.obj $(OBJDIR_ENGINE)/composite_actor.obj $(OBJDIR_ENGINE)/path.obj &
 	$(OBJDIR_ENGINE)/spawn.obj $(OBJDIR_ENGINE)/sprite_batch.obj &
 	$(OBJDIR_ENGINE)/sprite_batch_asm.obj $(OBJDIR_ENGINE)/sprite_batch_386_asm.obj $(OBJDIR_ENGINE)/file_loader.obj &
+	$(OBJDIR_ENGINE)/cpu.obj $(OBJDIR_ENGINE)/cpu_detect.obj &
 	$(OBJDIR_ENGINE)/game.obj $(OBJDIR_ENGINE)/compiled_sprite.obj &
 	$(OBJDIR_ENGINE)/compiled_sprite_asm.obj $(OBJDIR_ENGINE)/pageflip.obj &
 	$(OBJDIR_ENGINE)/pageflip_layout.obj &
@@ -234,6 +235,12 @@ $(OBJDIR_ENGINE)/sprite_batch_asm.obj: engine/asm/modex/sprite_batch.asm
 
 $(OBJDIR_ENGINE)/sprite_batch_386_asm.obj: engine/asm/modex/sprite_batch_386.asm
 	$(NASM) $(ASMFLAGS) -o $@ engine/asm/modex/sprite_batch_386.asm
+
+$(OBJDIR_ENGINE)/cpu.obj: engine/src/cpu/cpu.c engine/include/retro/cpu.h
+	$(CC) $(CFLAGS) -fo=$@ engine/src/cpu/cpu.c
+
+$(OBJDIR_ENGINE)/cpu_detect.obj: engine/asm/cpu/cpu_detect.asm
+	$(NASM) $(ASMFLAGS) -o $@ engine/asm/cpu/cpu_detect.asm
 
 $(OBJDIR_ENGINE)/file_loader.obj: engine/src/file/file_loader.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/file/file_loader.c

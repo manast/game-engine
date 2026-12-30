@@ -9,6 +9,7 @@
 ;   [pix0, pix1] x 16 rows = 32 bytes per plane
 ;   Total tile: 128 bytes (4 planes x 32 bytes)
 
+CPU 386
 BITS 16
 
 SECTION _TEXT CLASS=CODE PUBLIC ALIGN=2

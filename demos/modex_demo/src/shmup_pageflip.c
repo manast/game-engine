@@ -34,6 +34,7 @@
 #include <stdlib.h>
 #include <malloc.h>
 
+#include "retro/cpu.h"
 #include "retro/keyboard.h"
 #include "retro/vga.h"
 #include "retro/modex.h"
@@ -2390,6 +2391,8 @@ int main(void)
     int running = 1;
     uint8_t rad_ready = 0;
     
+    if (!retro_require_386()) return 1;
+
     printf("Shmup Template - Page Flip + Scroll\n");
     printf("====================================\n");
 

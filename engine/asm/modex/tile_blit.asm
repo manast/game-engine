@@ -6,6 +6,7 @@
 ; Dest: screen buffer with configurable stride
 ; ============================================================================
 
+CPU 386
 SECTION .text
 USE16
 
