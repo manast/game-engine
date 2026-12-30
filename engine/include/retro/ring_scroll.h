@@ -110,15 +110,20 @@ int retro_ring_add(retro_ring_t *ring,
 /** Draw the queued sprites and empty the queue. */
 void retro_ring_draw(retro_ring_t *ring);
 
-/**
- * Show the hidden page. Returns at the start of the vertical retrace.
- *
- * The retrace signal is on for only two scan lines, 64 microseconds. A timer
- * interrupt that plays music can last longer and hide it, and then the flip
- * takes a whole frame more. To avoid that, let interrupts run until shortly
- * before the retrace and call this with interrupts disabled. They stay off.
- */
+/** Show the hidden page. Returns at the start of the vertical retrace. */
 void retro_ring_flip(retro_ring_t *ring);
+
+/**
+ * The same in two steps, for programs with a music interrupt.
+ *
+ * The retrace signal is on for only two scan lines, 64 microseconds. A longer
+ * interrupt can hide it, and then retro_ring_flip takes a whole frame more.
+ * Holding the interrupt back makes the music uneven. Instead, queue the flip,
+ * wait for the signal or for a clock that says the retrace has passed, and
+ * finish the flip. The page itself changes on time in both cases.
+ */
+void retro_ring_queue_flip(retro_ring_t *ring);
+void retro_ring_finish_flip(retro_ring_t *ring);
 
 /* Write Mode 1 (latch copies) or 0, with all planes enabled. */
 void modex_ring_latch_mode(uint16_t on);
@@ -133,7 +138,8 @@ void modex_ring_upload_column(const uint8_t __far * __far *row_table,
                               uint16_t plane_pitch, uint16_t dest,
                               uint16_t stride, uint16_t plane,
                               uint16_t planes);
-void modex_ring_show(uint16_t start, uint16_t pan);
+void modex_ring_start(uint16_t start);
+void modex_ring_pan(uint16_t pan);
 
 #ifdef __WATCOMC__
 #pragma aux retro_ring_add parm caller [] value [ax] \
@@ -145,7 +151,8 @@ void modex_ring_show(uint16_t start, uint16_t pan);
 #pragma aux modex_ring_upload_column parm caller [] \
     modify [ax bx cx dx si di es]
 #pragma aux modex_ring_latch_mode parm caller [] modify [ax dx]
-#pragma aux modex_ring_show parm caller [] modify [ax bx cx dx]
+#pragma aux modex_ring_start parm caller [] modify [ax bx dx]
+#pragma aux modex_ring_pan parm caller [] modify [ax dx]
 #endif
 
 #endif /* RETRO_RING_SCROLL_H */

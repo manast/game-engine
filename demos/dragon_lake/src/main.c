@@ -39,7 +39,6 @@
 
 #define PIT_RATE      1193182UL
 #define FRAME_CLOCKS  17025U        /* PIT clocks in one 70 Hz frame */
-#define QUIET_CLOCKS  3000U         /* no interrupts before the retrace */
 
 extern const uint8_t __far art_sky0[];
 extern const uint8_t __far art_sky1[];
@@ -186,19 +185,21 @@ typedef struct {
                                      * 0 for none */
     uint8_t flame_mask;             /* a flame when (time & mask) is 0 */
     uint8_t pillars;                /* rows of them */
+    uint8_t wave_mask;              /* a lake row may move every 2 (1) or
+                                     * 4 (3) drawings of a page */
     uint16_t cost;                  /* longest frame of the show against the
                                      * average measured one, in 1/64 */
 } detail_t;
 
 /* The costs were worked out with a model of the 386, the 486 and ISA cards. */
 static const detail_t g_details[] = {
-    {  0, 1, 0, 0, 7, 0,  74 },
-    {  6, 1, 0, 0, 7, 0,  84 },         /* the show opens with this one */
-    {  8, 1, 0, 4, 7, 1,  96 },
-    { 16, 0, 0, 2, 3, 1, 132 },
-    { 24, 0, 0, 2, 1, 2, 220 },
-    { 40, 0, 1, 1, 1, 2, 265 },
-    { 64, 0, 1, 1, 1, 2, 300 },
+    {  0, 1, 0, 0, 7, 0, 3,  74 },
+    {  6, 1, 0, 0, 7, 0, 3,  84 },         /* the show opens with this one */
+    {  8, 1, 0, 4, 7, 1, 1,  96 },
+    { 16, 0, 0, 2, 3, 1, 1, 132 },
+    { 24, 0, 0, 2, 1, 2, 1, 220 },
+    { 40, 0, 1, 1, 1, 2, 1, 265 },
+    { 64, 0, 1, 1, 1, 2, 1, 300 },
 };
 #define DETAILS       (sizeof(g_details) / sizeof(g_details[0]))
 #define WORK_LIMIT    (FRAME_CLOCKS - 1300U)    /* some time to spare */
@@ -342,8 +343,9 @@ static void init_lines(void)
 
 /* The lake drifts with the mountains, so a page keeps most of it. A line is
  * drawn again only when its wave has moved it, and other lines only where
- * sprites were or where the scroll shows a new column. Every other line may
- * move per frame, which nobody sees and halves the work of a wave. */
+ * sprites were or where the scroll shows a new column. Only every
+ * second or fourth line may move per frame, which nobody sees and saves most
+ * of the work of a wave. */
 static void update_lake(uint16_t sky_x)
 {
     uint8_t phase = (uint8_t)g_time;
@@ -359,7 +361,7 @@ static void update_lake(uint16_t sky_x)
         int16_t x;
 
         g_cells[r] = stale[r >> 2];
-        if (((r ^ (frame >> 1)) & 1) == 0) {
+        if (((r ^ (frame >> 1)) & g_detail->wave_mask) == 0) {
             /* Waves get wider and stronger toward the viewer. */
             int8_t wave = (int8_t)(
                 (SIN(phase + g_ripple[r]) * (int16_t)(r + 8) +
@@ -925,6 +927,23 @@ static void draw_ball_reflections(void)
  * Scenery and text
  *--------------------------------------------------------------------------*/
 
+/* The moon is so far away that it stays in place while the lake scrolls. */
+#define MOON_X 262
+#define MOON_Y 28                   /* its rows fill whole cells of the ring */
+
+static void draw_moon_path(void)
+{
+    uint8_t i;
+
+    for (i = 0; i < 8; i++) {
+        int8_t s = SIN(g_time * 2 + i * 67);
+
+        put(SPR_GLINT + (s > 60 ? 2 : s > -30 ? 1 : 0),
+            MOON_X + (SIN(g_time + i * 41) * (i + 3) >> 7),
+            WATER_TOP + 4 + i * 5);
+    }
+}
+
 /* Columns stand on the terrace: same camera as the floor. */
 static void draw_pillars(uint8_t near_row)
 {
@@ -1016,8 +1035,8 @@ static void draw_message(void)
         uint8_t advance = 7;
 
         if (id) {
-            advance = put_letter(id, x, GROUND_TOP + 9 + g_text_away +
-                                 (SIN(x - g_time) * 7 >> 7)) + 1;
+            advance = put_letter(id, x, GROUND_TOP + 6 + g_text_away +
+                                 (SIN(x - g_time) * 6 >> 7)) + 1;
         }
         if (x + advance < -24) {
             first = i + 1;
@@ -1043,17 +1062,58 @@ static void put_number(char *out, uint16_t value)
  * Main loop
  *--------------------------------------------------------------------------*/
 
-/* The music interrupt could hide the short retrace signal, so it is held back
- * for the last moments before the flip. The rest of the wait runs with
- * interrupts on, also when this frame has missed its retrace and has to wait
- * for a later one: holding the music that long makes its tempo wobble. */
-static void wait_for_retrace_window(uint32_t last)
-{
-    uint32_t quiet = FRAME_CLOCKS - QUIET_CLOCKS;
-    uint32_t elapsed = clock_read() - last;
+static uint32_t g_frame_clocks = FRAME_CLOCKS;
 
-    while (elapsed >= quiet + QUIET_CLOCKS - 60) quiet += FRAME_CLOCKS;
-    while (clock_read() - last < quiet) {}
+/* The shortest of a few frames: an interrupt can only make one longer. */
+static void measure_frame(void)
+{
+    uint32_t shortest = 0xFFFFFFFFUL;
+    uint32_t last = 0;
+    uint8_t i;
+
+    for (i = 0; i < 8; i++) {
+        uint32_t now;
+
+        while (inp(0x3DA) & 8) {}
+        while (!(inp(0x3DA) & 8)) {}
+        now = clock_read();
+        if (i && now - last < shortest) shortest = now - last;
+        last = now;
+    }
+    if (shortest > FRAME_CLOCKS / 2 && shortest < FRAME_CLOCKS * 2UL) {
+        g_frame_clocks = shortest;
+    }
+}
+
+/* Show the page at the next retrace and return the time of that retrace.
+ * The music interrupt can hide the short retrace signal. It is never held
+ * back, because that makes the music uneven: after each interrupt the clock
+ * tells whether the retrace has passed. */
+static uint32_t flip(uint32_t last)
+{
+    uint16_t periods = g_periods;
+    uint32_t elapsed = clock_read() - last;
+    uint32_t next = g_frame_clocks;
+    uint32_t now;
+
+    while (next <= elapsed) next += g_frame_clocks;
+    retro_ring_queue_flip(&g_ring);
+    for (;;) {
+        if (inp(0x3DA) & 8) {
+            retro_ring_finish_flip(&g_ring);
+            now = clock_read();
+            break;
+        }
+        if (periods != g_periods) {
+            periods = g_periods;
+            if (clock_read() - last >= next) {
+                retro_ring_finish_flip(&g_ring);
+                now = last + next;
+                break;
+            }
+        }
+    }
+    return now;
 }
 
 static void run(void)
@@ -1070,6 +1130,7 @@ static void run(void)
     uint8_t steps = 1;
     uint8_t i;
 
+    measure_frame();
     last = second = g_mark = clock_read();
     for (;;) {
         uint32_t now;
@@ -1121,10 +1182,12 @@ static void run(void)
         /* Back to front */
         g_ring.clip_top = WATER_TOP;
         g_ring.clip_bottom = GROUND_TOP;
+        draw_moon_path();
         if (g_balls_away < 60) draw_ball_reflections();
         if (g_detail->mirror_step) draw_dragon_reflection();
         g_ring.clip_top = 0;
         g_ring.clip_bottom = ROWS;
+        put(SPR_MOON, MOON_X, MOON_Y);
         if (g_balls_away < AWAY) draw_balls(0, BUCKETS / 2);
         draw_dragon();
         if (g_balls_away < AWAY) draw_balls(BUCKETS / 2, BUCKETS);
@@ -1146,11 +1209,7 @@ static void run(void)
 
         if (g_colors_left) palette_blend();
         govern(clock_read() - last);
-        wait_for_retrace_window(last);
-        _disable();
-        retro_ring_flip(&g_ring);
-        _enable();
-        now = clock_read();
+        now = flip(last);
         if (g_colors_left) {
             retro_modex_palette_set_range(g_chunk * CHUNK, CHUNK,
                                           g_palette);
@@ -1169,7 +1228,7 @@ static void run(void)
          * the remainder could turn an even 1, 1, 1 into 0, 2, 0, 2. */
         steps = 1;
         while (steps < MAX_STEPS &&
-               now - last > FRAME_CLOCKS * (uint32_t)steps + FRAME_CLOCKS / 2) {
+               now - last > g_frame_clocks * steps + g_frame_clocks / 2) {
             steps++;
         }
         last = now;

@@ -223,6 +223,11 @@ modex_draw_clipped:
     lgs bx, [es:bx+CS_PIXELS]
     add bx, dx                  ; GS:BX = first pixel
     mov dh, al
+    cmp al, 2                   ; letters at the edge are narrow: no inner loop
+    jb .narrow1
+    je .narrow2
+    cmp al, 3
+    je .narrow3
 .row:
     mov dl, dh
     sub dl, 4
@@ -251,8 +256,33 @@ modex_draw_clipped:
     add di, bp
     dec ah
     jnz .row
+.done:
     pop gs
     pop es
     popa
     pop di
     retf
+
+; One to three columns. CX and BP become whole rows.
+%macro NARROW_ROWS 1
+    add cx, %1
+    add bp, %1
+%%row:
+%assign n 0
+%rep %1
+    COPY_PIXEL n
+%assign n n+1
+%endrep
+    add bx, cx
+    add di, bp
+    dec ah
+    jnz %%row
+    jmp .done
+%endmacro
+
+.narrow1:
+    NARROW_ROWS 1
+.narrow2:
+    NARROW_ROWS 2
+.narrow3:
+    NARROW_ROWS 3
