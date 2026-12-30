@@ -7,13 +7,15 @@ OBJDIR_DEMO = $(OBJDIR)/demos/benchmark
 BINARY_VRAM = $(BINDIR_OUT)/benchvram.exe
 BINARY_MIN = $(BINDIR_OUT)/benchmin.exe
 BINARY_BATCH = $(BINDIR_OUT)/batchbm.exe
+BINARY_RING = $(BINDIR_OUT)/ringtest.exe
 ENGINE_LIB = $(LIBDIR)/retro_sprite.lib
 
 OBJS_VRAM = $(OBJDIR_DEMO)/bench_vram_ram.obj
 OBJS_MIN = $(OBJDIR_DEMO)/bench_minimal.obj $(OBJDIR_DEMO)/bench_asm.obj
 OBJS_BATCH = $(OBJDIR_DEMO)/bench_sprite_batch.obj
+OBJS_RING = $(OBJDIR_DEMO)/test_ring_scroll.obj
 
-all: .SYMBOLIC prebuild $(BINARY_VRAM) $(BINARY_MIN) $(BINARY_BATCH)
+all: .SYMBOLIC prebuild $(BINARY_VRAM) $(BINARY_MIN) $(BINARY_BATCH) $(BINARY_RING)
 
 prebuild: .SYMBOLIC
 	-mkdir -p $(OBJDIR_DEMO)
@@ -29,6 +31,10 @@ $(OBJDIR_DEMO)/bench_sprite_batch.obj: demos/benchmark/src/bench_sprite_batch.c 
 		engine/include/retro/sprite_batch.h engine/include/retro/modex_sprite_blit.h
 	$(CC) $(CFLAGS) -fo=$@ demos/benchmark/src/bench_sprite_batch.c
 
+$(OBJDIR_DEMO)/test_ring_scroll.obj: demos/benchmark/src/test_ring_scroll.c &
+		engine/include/retro/ring_scroll.h engine/include/retro/line_scroll.h
+	$(CC) $(CFLAGS) -fo=$@ demos/benchmark/src/test_ring_scroll.c
+
 $(OBJDIR_DEMO)/bench_asm.obj: demos/benchmark/src/bench_asm.asm
 	$(NASM) $(ASMFLAGS) -o $@ demos/benchmark/src/bench_asm.asm
 
@@ -41,6 +47,9 @@ $(BINARY_MIN): $(OBJS_MIN)
 $(BINARY_BATCH): $(OBJS_BATCH) $(ENGINE_LIB)
 	$(LD) name $(BINARY_BATCH) system dos file $(OBJS_BATCH) library $(ENGINE_LIB) libpath $(WATCOM)/lib286/dos libpath $(WATCOM)/lib286 library clibl option quiet
 
+$(BINARY_RING): $(OBJS_RING) $(ENGINE_LIB)
+	$(LD) name $(BINARY_RING) system dos file $(OBJS_RING) library $(ENGINE_LIB) libpath $(WATCOM)/lib286/dos libpath $(WATCOM)/lib286 library clibl option quiet
+
 clean: .SYMBOLIC
 	$(RM) $(OBJS_VRAM)
 	$(RM) $(OBJS_MIN)
@@ -48,5 +57,7 @@ clean: .SYMBOLIC
 	$(RM) $(BINARY_VRAM)
 	$(RM) $(BINARY_MIN)
 	$(RM) $(BINARY_BATCH)
+	$(RM) $(OBJS_RING)
+	$(RM) $(BINARY_RING)
 
 ci: .SYMBOLIC all

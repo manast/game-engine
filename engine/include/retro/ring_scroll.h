@@ -1,0 +1,121 @@
+/**
+ * @file ring_scroll.h
+ * @brief Endless horizontal hardware scroll with a clean background copy
+ *
+ * Scrolling right by one byte column moves the display start by one byte. The
+ * two pages and a third, hidden copy of the background all drift together
+ * through the 64 KB of VRAM and wrap at its end, so nothing is ever moved
+ * back and no mirrored buffer is needed. One column per four pixels is
+ * streamed from RAM.
+ *
+ * The hidden copy ("master") never has sprites on it. Restoring the
+ * background is a latch copy from the master, four pixels per byte, and
+ * sprites need no background save at all. A grid of 16x4 pixel cells records
+ * what was drawn on each page, so overlapping sprites are restored once.
+ *
+ * Only the first backed_rows rows have a master. Redraw the rows below on
+ * every frame, for example with modex_draw_lines().
+ *
+ *   every frame:
+ *     retro_ring_scroll(&ring, scroll_x);        moves, streams, cleans
+ *     modex_draw_lines(lines, 92, RETRO_RING_ADDRESS(&ring, 108), ...);
+ *     retro_ring_add(&ring, sprite, x, y);       any number of times
+ *     retro_ring_draw(&ring);
+ *     retro_ring_flip(&ring);
+ */
+
+#ifndef RETRO_RING_SCROLL_H
+#define RETRO_RING_SCROLL_H
+
+#include <stdint.h>
+#include <retro/compiled_sprite.h>
+
+/** Row length: 80 visible bytes, one for panning, one left, two right. */
+#define RETRO_RING_STRIDE    84
+#define RETRO_RING_COLUMNS   81     /**< Bytes to draw per visible row */
+#define RETRO_RING_MAX_ROWS  200
+#define RETRO_RING_CELL_ROWS 4
+#define RETRO_RING_MAX_BANDS (RETRO_RING_MAX_ROWS / RETRO_RING_CELL_ROWS)
+
+/** Address of the leftmost visible byte of a row on the hidden page. */
+#define RETRO_RING_ADDRESS(ring, row) \
+    ((uint16_t)((ring)->page + 1 + (uint16_t)(row) * RETRO_RING_STRIDE))
+
+/** Repeating planar picture that feeds the scroll. Rows may span segments. */
+typedef struct {
+    const uint8_t __far * __far *rows;  /**< Plane 0 of each row */
+    uint16_t columns;                   /**< Width in bytes per plane, which
+                                             is also the plane pitch */
+} retro_ring_source_t;
+
+typedef struct {
+    retro_ring_source_t source;
+    uint8_t backed_rows;            /**< Multiple of 4 */
+    uint8_t rows;
+    uint8_t hidden;                 /**< Page being drawn, 0 or 1 */
+    uint8_t pan;                    /**< Fine scroll, 0-3 */
+    uint16_t page;                  /**< Hidden page, one byte left of view */
+    uint16_t source_column;         /**< Source column at the left margin */
+    uint16_t origin;                /**< Total drift in bytes, wraps */
+    uint32_t column;                /**< Scroll position in bytes */
+    uint16_t page_origin[2];
+    uint16_t page_base[2];
+    uint16_t master_base;
+    /* Sprite list and clipping, all in screen pixels. */
+    retro_draw_item_t __far *items;
+    uint16_t item_capacity;
+    uint16_t item_count;
+    int16_t clip_top;
+    int16_t clip_bottom;
+    uint32_t dirty[2][RETRO_RING_MAX_BANDS];
+} retro_ring_t;
+
+/** Set up both pages and the master. The mode must use RETRO_RING_STRIDE. */
+void retro_ring_init(retro_ring_t *ring, const retro_ring_source_t *source,
+                     uint8_t backed_rows, uint8_t rows,
+                     retro_draw_item_t __far *items, uint16_t item_capacity);
+
+/**
+ * Move to scroll_x pixels and make the hidden page clean there. Positions may
+ * only grow, by less than 80 pixels per frame.
+ */
+void retro_ring_scroll(retro_ring_t *ring, uint32_t scroll_x);
+
+/**
+ * Queue a sprite at a screen position. It is clipped to the screen and to
+ * clip_top / clip_bottom.
+ *
+ * @return 1 when some of it is visible
+ */
+int retro_ring_add(retro_ring_t *ring,
+                   const retro_compiled_sprite_t __far *sprite,
+                   int16_t x, int16_t y);
+
+/** Draw the queued sprites and empty the queue. */
+void retro_ring_draw(retro_ring_t *ring);
+
+/** Show the hidden page. Returns at the start of the vertical retrace. */
+void retro_ring_flip(retro_ring_t *ring);
+
+/* Latch copies in Write Mode 1 and column upload in Write Mode 0. */
+void modex_ring_copy_cells(const uint32_t __far *dirty, uint16_t bands,
+                           uint16_t dest, uint16_t src, uint16_t stride);
+void modex_ring_copy_columns(uint16_t dest, uint16_t src, uint16_t columns,
+                             uint16_t rows, uint16_t stride);
+void modex_ring_upload_column(const uint8_t __far * __far *row_table,
+                              uint16_t rows, uint16_t source_column,
+                              uint16_t plane_pitch, uint16_t dest,
+                              uint16_t stride);
+void modex_ring_show(uint16_t start, uint16_t pan);
+
+#ifdef __WATCOMC__
+#pragma aux modex_ring_copy_cells parm caller [] \
+    modify [ax bx cx dx si di es]
+#pragma aux modex_ring_copy_columns parm caller [] \
+    modify [ax bx cx dx si di es]
+#pragma aux modex_ring_upload_column parm caller [] \
+    modify [ax bx cx dx si di es]
+#pragma aux modex_ring_show parm caller [] modify [ax bx cx dx]
+#endif
+
+#endif /* RETRO_RING_SCROLL_H */
