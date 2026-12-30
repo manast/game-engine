@@ -62,14 +62,24 @@
 
 #include <stdint.h>
 
-/* Handle __far pointer for non-DOS compilers */
-#ifndef __far
+/* Host compilers have no __far. It is a keyword in Watcom, not a macro, so
+ * testing only #ifndef __far would erase it and push far data into DGROUP. */
+#if !defined(__WATCOMC__) && !defined(__far)
 #define __far
 #endif
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/*============================================================================
+ * BATCH LIMIT
+ *
+ * One batch executes at most this many VRAM sprites and this many RAM
+ * sprites. The init calls clamp larger capacities, so an add past the limit
+ * returns 0 instead of the sprite disappearing during execution.
+ *============================================================================*/
+#define RETRO_SPRITE_BATCH_MAX 96
 
 /*============================================================================
  * BATCH OPERATION FLAGS
@@ -289,7 +299,8 @@ int retro_sprite_batch_add_color0_precise(retro_sprite_batch_t *batch,
  *
  * @param batch         Batch structure (already initialized)
  * @param ram_buffer    Pre-allocated RAM entry buffer (static allocation)
- * @param ram_capacity  Maximum number of RAM sprites
+ * @param ram_capacity  Maximum number of RAM sprites (at most
+ *                      RETRO_SPRITE_BATCH_MAX)
  */
 void retro_sprite_batch_init_ram(retro_sprite_batch_t *batch,
                                   retro_sprite_batch_entry_ram_t *ram_buffer,

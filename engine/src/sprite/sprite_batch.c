@@ -16,18 +16,13 @@
 #include <retro/modex_sprite_blit.h>
 #include <string.h>
 
-#ifdef __WATCOMC__
-extern uint16_t modex_cpu_is_386(void);
-#pragma aux modex_cpu_is_386 parm caller [] value [ax] modify [cx]
-#endif
-
 /*============================================================================
  * TEMPORARY DESCRIPTOR ARRAYS
  *
  * These hold the packed descriptors for the ASM batch routines.
  * We build them from the full sprite_batch_entry_t array, filtering by flags.
  *============================================================================*/
-#define MAX_BATCH_DESC 64
+#define MAX_BATCH_DESC RETRO_SPRITE_BATCH_MAX
 
 /* Static descriptor buffers - avoid malloc in DOS */
 static retro_batch_draw_desc_t g_draw_descs[MAX_BATCH_DESC];
@@ -40,7 +35,6 @@ static retro_batch_bg_desc_t g_precise_restore_descs[MAX_BATCH_DESC];
 static retro_batch_bg_desc_t g_precise_save_descs[MAX_BATCH_DESC];
 static retro_batch_bg_ram_desc_t g_ram_restore_descs[MAX_BATCH_DESC];
 static retro_batch_bg_ram_desc_t g_ram_save_descs[MAX_BATCH_DESC];
-static uint8_t g_cpu_386;
 
 /* The RAM and VRAM background lists are phase-local and never live together. */
 #define RAM_VRAM_RESTORE_DESCS \
@@ -59,7 +53,7 @@ void retro_sprite_batch_init(retro_sprite_batch_t *batch,
 {
     batch->entries = buffer;
     batch->count = 0;
-    batch->capacity = capacity;
+    batch->capacity = capacity < MAX_BATCH_DESC ? capacity : MAX_BATCH_DESC;
     batch->stride = stride;
     batch->scratch_stride = scratch_stride;
 
@@ -67,10 +61,6 @@ void retro_sprite_batch_init(retro_sprite_batch_t *batch,
     batch->ram_entries = NULL;
     batch->ram_count = 0;
     batch->ram_capacity = 0;
-
-#ifdef __WATCOMC__
-    g_cpu_386 = (uint8_t)modex_cpu_is_386();
-#endif
 }
 
 /*============================================================================
@@ -202,7 +192,8 @@ void retro_sprite_batch_init_ram(retro_sprite_batch_t *batch,
 {
     batch->ram_entries = ram_buffer;
     batch->ram_count = 0;
-    batch->ram_capacity = ram_capacity;
+    batch->ram_capacity =
+        ram_capacity < MAX_BATCH_DESC ? ram_capacity : MAX_BATCH_DESC;
 }
 
 /*============================================================================
@@ -469,48 +460,73 @@ void retro_sprite_batch_execute_save_ram(retro_sprite_batch_t *batch)
 /* Static descriptor buffers for RAM sprites */
 static retro_batch_draw_ram_precise_desc_t g_ram_draw_descs[MAX_BATCH_DESC];
 
-static void build_ram_draw_descriptors(retro_sprite_batch_t *batch,
-                                       uint8_t execute_draw,
-                                       uint16_t *color0_count,
-                                       uint16_t *opaque_count)
+/* Bit 7 of a run marks opaque sprites; the low bits hold the sprite count. */
+#define RAM_RUN_OPAQUE 0x80
+static uint8_t g_ram_draw_runs[MAX_BATCH_DESC];
+
+/*
+ * Build RAM draw descriptors in add order. Consecutive sprites of the same
+ * kind share a run, and drawing the runs in order keeps later sprites in
+ * front of earlier ones when masked and opaque parts overlap.
+ * Returns the number of runs.
+ */
+static uint16_t build_ram_draw_descriptors(retro_sprite_batch_t *batch,
+                                           uint16_t *draw_count)
 {
     uint16_t i;
     uint16_t rows;
+    uint16_t count = 0;
+    uint16_t run_count = 0;
+    uint8_t kind;
+    uint8_t run_kind = 0xFF;
     retro_sprite_batch_entry_ram_t *entry;
     retro_batch_draw_ram_precise_desc_t *descriptor;
 
-    *color0_count = 0;
-    *opaque_count = 0;
-    if (!execute_draw) return;
-
-    for (i = 0; i < batch->ram_count &&
-         *color0_count < MAX_BATCH_DESC; i++) {
+    for (i = 0; i < batch->ram_count && count < MAX_BATCH_DESC; i++) {
         entry = &batch->ram_entries[i];
-        if (!(entry->flags & BATCH_DRAW) ||
-            (entry->flags & BATCH_OPAQUE)) continue;
+        if (!(entry->flags & BATCH_DRAW)) continue;
 
         rows = 16 - entry->clip_top - entry->clip_bottom;
         if (rows == 0 || rows > 16) continue;
-        descriptor = &g_ram_draw_descs[(*color0_count)++];
+
+        kind = (entry->flags & BATCH_OPAQUE) ? RAM_RUN_OPAQUE : 0;
+        if (kind != run_kind) {
+            g_ram_draw_runs[run_count++] = kind;
+            run_kind = kind;
+        }
+        g_ram_draw_runs[run_count - 1]++;
+
+        descriptor = &g_ram_draw_descs[count++];
         descriptor->dest_vram = entry->new_vram;
         descriptor->x_offset = entry->x_offset;
         descriptor->rows = rows == 16 ? 0 : (uint8_t)rows;
         descriptor->src_ram = entry->sprite_ram + (entry->clip_top * 16);
     }
 
-    for (i = 0; i < batch->ram_count &&
-         *color0_count + *opaque_count < MAX_BATCH_DESC; i++) {
-        entry = &batch->ram_entries[i];
-        if (!(entry->flags & BATCH_DRAW) ||
-            !(entry->flags & BATCH_OPAQUE)) continue;
+    *draw_count = count;
+    return run_count;
+}
 
-        rows = 16 - entry->clip_top - entry->clip_bottom;
-        if (rows == 0 || rows > 16) continue;
-        descriptor = &g_ram_draw_descs[*color0_count + (*opaque_count)++];
-        descriptor->dest_vram = entry->new_vram;
-        descriptor->x_offset = entry->x_offset;
-        descriptor->rows = rows == 16 ? 0 : (uint8_t)rows;
-        descriptor->src_ram = entry->sprite_ram + (entry->clip_top * 16);
+/* Draw every run for one plane. The caller has selected the plane. */
+static void draw_ram_runs_one_plane(uint16_t run_count, uint16_t stride,
+                                    uint8_t plane)
+{
+    uint16_t i;
+    uint16_t count;
+    retro_batch_draw_ram_precise_desc_t *descriptor = g_ram_draw_descs;
+
+    for (i = 0; i < run_count; i++) {
+        count = g_ram_draw_runs[i] & (uint8_t)~RAM_RUN_OPAQUE;
+        if (g_ram_draw_runs[i] & RAM_RUN_OPAQUE) {
+            modex_batch_draw_opaque_ram_one_plane(
+                (retro_batch_draw_ram_precise_desc_t __far *)descriptor,
+                count, stride, 16, plane);
+        } else {
+            modex_batch_draw_ram_one_plane(
+                (retro_batch_draw_ram_precise_desc_t __far *)descriptor,
+                count, stride, 16, plane);
+        }
+        descriptor += count;
     }
 }
 
@@ -528,7 +544,7 @@ void retro_sprite_batch_execute(retro_sprite_batch_t *batch)
     uint16_t precise_save_count = 0;
     uint16_t mirror_count = 0;
     uint16_t ram_draw_count = 0;
-    uint16_t ram_opaque_draw_count = 0;
+    uint16_t ram_run_count = 0;
     uint16_t ram_vram_restore_count;
     uint16_t ram_vram_save_count;
 
@@ -607,9 +623,7 @@ void retro_sprite_batch_execute(retro_sprite_batch_t *batch)
      * Non-clipped sprites go into the unified draw array with rows=0 (fast path).
      * Clipped sprites are handled in Phase 2b (saves + draw descriptors).
      *------------------------------------------------------------------------*/
-    build_ram_draw_descriptors(batch, 1,
-                               &ram_draw_count,
-                               &ram_opaque_draw_count);
+    ram_run_count = build_ram_draw_descriptors(batch, &ram_draw_count);
 
     /*------------------------------------------------------------------------
      * Pre-scan clipped RAM sprites: detect operations + build draw descriptors
@@ -691,8 +705,7 @@ void retro_sprite_batch_execute(retro_sprite_batch_t *batch)
     }
 
     /* Unified plane loop: color0_precise + RAM sprites share 4 plane switches */
-    if (color0_precise_count > 0 || ram_draw_count > 0 ||
-        ram_opaque_draw_count > 0) {
+    if (color0_precise_count > 0 || ram_draw_count > 0) {
         uint8_t plane;
         for (plane = 0; plane < 4; plane++) {
             modex_set_plane_read_write(plane);
@@ -710,25 +723,8 @@ void retro_sprite_batch_execute(retro_sprite_batch_t *batch)
                 }
             }
 
-            /* RAM sprites (batch, per-plane) */
-            if (ram_draw_count > 0) {
-                modex_batch_draw_ram_one_plane(
-                    (retro_batch_draw_ram_precise_desc_t __far *)g_ram_draw_descs,
-                    ram_draw_count,
-                    stride,
-                    16,     /* src_stride = 16 bytes/row for 16x16 sprites */
-                    plane);
-            }
-
-            if (ram_opaque_draw_count > 0) {
-                modex_batch_draw_opaque_ram_one_plane(
-                    (retro_batch_draw_ram_precise_desc_t __far *)
-                        &g_ram_draw_descs[ram_draw_count],
-                    ram_opaque_draw_count,
-                    stride,
-                    16,
-                    plane);
-            }
+            /* RAM sprites, in add order */
+            draw_ram_runs_one_plane(ram_run_count, stride, plane);
         }
         modex_restore_all_planes();
     }
@@ -862,7 +858,7 @@ static void execute_save_draw_mode(retro_sprite_batch_t *batch,
     uint16_t precise_save_count = 0;
     uint16_t mirror_count = 0;
     uint16_t ram_draw_count = 0;
-    uint16_t ram_opaque_draw_count = 0;
+    uint16_t ram_run_count = 0;
     uint16_t ram_vram_save_count = 0;
     uint8_t need_wm1;
 
@@ -920,9 +916,9 @@ static void execute_save_draw_mode(retro_sprite_batch_t *batch,
     }
 
     /* Build save + draw descriptors from non-clipped RAM sprites */
-    build_ram_draw_descriptors(batch, execute_draw,
-                               &ram_draw_count,
-                               &ram_opaque_draw_count);
+    if (execute_draw) {
+        ram_run_count = build_ram_draw_descriptors(batch, &ram_draw_count);
+    }
 
     if (execute_save) {
         ram_vram_save_count = build_ram_bg_vram_descriptors(
@@ -982,22 +978,13 @@ static void execute_save_draw_mode(retro_sprite_batch_t *batch,
     }
 
     if (execute_draw && ram_draw_count > 0 &&
-        color0_precise_count == 0 && ram_opaque_draw_count == 0) {
-#ifdef __WATCOMC__
-        if (g_cpu_386) {
-            modex_batch_draw_color0_ram_clipped_386(
-                (retro_batch_draw_ram_precise_desc_t __far *)g_ram_draw_descs,
-                ram_draw_count, stride, 16);
-        } else
-#endif
-        {
-            modex_batch_draw_color0_ram_clipped(
-                (retro_batch_draw_ram_precise_desc_t __far *)g_ram_draw_descs,
-                ram_draw_count, stride, 16);
-        }
+        color0_precise_count == 0 && ram_run_count == 1 &&
+        !(g_ram_draw_runs[0] & RAM_RUN_OPAQUE)) {
+        modex_batch_draw_color0_ram_clipped_386(
+            (retro_batch_draw_ram_precise_desc_t __far *)g_ram_draw_descs,
+            ram_draw_count, stride, 16);
     } else if (execute_draw &&
-               (color0_precise_count > 0 || ram_draw_count > 0 ||
-                ram_opaque_draw_count > 0)) {
+               (color0_precise_count > 0 || ram_draw_count > 0)) {
         uint8_t plane;
         for (plane = 0; plane < 4; plane++) {
             modex_set_plane_read_write(plane);
@@ -1014,24 +1001,8 @@ static void execute_save_draw_mode(retro_sprite_batch_t *batch,
                 }
             }
 
-            if (ram_draw_count > 0) {
-                modex_batch_draw_ram_one_plane(
-                    (retro_batch_draw_ram_precise_desc_t __far *)g_ram_draw_descs,
-                    ram_draw_count,
-                    stride,
-                    16,
-                    plane);
-            }
-
-            if (ram_opaque_draw_count > 0) {
-                modex_batch_draw_opaque_ram_one_plane(
-                    (retro_batch_draw_ram_precise_desc_t __far *)
-                        &g_ram_draw_descs[ram_draw_count],
-                    ram_opaque_draw_count,
-                    stride,
-                    16,
-                    plane);
-            }
+            /* RAM sprites, in add order */
+            draw_ram_runs_one_plane(ram_run_count, stride, plane);
         }
         modex_restore_all_planes();
     }
