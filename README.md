@@ -1,190 +1,179 @@
 # Retro Game Engine
 
-A 16-bit DOS game engine for building 2D VGA games in C. It targets
-8086-compatible code with Open Watcom, uses Mode X hardware scrolling and
-page-aware sprite rendering, and includes gameplay, asset, and audio systems
-for complete games.
+A 2D game engine for MS-DOS PCs with a 386 or 486 and a VGA card. It draws in
+Mode X (320x200, 256 colors), with hardware scrolling, page flipping and
+sprites that are compiled to machine code when they load. The time-critical
+code is assembly (NASM). The API and the games are in C (Open Watcom, 16-bit
+real mode).
 
-The repository bundles Open Watcom v2. Install NASM to rebuild assembly modules
-and use DOSBox-X, DOSBox, or compatible hardware to run the generated DOS
-executables.
+![Dragon Lake: a dragon flies over a lake at night, among colored balls](docs/public/dragon-lake.png)
 
-## Start Here
+*Dragon Lake, the showcase demo, running in DOSBox-X.*
 
-From the repository root:
+## Requirements
 
-```bash
-./build.sh starter
-./build.sh tests
-```
+**To run the programs:** a 386 or better, VGA and DOS, or an emulator such as
+[DOSBox-X](https://dosbox-x.com). There is no 286 support at the moment.
 
-This produces the engine library and a minimal movable-rectangle game:
+**To build them**, on macOS or Linux:
 
-```text
-build/lib/retro_sprite.lib
-build/bin/starter.exe
-```
+- [Open Watcom v2](https://github.com/open-watcom/open-watcom-v2), which is not
+  included in this repository
+- [NASM](https://www.nasm.us)
+- A C compiler (`cc`) and Python 3 for the host tests
 
-Run it with DOSBox-X:
+So far the engine has been tested in DOSBox and DOSBox-X, not on real hardware.
+Reports from a real 386 or 486 are welcome.
 
-```bash
-dosbox-x -c "mount c build/bin" -c "c:" -c "starter.exe"
-```
+## Get Started
 
-On macOS, a typical application-bundle invocation is:
+Get the code, and unpack Open Watcom where the build expects it. The download
+is about 160 MB:
 
 ```bash
-"/Applications/dosbox-x.app/Contents/MacOS/dosbox-x" \
-  -c "mount c $PWD/build/bin" \
-  -c "c:" \
-  -c "starter.exe"
+git clone https://github.com/manast/game-engine.git
+cd game-engine
+mkdir -p open-watcom-v2/rel
+curl -L https://github.com/open-watcom/open-watcom-v2/releases/download/Current-build/ow-snapshot.tar.xz \
+  | tar -xJ -C open-watcom-v2/rel
 ```
 
-Use the arrow keys to move and Escape to exit. The starter source and makefile
-are under [demos/starter_game](demos/starter_game/).
-
-## Documentation
-
-| Goal | Read |
-|------|------|
-| Build and run the first program | [Quick Start](docs/QUICK_START.md) |
-| Create a complete game | [Game Authoring Guide](docs/GAME_AUTHORING_GUIDE.md) |
-| Choose a source demo | [Demo Guide](docs/DEMO_GUIDE.md) |
-| Browse every subsystem | [Documentation Index](docs/README.md) |
-| Understand the engine design | [Architecture](docs/ARCHITECTURE.md) |
-| Convert PNG assets | [Asset Tools](tools/README.md) |
-
-Public headers in [engine/include/retro](engine/include/retro/) are the API
-authority. The owning demo is the authority for frame order and VRAM layout.
-
-## What Is Included
-
-- Mode X graphics at 320x200 or 320x240 with indexed VGA palettes
-- Horizontal mirrored scrolling and wide-stride vertical scrolling
-- Single-page raster-aware, full page-flip, and hybrid split-screen rendering
-- Masked, COLOR0-transparent, opaque, RAM, and VRAM sprite paths
-- Batched background restore, save, and draw operations
-- Persistent feet-based painter ordering for top-down 2.5D games
-- Tilemaps, animation, composite actors, camera, and viewport systems
-- AABB, tile, spatial-grid, and shooter-oriented collision systems
-- Static projectile, enemy, path, power-up, entity, and level-owned room systems
-- Bitmap fonts, fixed HUD regions, palette cycles, fades, and flashes
-- RAD and A2M OPL music plus MOD and Sound Blaster sample playback
-- PNG conversion, VRAM allocation, host tests, DOS smoke tests, and benchmarks
-
-## Rendering Architectures
-
-Rendering is selected per game. No one architecture is mandatory.
-
-| Architecture | Good fit | Reference |
-|--------------|----------|-----------|
-| Static two-page Mode X | Puzzle, board, and simple arcade games | [starter main](demos/starter_game/src/main.c) |
-| Single-page horizontal scroll | Platformers and metroidvanias | [tilemap scroll](demos/modex_demo/src/test_tilemap_scroll.c) |
-| Single-page vertical scroll | Shoot 'em ups with a large interleaved cache | `shmup_demo2.c` (`archive/legacy-demos` branch) |
-| Full page flip | Dense action and overlapping actors | [1942 demo](demos/modex_demo/src/demo_1942.c) |
-| Full page flip with retained depth | Top-down RPGs and 2.5D rooms | [top-down depth demo](demos/modex_demo/src/topdown_depth.c) |
-| Hybrid page flip and split | Parallax playfields with a fixed HUD | [parallax demo](demos/modex_demo/src/parallax_demo.c) |
-
-Changing architecture means recalculating page, scroll-buffer, cache, scratch,
-split, and per-page sprite ownership. Preserve the reference loop order until
-the replacement layout has been measured and validated in DOS.
-
-## Dragon Lake Showcase
-
-Dragon Lake shows the engine at full stretch: a hardware-scrolled sky, a lake
-and floor that scroll every line at its own speed, and about 250 compiled
-sprites per frame.
+**On a Mac with Apple silicon**, build the showcase demo with:
 
 ```bash
-./build.sh dragon      # build/bin/dragon.exe
+brew install nasm dosbox-x
+./build.sh dragon
 ```
 
-Arrows steer the dragon, Space breathes fire, `+` and `-` change the number of
-balls, T moves on to the next time of day, H hides the counters. `DRAGON /T`
-writes the time spent in each part of a frame to `DRAGON.LOG`. It needs a 386,
-VGA and about 560 KB of free conventional memory.
+**On 64-bit x86 Linux**, `build.sh` does not work yet, because it only looks for
+the Apple silicon compiler. Install NASM and DOSBox-X from your distribution and
+call `wmake` yourself:
+
+```bash
+export WATCOM="$PWD/open-watcom-v2/rel"
+export INCLUDE="$WATCOM/h"
+export PATH="$WATCOM/binl64:$PATH"
+wmake -f engine/makefile
+wmake -f demos/dragon_lake/makefile
+```
+
+On an Intel Mac, do the same with `bino64` in place of `binl64`.
+
+Then run it:
+
+```bash
+dosbox-x -c "mount c build/bin" -c "c:" -c "dragon.exe"
+```
+
+If you installed DOSBox-X as a Mac application, use
+`/Applications/dosbox-x.app/Contents/MacOS/dosbox-x` instead of `dosbox-x`.
+
+## Demos
+
+Each command writes a program to `build/bin`.
+
+| Build | Program | What it shows |
+|-------|---------|---------------|
+| `./build.sh dragon` | `dragon.exe` | [Dragon Lake](demos/dragon_lake/src/main.c): compiled sprites, ring scroll and per-line scroll together |
+| `./build.sh starter` | `starter.exe` | [Smallest game](demos/starter_game/src/main.c): a square you move with the arrow keys. Copy this one to start your own |
+| `./build.sh demo1942` | `demo1942.exe` | [Vertical shooter](demos/modex_demo/src/demo_1942.c) with waves, bullets, collisions and sound effects |
+| `./build.sh rpg` | `rpgdepth.exe` | [Top-down RPG](demos/modex_demo/src/topdown_depth.c) with rooms, characters and depth ordering |
+| `./build.sh parallax` | `parallax.exe` | [Side-scroller](demos/modex_demo/src/parallax_demo.c) with parallax bands and a fixed status bar |
+| `./build.sh pageflip` | `pageflip.exe` | [Page-flipped shooter](demos/modex_demo/src/shmup_pageflip.c). Needs art that is not in this repository |
+| `./build.sh tilescrl` | `tilescrl.exe` | [Tilemap scrolling](demos/modex_demo/src/test_tilemap_scroll.c). Needs `tiles.bin` and `tiles.pal`, also not included |
+
+The [Demo Guide](docs/DEMO_GUIDE.md) covers these and the smaller test programs.
+Older demos and the 16-color engine are on the
+[`archive/legacy-demos`](https://github.com/manast/game-engine/tree/archive/legacy-demos)
+branch.
+
+### Dragon Lake
 
 The demo draws one frame per retrace, 70 per second. It opens with a light
-scene, measures how long a frame takes, and adds balls, pillars and
-reflections if the machine has room for them.
+scene, measures how long a frame takes, and adds balls, pillars and reflections
+if the machine has time for them. It needs about 560 KB of free conventional
+memory.
 
-The parts are reusable: [compiled sprites](engine/include/retro/compiled_sprite.h),
-[ring scroll](engine/include/retro/ring_scroll.h) and
-[line scroll](engine/include/retro/line_scroll.h).
+| Key | Action |
+|-----|--------|
+| Arrows | Steer the dragon. It flies by itself if you leave it alone |
+| Space | Breathe fire |
+| `+` and `-` | Change the number of balls |
+| T | Move on to the next time of day |
+| H | Change the counters |
+| Esc | Quit |
 
-## Parallax Showcase
+For music, pass a Reality Adlib Tracker file: `dragon song.rad`. No songs are
+included. `dragon /T` runs a timing test and writes `DRAGON.LOG`.
 
-Build the horizontal parallax technical demo with:
+## Features
+
+**Graphics**
+
+- [Compiled sprites](engine/include/retro/compiled_sprite.h) of any size up to
+  252x255. All sprites in a list are drawn in one pass per VGA plane, so the
+  plane is switched four times per list, not four times per sprite.
+- [Ring scroll](engine/include/retro/ring_scroll.h): endless horizontal hardware
+  scroll with a clean copy of the background in video memory
+- [Line scroll](engine/include/retro/line_scroll.h): every screen line moves at
+  its own speed, for floors, water and waves
+- [Parallax bands](docs/MODEX_BAND_SCROLLER.md) under a split screen
+- [Sprite batches](docs/SPRITE_BATCH.md) that save and restore the background
+- Tilemaps, animation, bitmap fonts, and
+  [palette](docs/PALETTE_SYSTEM.md) cycles, fades and flashes
+
+**Gameplay**
+
+- [Camera](docs/CAMERA_SYSTEM.md), [collisions](docs/COLLISION_SYSTEM.md),
+  [paths](docs/PATH_SYSTEM.md), [enemy spawning](docs/SPAWN_SYSTEM.md) and
+  [power-ups](docs/POWERUP_SYSTEM.md)
+- [Entities](docs/ENTITY_SYSTEM.md), [NPCs](docs/NPC_SYSTEM.md),
+  [levels and rooms](docs/LEVEL_SYSTEM.md), and
+  [depth ordering](docs/DEPTH_SCENE.md) for top-down games
+
+**Sound**
+
+- [RAD](docs/RAD_PLAYER.md) and [A2M](docs/A2M_PLAYER.md) music on AdLib and
+  Sound Blaster FM
+- [MOD](docs/MOD_PLAYER.md) music on Gravis Ultrasound or Sound Blaster, and
+  sampled sound effects on Sound Blaster
+
+## Write Your Own Game
+
+1. Follow the [Quick Start](docs/QUICK_START.md) to copy the starter game.
+2. Read the [Game Authoring Guide](docs/GAME_AUTHORING_GUIDE.md) for the full
+   path from art to a finished game.
+3. Convert your PNG art with the [asset tools](tools/README.md).
+
+Call `retro_require_386()` first in `main()`. It prints a message and lets the
+program exit cleanly on an older CPU.
+
+The [documentation index](docs/README.md) lists every subsystem. The headers in
+[engine/include/retro](engine/include/retro/) are the API reference.
+
+## Tests and Other Builds
 
 ```bash
-./build.sh parallax
+./test.sh              # host tests, no Open Watcom needed
+./test.sh camera       # one test
+./build.sh engine      # only the library, build/lib/retro_sprite.lib
+./build.sh bench       # DOS benchmarks and the ring scroll test
+./build.sh             # library, main demos and host tests
 ```
 
-It combines sparse cloud tiles, seven independently moving cloud sprites, a
-2-pixel 136-line hardware-scrolled tilemap, four software-shifted bands
-averaging 4/6/8/10 pixels, and a fixed 16-pixel HUD in a VGA split-screen
-region. The upper playfield is page-flipped while Line Compare restarts the
-lower region at a fixed VRAM address.
-
-See [Parallax Demo](docs/PARALLAX_DEMO.md) for the measured VRAM layout and
-frame timing, and [Mode X Band Scroller](docs/MODEX_BAND_SCROLLER.md) for the
-reusable one-to-four-band API.
+In a fresh clone, 23 of the 24 host tests pass. `test_a2m_loader` fails because
+it needs a song that is not in the repository, so `./build.sh` ends with an
+error after it has built everything.
 
 ## Repository Layout
 
-| Path | Purpose |
-|------|---------|
-| [engine/include/retro](engine/include/retro/) | Public C APIs |
-| [engine/src](engine/src/) | C implementations |
-| [engine/asm](engine/asm/) | NASM hot paths |
-| [demos](demos/) | DOS programs and architecture references |
-| [tests](tests/) | Host-side behavior tests and benchmarks |
-| [tools](tools/) | Asset conversion utilities and fixtures |
-| [docs](docs/) | Authoring and subsystem documentation |
-| `build/bin` | Generated DOS executables |
-| `build/lib` | Generated engine library |
-
-## Build Commands
-
-```bash
-./build.sh engine      # engine library
-./build.sh starter     # minimal page-flipped game
-./build.sh pageflip    # page-flipped vertical shooter
-./build.sh pageflip    # page-flip shooter reference
-./build.sh demo1942    # complete shooter slice
-./build.sh rpg         # top-down 2.5D depth and room reference
-./build.sh parallax    # hybrid parallax and HUD reference
-./build.sh bench       # DOS rendering benchmarks
-./build.sh tests       # host-side test suite
-./build.sh             # engine, default demos, and host tests
-```
-
-All commands configure the bundled toolchain automatically. Generated files
-stay under `build/`.
-
-## Documentation Site
-
-The documentation under [docs](docs/) is published with VitePress. Run the
-site locally with:
-
-```bash
-npm install
-npm run docs:dev
-```
-
-Use `npm run docs:build` to perform the same production build used by GitHub
-Pages. Pushes to `main` that change the documentation or site configuration
-deploy through [.github/workflows/docs.yml](.github/workflows/docs.yml).
-
-## Hardware Rules
-
-1. Keep both code segments and data groups below the 64 KB DOS limit.
-2. Treat each VGA offset as an address shared by four independently selected
-   planes.
-3. Apply hardware scroll and page-latch changes at the architecture's required
-   retrace boundary.
-4. Keep masked, COLOR0, opaque, row-major, and plane-major source formats
-   explicit; equal byte counts do not make them interchangeable.
-5. Restore overlapping sprites in reverse draw order and keep independent
-   saved-background state for every display page.
-6. Restore keyboard, audio, timer, DMA, and video state on every exit path.
+| Path | Contents |
+|------|----------|
+| [engine/include/retro](engine/include/retro/) | Public headers |
+| [engine/src](engine/src/) | C code |
+| [engine/asm](engine/asm/) | Assembly code |
+| [demos](demos/) | Demos and benchmarks |
+| [tests](tests/) | Host tests |
+| [tools](tools/) | Asset converters |
+| [docs](docs/) | Documentation, also a VitePress site: `npm install`, then `npm run docs:dev` |
+| `build` | Build output |
