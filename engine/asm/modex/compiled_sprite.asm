@@ -1,177 +1,207 @@
 ; ============================================================================
-; Compiled Sprite Drawer
+; Compiled sprite drawing (see retro/compiled_sprite.h)
 ; ============================================================================
 ;
-; Calls pre-generated sprite code for each plane.
-; The sprite code is a sequence of MOV instructions that write pixels
-; directly to VRAM with immediate values (no reads needed).
+; Generated code expects DS = A000h and DI = destination, and changes only DI.
 ;
+; For a sprite at X offset o, destination plane p shows source plane
+; (p - o) & 3, one byte further right when p < o.
 ; ============================================================================
 
 CPU 386
 SECTION .text
 USE16
 
-; VGA register constants
 VGA_SEQ_INDEX   equ 0x3C4
 
-; Export symbols
-GLOBAL _retro_draw_compiled_sprite_plane
-GLOBAL retro_draw_compiled_sprite_plane_
+; retro_compiled_sprite_t
+CS_PIXELS       equ 8
+CS_STRIDE       equ 12
+CS_ROW_BYTES    equ 16
 
-GLOBAL _retro_draw_compiled_sprite
-GLOBAL retro_draw_compiled_sprite_
+; retro_draw_item_t, whose first eight bytes match
+; retro_batch_draw_ram_precise_desc_t
+DI_DEST         equ 0
+DI_XOFF         equ 2
+DI_CLIPPED      equ 3
+DI_SPRITE       equ 4
+DI_SKIP_COLS    equ 8
+DI_COLS         equ 9
+DI_SKIP_ROWS    equ 10
+DI_ROWS         equ 11
+DI_SIZE         equ 12
 
+GLOBAL _modex_draw_list
+GLOBAL modex_draw_list_
+GLOBAL _modex_batch_draw_compiled_one_plane
+GLOBAL modex_batch_draw_compiled_one_plane_
+
+; Run the plane routine of the sprite item at FS:SI.
+; In: DX = destination plane, DS = A000h. Clobbers AX, BX, DI, ES.
+%macro CALL_COMPILED 0
+    mov di, [fs:si+DI_DEST]
+    les bx, [fs:si+DI_SPRITE]
+    mov ax, dx
+    sub al, [fs:si+DI_XOFF]
+    adc di, 0                   ; borrow: one byte further right
+    and ax, 3
+    add bx, ax
+    add bx, ax
+    mov ax, [es:bx]
+    mov [bp-4], ax
+    mov [bp-2], es
+    call far [bp-4]
+%endmacro
 
 ; ============================================================================
-; void retro_draw_compiled_sprite_plane(
-;     const uint8_t __far *code,   [bp+6]  = far ptr to plane code
-;     uint16_t dest_vram,          [bp+10] = destination VRAM offset
-;     uint16_t screen_stride       [bp+12] = screen stride
-; )
+; void modex_batch_draw_compiled_one_plane(
+;     const retro_batch_draw_ram_precise_desc_t __far *descriptors, [bp+6]
+;     uint16_t count,                                               [bp+10]
+;     uint16_t plane)                                               [bp+12]
 ;
-; Low-level function: calls generated code for one plane.
-; Caller must set Map Mask register before calling.
-;
-; The generated code expects:
-;   DI = dest_vram
-;   DX = screen_stride  
-;   ES = 0xA000
-;
-; Stack frame:
-;   [bp+6..9]   = code (far pointer)
-;   [bp+10..11] = dest_vram
-;   [bp+12..13] = screen_stride
+; src_ram of each descriptor points to a compiled sprite. The caller has
+; selected the plane.
 ; ============================================================================
-retro_draw_compiled_sprite_plane_:
-_retro_draw_compiled_sprite_plane:
+modex_batch_draw_compiled_one_plane_:
+_modex_batch_draw_compiled_one_plane:
     push bp
     mov bp, sp
-    push es
-    push di
-    push dx
-    
-    ; ES = VGA segment
-    mov ax, 0xA000
-    mov es, ax
-    
-    ; Setup registers for generated code
-    mov di, [bp+10]         ; DI = dest_vram
-    mov dx, [bp+12]         ; DX = screen_stride
-    
-    ; Call the generated sprite code (far call)
-    call far [bp+6]
-    
-    pop dx
-    pop di
-    pop es
-    pop bp
-    retf
-
-
-; ============================================================================
-; void retro_draw_compiled_sprite(
-;     const compiled_sprite_t *sprite,  [bp+6]  = far ptr to sprite struct
-;     uint16_t dest_vram,                [bp+10] = destination VRAM offset
-;     uint16_t screen_stride             [bp+12] = screen stride
-; )
-;
-; High-level function: draws all 4 planes with Map Mask switching.
-;
-; compiled_sprite_t structure layout:
-;   offset 0:  code[0] (far ptr, 4 bytes)
-;   offset 4:  code[1] (far ptr, 4 bytes)
-;   offset 8:  code[2] (far ptr, 4 bytes)
-;   offset 12: code[3] (far ptr, 4 bytes)
-;   offset 16: code_size[0..3] (4 words)
-;   offset 24: total_size (word)
-;   offset 26: width (byte)
-;   offset 27: height (byte)
-; ============================================================================
-retro_draw_compiled_sprite_:
-_retro_draw_compiled_sprite:
-    push bp
-    mov bp, sp
+    sub sp, 4
     push ds
-    push es
+    push fs
     push si
     push di
-    push dx
-    push bx
-    
-    ; ES = VGA segment
+    cld
+
+    mov cx, [bp+10]
+    jcxz .done
+    lfs si, [bp+6]
+    mov dx, [bp+12]
     mov ax, 0xA000
-    mov es, ax
-    
-    ; Load sprite struct pointer
-    lds si, [bp+6]          ; DS:SI = sprite struct
-    
-    ; Cache dest_vram and stride
-    mov bx, [bp+10]         ; BX = dest_vram (saved for each plane)
-    mov dx, [bp+12]         ; DX = screen_stride (kept in DX)
-    
-    ;------------------------------------------------------------------------
-    ; PLANE 0
-    ;------------------------------------------------------------------------
-    ; Set Map Mask to plane 0
-    push dx
-    mov dx, VGA_SEQ_INDEX
-    mov ax, 0x0102          ; Map Mask = 0x01
-    out dx, ax
-    pop dx
-    
-    ; Setup and call plane 0 code
-    mov di, bx              ; DI = dest_vram
-    call far [si+0]         ; Call code[0]
-    
-    ;------------------------------------------------------------------------
-    ; PLANE 1
-    ;------------------------------------------------------------------------
-    push dx
-    mov dx, VGA_SEQ_INDEX
-    mov ax, 0x0202          ; Map Mask = 0x02
-    out dx, ax
-    pop dx
-    
-    mov di, bx              ; DI = dest_vram (reset)
-    call far [si+4]         ; Call code[1]
-    
-    ;------------------------------------------------------------------------
-    ; PLANE 2
-    ;------------------------------------------------------------------------
-    push dx
-    mov dx, VGA_SEQ_INDEX
-    mov ax, 0x0402          ; Map Mask = 0x04
-    out dx, ax
-    pop dx
-    
-    mov di, bx              ; DI = dest_vram (reset)
-    call far [si+8]         ; Call code[2]
-    
-    ;------------------------------------------------------------------------
-    ; PLANE 3
-    ;------------------------------------------------------------------------
-    push dx
-    mov dx, VGA_SEQ_INDEX
-    mov ax, 0x0802          ; Map Mask = 0x08
-    out dx, ax
-    pop dx
-    
-    mov di, bx              ; DI = dest_vram (reset)
-    call far [si+12]        ; Call code[3]
-    
-    ;------------------------------------------------------------------------
-    ; Restore all planes
-    ;------------------------------------------------------------------------
-    mov dx, VGA_SEQ_INDEX
-    mov ax, 0x0F02          ; Map Mask = 0x0F (all planes)
-    out dx, ax
-    
-    pop bx
-    pop dx
+    mov ds, ax
+.next:
+    CALL_COMPILED
+    add si, 8
+    dec cx
+    jnz .next
+.done:
     pop di
     pop si
-    pop es
+    pop fs
     pop ds
+    mov sp, bp
     pop bp
     retf
+
+; ============================================================================
+; void modex_draw_list(const retro_draw_item_t __far *items, [bp+6]
+;                      uint16_t count)                       [bp+10]
+; ============================================================================
+modex_draw_list_:
+_modex_draw_list:
+    push bp
+    mov bp, sp
+    sub sp, 6                   ; [bp-4] far entry, [bp-6] row skip in source
+    push ds
+    push fs
+    push gs
+    push si
+    push di
+    cld
+
+    cmp word [bp+10], 0
+    je near .done
+    xor dx, dx                  ; DX = destination plane
+.plane:
+    push dx
+    mov cx, dx
+    mov ax, 0x0102
+    shl ah, cl
+    mov dx, VGA_SEQ_INDEX
+    out dx, ax
+    pop dx
+
+    lfs si, [bp+6]
+    mov cx, [bp+10]
+    mov ax, 0xA000
+    mov ds, ax
+.item:
+    cmp byte [fs:si+DI_CLIPPED], 0
+    jne .clipped
+    CALL_COMPILED
+.item_done:
+    add si, DI_SIZE
+    dec cx
+    jnz .item
+    inc dx
+    cmp dx, 4
+    jb .plane
+
+    mov dx, VGA_SEQ_INDEX
+    mov ax, 0x0F02
+    out dx, ax
+.done:
+    pop di
+    pop si
+    pop gs
+    pop fs
+    pop ds
+    mov sp, bp
+    pop bp
+    retf
+
+; Part of a sprite, from its pixels: single byte writes, so it is also the
+; safe path where a wide write would straddle offset FFFFh.
+.clipped:
+    push cx
+    push dx
+    mov di, [fs:si+DI_DEST]
+    les bx, [fs:si+DI_SPRITE]
+    mov al, dl
+    sub al, [fs:si+DI_XOFF]
+    adc di, 0
+    and al, 3                   ; AL = source plane
+    mov cl, [es:bx+CS_ROW_BYTES]
+    mul cl
+    mov dx, ax                  ; start of that plane in a row
+    mov al, cl
+    xor ah, ah
+    shl ax, 2                   ; source row pitch
+    push word [es:bx+CS_STRIDE]
+    movzx cx, byte [fs:si+DI_SKIP_ROWS]
+    push ax
+    push dx
+    mul cx
+    pop dx
+    add dx, ax
+    pop ax
+    movzx cx, byte [fs:si+DI_SKIP_COLS]
+    add dx, cx
+    movzx cx, byte [fs:si+DI_COLS]
+    sub ax, cx
+    mov [bp-6], ax              ; source: next row
+    lgs bx, [es:bx+CS_PIXELS]
+    add bx, dx                  ; GS:BX = first pixel
+    pop dx
+    sub dx, cx                  ; destination: next row
+    mov ch, [fs:si+DI_ROWS]
+.clip_row:
+    push cx
+.clip_col:
+    mov al, [gs:bx]
+    inc bx
+    test al, al
+    jz .clip_skip
+    mov [di], al
+.clip_skip:
+    inc di
+    dec cl
+    jnz .clip_col
+    pop cx
+    add bx, [bp-6]
+    add di, dx
+    dec ch
+    jnz .clip_row
+    pop dx
+    pop cx
+    jmp .item_done

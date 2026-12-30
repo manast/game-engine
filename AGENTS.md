@@ -273,10 +273,12 @@ later sprite's saved background cannot reintroduce an earlier sprite.
 - Keep split `modex_restore_bg_80x16()` and `modex_save_bg_80x16()` operations
     around hidden-page tile streaming. Keep the descriptor batch fallback for
     clipped/wrapped spans.
-- Do not extend compiled sprites across large-model data segments without first
-    redesigning code-buffer allocation. A four-phase 80x16 executable-data probe
-    crossed a 64 KB segment boundary and trapped on interrupt 6 in DOSBox-X; it
-    was removed.
+- A compiled sprite must stay inside one 64 KB segment: allocate it with
+    `retro_sprite_pool_compile()`, or let `retro_compile_sprite()` refuse a buffer
+    that would cross.
+- Compiled code writes up to four bytes at once, and a write that straddles VRAM
+    offset FFFFh faults. Mark such sprites `clipped` in the draw list (the batch
+    does this itself).
 - `retro_vga_flip_to_page()` must program the CRTC start before waiting for the
     retrace that latches it. A wait-program-wait sequence consumes two refreshes,
     makes scrolling visibly step, and delays fixed-band updates past VBlank.

@@ -1,180 +1,212 @@
 /**
  * @file compiled_sprite.c
- * @brief Compiled Sprite Code Generator
+ * @brief Compiled sprite code generator
  *
- * Converts sprite pixel data into executable x86 machine code.
- * 
- * Sprite format: Color 0 = transparent, non-zero = solid.
- * No separate mask bytes - transparency is determined by pixel value.
+ * Generated routines run with DS = A000h and DI = destination, change only
+ * DI, and end with RETF. DS:DI needs no segment prefix, which saves a byte
+ * and a 486 clock per write.
  */
 
 #include <retro/compiled_sprite.h>
-#include <string.h>
+#include <stddef.h>
+#ifdef __WATCOMC__
+#include <malloc.h>
+#include <i86.h>
+#else
+#include <stdlib.h>
+#define _fmalloc malloc
+#define _ffree free
+#endif
 
-/* x86 instruction encoding helpers */
+/* Longest write (66 C7 85 disp16 imm32) plus ADD DI, imm16 and RETF. */
+#define MAX_WRITE_BYTES 9
+#define MAX_TAIL_BYTES  5
 
-/* MOV byte [ES:DI+disp8], imm8 = 26 C6 45 disp8 imm8 (5 bytes) */
-/* MOV byte [ES:DI], imm8       = 26 C6 05 imm8       (4 bytes) */
-static uint8_t __far *emit_mov_byte_esdi(uint8_t __far *p, uint8_t disp, uint8_t value) {
-    *p++ = 0x26;        /* ES: segment override */
-    *p++ = 0xC6;        /* MOV r/m8, imm8 */
-    if (disp == 0) {
-        *p++ = 0x05;    /* [DI] */
-    } else {
-        *p++ = 0x45;    /* [DI+disp8] */
-        *p++ = disp;
-    }
-    *p++ = value;
-    return p;
+/* Moving DI costs 4 bytes and saves one per write that then fits disp8. */
+#define REBASE_MIN_WRITES 5
+
+static uint8_t opaque_run(const uint8_t __far *p, uint8_t left)
+{
+    uint8_t n = 0;
+
+    while (n < left && n < 4 && p[n] != 0) n++;
+    return n == 3 ? 2 : n;
 }
 
-/* MOV word [ES:DI+disp8], imm16 = 26 C7 45 disp8 imm16 (6 bytes) */
-/* MOV word [ES:DI], imm16       = 26 C7 05 imm16       (5 bytes) */
-static uint8_t __far *emit_mov_word_esdi(uint8_t __far *p, uint8_t disp, uint16_t value) {
-    *p++ = 0x26;        /* ES: segment override */
-    *p++ = 0xC7;        /* MOV r/m16, imm16 */
-    if (disp == 0) {
-        *p++ = 0x05;    /* [DI] */
-    } else {
-        *p++ = 0x45;    /* [DI+disp8] */
-        *p++ = disp;
-    }
-    *p++ = (uint8_t)(value & 0xFF);
-    *p++ = (uint8_t)(value >> 8);
-    return p;
-}
+/* Count the writes, from (row, col) on, that end within `limit`. */
+static uint8_t writes_until(const uint8_t __far *plane, uint8_t row_bytes,
+                            uint8_t height, uint8_t row, uint8_t col,
+                            uint16_t stride, uint16_t limit)
+{
+    uint16_t at = row * stride;
+    uint16_t pitch = (uint16_t)row_bytes * 4;
+    uint8_t count = 0;
 
-/* ADD DI, DX = 01 D7 (2 bytes) */
-static uint8_t __far *emit_add_di_dx(uint8_t __far *p) {
-    *p++ = 0x01;
-    *p++ = 0xD7;
-    return p;
-}
-
-/* RETF = CB (1 byte) */
-static uint8_t __far *emit_retf(uint8_t __far *p) {
-    *p++ = 0xCB;
-    return p;
-}
-
-/**
- * Compile code for one plane of a sprite.
- *
- * Sprite data format (no mask, color 0 = transparent):
- *   For 16x16 sprite, each plane has 64 bytes:
- *   Row 0: [pix0][pix1][pix2][pix3] (4 pixels = 4 bytes)
- *   Row 1: [pix0][pix1][pix2][pix3]
- *   ... (16 rows total)
- *
- * Pixel value 0 = transparent (skip), non-zero = solid (emit MOV).
- */
-static uint8_t __far *compile_plane(
-    uint8_t __far *code,
-    const uint8_t __far *plane_data,
-    uint8_t width_cols,  /* 4 for 16-pixel, 2 for 8-pixel */
-    uint8_t height_rows
-) {
-    uint8_t __far *p = code;
-    uint8_t row, col;
-    
-    for (row = 0; row < height_rows; row++) {
-        const uint8_t __far *row_data = plane_data + (row * width_cols);
-        
-        /* Try to coalesce consecutive solid pixels into words */
+    while (row < height) {
+        while (col < row_bytes) {
+            uint8_t n;
+            if (at + col > limit) return count;
+            n = opaque_run(plane + col, (uint8_t)(row_bytes - col));
+            if (n) {
+                if (++count >= REBASE_MIN_WRITES) return count;
+                col += n;
+            } else {
+                col++;
+            }
+        }
         col = 0;
-        while (col < width_cols) {
-            uint8_t pix0 = row_data[col];
-            
-            if (pix0 == 0) {
-                /* Transparent - skip */
+        row++;
+        at += stride;
+        plane += pitch;
+    }
+    return count;
+}
+
+static uint8_t __far *compile_plane(uint8_t __far *out,
+                                    const uint8_t __far *end,
+                                    const uint8_t __far *plane,
+                                    uint8_t row_bytes, uint8_t height,
+                                    uint16_t stride)
+{
+    uint16_t pitch = (uint16_t)row_bytes * 4;
+    uint16_t at = 0;
+    uint16_t base = 0;
+    uint8_t row;
+
+    for (row = 0; row < height; row++) {
+        uint8_t col = 0;
+        while (col < row_bytes) {
+            uint8_t n = opaque_run(plane + col, (uint8_t)(row_bytes - col));
+            uint16_t disp;
+            uint8_t i;
+
+            if (n == 0) {
                 col++;
                 continue;
             }
-            
-            /* Check if next pixel is also solid (for word coalescing) */
-            if (col + 1 < width_cols) {
-                uint8_t pix1 = row_data[col + 1];
-                
-                if (pix1 != 0) {
-                    /* Two consecutive solid pixels - emit WORD */
-                    uint16_t word_val = pix0 | ((uint16_t)pix1 << 8);
-                    
-                    p = emit_mov_word_esdi(p, col, word_val);
-                    col += 2;
-                    continue;
-                }
+            if ((uint16_t)(end - out) < MAX_WRITE_BYTES + MAX_TAIL_BYTES) {
+                return NULL;
             }
-            
-            /* Single solid pixel - emit BYTE */
-            p = emit_mov_byte_esdi(p, col, pix0);
-            col++;
+
+            disp = at + col - base;
+            if (disp > 127 &&
+                writes_until(plane, row_bytes, height, row, col, stride,
+                             at + col + 255) >= REBASE_MIN_WRITES) {
+                /* Put this write at -128 so the next 256 bytes fit disp8. */
+                *out++ = 0x81;                      /* ADD DI, imm16 */
+                *out++ = 0xC7;
+                disp += 128;
+                *out++ = (uint8_t)disp;
+                *out++ = (uint8_t)(disp >> 8);
+                base += disp;
+                disp = (uint16_t)-128;
+            }
+
+            if (n == 4) *out++ = 0x66;
+            *out++ = n == 1 ? 0xC6 : 0xC7;          /* MOV [DI+disp], imm */
+            if (disp == 0) {
+                *out++ = 0x05;
+            } else if (disp < 128 || disp >= (uint16_t)-128) {
+                *out++ = 0x45;
+                *out++ = (uint8_t)disp;
+            } else {
+                *out++ = 0x85;
+                *out++ = (uint8_t)disp;
+                *out++ = (uint8_t)(disp >> 8);
+            }
+            for (i = 0; i < n; i++) *out++ = plane[col + i];
+            col += n;
         }
-        
-        /* Advance to next row */
-        p = emit_add_di_dx(p);
+        plane += pitch;
+        at += stride;
     }
-    
-    return p;
+    *out++ = 0xCB;                                  /* RETF */
+    return out;
 }
 
-/**
- * Compile a sprite into executable code.
- *
- * Sprite data is stored per-plane, no mask bytes.
- * For 16x16: 64 bytes per plane × 4 planes = 256 bytes total.
- * Plane 0 at offset 0, Plane 1 at 64, Plane 2 at 128, Plane 3 at 192.
- */
-uint16_t retro_compile_sprite(
-    compiled_sprite_t *sprite,
-    const uint8_t __far *sprite_data,
-    uint8_t __far *code_buffer,
-    compiled_sprite_size_t size
-) {
-    uint8_t __far *code = code_buffer;
-    uint8_t __far *plane_start;
-    uint8_t width_cols, height_rows;
-    uint16_t plane_size;  /* bytes per plane in sprite data */
+uint16_t retro_compile_sprite(void __far *dst, uint16_t dst_size,
+                              const uint8_t __far *pixels,
+                              uint8_t width, uint8_t height,
+                              uint16_t stride)
+{
+    retro_compiled_sprite_t __far *sprite =
+        (retro_compiled_sprite_t __far *)dst;
+    uint8_t __far *start = (uint8_t __far *)dst;
+    uint8_t __far *out = start + sizeof(*sprite);
+    uint8_t row_bytes = (uint8_t)((width + 3) >> 2);
     uint8_t plane;
-    
-    /* Determine dimensions */
-    switch (size) {
-        case COMPILED_SPRITE_8x8:
-            width_cols = 2;   /* 8 pixels / 4 = 2 columns */
-            height_rows = 8;
-            plane_size = 8 * 2;  /* 8 rows × 2 cols = 16 bytes */
-            sprite->width = 8;
-            sprite->height = 8;
-            break;
-        case COMPILED_SPRITE_32x32:
-            width_cols = 8;   /* 32 pixels / 4 = 8 columns */
-            height_rows = 32;
-            plane_size = 32 * 8;  /* 32 rows × 8 cols = 256 bytes */
-            sprite->width = 32;
-            sprite->height = 32;
-            break;
-        case COMPILED_SPRITE_16x16:
-        default:
-            width_cols = 4;   /* 16 pixels / 4 = 4 columns */
-            height_rows = 16;
-            plane_size = 16 * 4;  /* 16 rows × 4 cols = 64 bytes */
-            sprite->width = 16;
-            sprite->height = 16;
-            break;
+
+#ifdef __WATCOMC__
+    if (dst_size > (uint16_t)-FP_OFF(dst) && FP_OFF(dst) != 0) {
+        dst_size = (uint16_t)-FP_OFF(dst);
     }
-    
-    /* Compile each plane */
+#endif
+    if (dst_size < sizeof(*sprite) + 8 || width == 0 || height == 0 ||
+        width > 252) {
+        return 0;
+    }
+
+    sprite->pixels = pixels;
+    sprite->stride = stride;
+    sprite->row_bytes = row_bytes;
+    sprite->height = height;
     for (plane = 0; plane < 4; plane++) {
-        const uint8_t __far *plane_data = sprite_data + (plane * plane_size);
-        
-        plane_start = code;
-        sprite->code[plane] = code;
-        
-        code = compile_plane(code, plane_data, width_cols, height_rows);
-        code = emit_retf(code);
-        
-        sprite->code_size[plane] = (uint16_t)(code - plane_start);
+        if ((uint16_t)(out - start) + MAX_TAIL_BYTES > dst_size) return 0;
+#ifdef __WATCOMC__
+        sprite->entry[plane] = FP_OFF(out);
+#else
+        sprite->entry[plane] = (uint16_t)(out - start);
+#endif
+        out = compile_plane(out, start + dst_size,
+                            pixels + (uint16_t)plane * row_bytes,
+                            row_bytes, height, stride);
+        if (out == NULL) return 0;
     }
-    
-    sprite->total_size = (uint16_t)(code - code_buffer);
-    return sprite->total_size;
+    sprite->size = (uint16_t)((out - start + 1) & ~1);
+    return sprite->size;
+}
+
+void retro_sprite_pool_init(retro_sprite_pool_t *pool, uint16_t block_size)
+{
+    pool->block_size = block_size;
+    pool->used = 0;
+    pool->block_count = 0;
+}
+
+retro_compiled_sprite_t __far *retro_sprite_pool_compile(
+    retro_sprite_pool_t *pool, const uint8_t __far *pixels,
+    uint8_t width, uint8_t height, uint16_t stride)
+{
+    uint8_t attempt;
+
+    for (attempt = 0; attempt < 2; attempt++) {
+        if (pool->block_count > 0) {
+            uint8_t __far *at =
+                pool->blocks[pool->block_count - 1] + pool->used;
+            uint16_t size = retro_compile_sprite(
+                at, pool->block_size - pool->used, pixels, width, height,
+                stride);
+            if (size) {
+                pool->used += size;
+                return (retro_compiled_sprite_t __far *)at;
+            }
+        }
+        if (attempt == 0) {
+            uint8_t __far *block;
+            if (pool->block_count == RETRO_SPRITE_POOL_BLOCKS) break;
+            block = (uint8_t __far *)_fmalloc(pool->block_size);
+            if (block == NULL) break;
+            pool->blocks[pool->block_count++] = block;
+            pool->used = 0;
+        }
+    }
+    return NULL;
+}
+
+void retro_sprite_pool_free(retro_sprite_pool_t *pool)
+{
+    while (pool->block_count > 0) {
+        _ffree(pool->blocks[--pool->block_count]);
+    }
+    pool->used = 0;
 }

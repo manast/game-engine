@@ -12,6 +12,7 @@
  */
 
 #include <retro/sprite_batch.h>
+#include <retro/compiled_sprite.h>
 #include <retro/modex_blit.h>
 #include <retro/modex_sprite_blit.h>
 #include <string.h>
@@ -460,9 +461,13 @@ void retro_sprite_batch_execute_save_ram(retro_sprite_batch_t *batch)
 /* Static descriptor buffers for RAM sprites */
 static retro_batch_draw_ram_precise_desc_t g_ram_draw_descs[MAX_BATCH_DESC];
 
-/* Bit 7 of a run marks opaque sprites; the low bits hold the sprite count. */
-#define RAM_RUN_OPAQUE 0x80
-static uint8_t g_ram_draw_runs[MAX_BATCH_DESC];
+/* Consecutive RAM sprites drawn by the same routine. */
+enum { RAM_RUN_COLOR0, RAM_RUN_OPAQUE, RAM_RUN_COMPILED };
+typedef struct {
+    uint8_t kind;
+    uint8_t count;
+} ram_draw_run_t;
+static ram_draw_run_t g_ram_draw_runs[MAX_BATCH_DESC];
 
 /*
  * Build RAM draw descriptors in add order. Consecutive sprites of the same
@@ -479,6 +484,7 @@ static uint16_t build_ram_draw_descriptors(retro_sprite_batch_t *batch,
     uint16_t run_count = 0;
     uint8_t kind;
     uint8_t run_kind = 0xFF;
+    uint8_t __far *pixels;
     retro_sprite_batch_entry_ram_t *entry;
     retro_batch_draw_ram_precise_desc_t *descriptor;
 
@@ -489,18 +495,33 @@ static uint16_t build_ram_draw_descriptors(retro_sprite_batch_t *batch,
         rows = 16 - entry->clip_top - entry->clip_bottom;
         if (rows == 0 || rows > 16) continue;
 
-        kind = (entry->flags & BATCH_OPAQUE) ? RAM_RUN_OPAQUE : 0;
+        kind = (entry->flags & BATCH_OPAQUE) ? RAM_RUN_OPAQUE
+                                             : RAM_RUN_COLOR0;
+        pixels = entry->sprite_ram;
+        if (entry->flags & BATCH_COMPILED) {
+            if (rows == 16 && !RETRO_VRAM_WRAPS(entry->new_vram, 16,
+                                                batch->stride)) {
+                kind = RAM_RUN_COMPILED;
+            } else {
+                /* Compiled code always draws every row, and its wide writes
+                 * may not straddle FFFFh. Draw the pixels it came from. */
+                pixels = (uint8_t __far *)
+                    ((retro_compiled_sprite_t __far *)pixels)->pixels;
+                kind = RAM_RUN_COLOR0;
+            }
+        }
         if (kind != run_kind) {
-            g_ram_draw_runs[run_count++] = kind;
+            g_ram_draw_runs[run_count].kind = kind;
+            g_ram_draw_runs[run_count++].count = 0;
             run_kind = kind;
         }
-        g_ram_draw_runs[run_count - 1]++;
+        g_ram_draw_runs[run_count - 1].count++;
 
         descriptor = &g_ram_draw_descs[count++];
         descriptor->dest_vram = entry->new_vram;
         descriptor->x_offset = entry->x_offset;
         descriptor->rows = rows == 16 ? 0 : (uint8_t)rows;
-        descriptor->src_ram = entry->sprite_ram + (entry->clip_top * 16);
+        descriptor->src_ram = pixels + (entry->clip_top * 16);
     }
 
     *draw_count = count;
@@ -516,8 +537,12 @@ static void draw_ram_runs_one_plane(uint16_t run_count, uint16_t stride,
     retro_batch_draw_ram_precise_desc_t *descriptor = g_ram_draw_descs;
 
     for (i = 0; i < run_count; i++) {
-        count = g_ram_draw_runs[i] & (uint8_t)~RAM_RUN_OPAQUE;
-        if (g_ram_draw_runs[i] & RAM_RUN_OPAQUE) {
+        count = g_ram_draw_runs[i].count;
+        if (g_ram_draw_runs[i].kind == RAM_RUN_COMPILED) {
+            modex_batch_draw_compiled_one_plane(
+                (retro_batch_draw_ram_precise_desc_t __far *)descriptor,
+                count, plane);
+        } else if (g_ram_draw_runs[i].kind == RAM_RUN_OPAQUE) {
             modex_batch_draw_opaque_ram_one_plane(
                 (retro_batch_draw_ram_precise_desc_t __far *)descriptor,
                 count, stride, 16, plane);
@@ -979,7 +1004,7 @@ static void execute_save_draw_mode(retro_sprite_batch_t *batch,
 
     if (execute_draw && ram_draw_count > 0 &&
         color0_precise_count == 0 && ram_run_count == 1 &&
-        !(g_ram_draw_runs[0] & RAM_RUN_OPAQUE)) {
+        g_ram_draw_runs[0].kind == RAM_RUN_COLOR0) {
         modex_batch_draw_color0_ram_clipped_386(
             (retro_batch_draw_ram_precise_desc_t __far *)g_ram_draw_descs,
             ram_draw_count, stride, 16);

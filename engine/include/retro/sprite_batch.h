@@ -97,6 +97,13 @@ extern "C" {
 /** RAM draw format: copy every pixel, including color index zero */
 #define BATCH_OPAQUE    0x08
 
+/**
+ * RAM draw format: sprite_ram points to a retro_compiled_sprite_t, compiled
+ * from at most 16x16 pixels for the batch stride. Clipped sprites fall back to
+ * the pixels it was compiled from, so keep those in memory.
+ */
+#define BATCH_COMPILED  0x10
+
 /** Common combinations */
 #define BATCH_MOVE      (BATCH_RESTORE | BATCH_SAVE | BATCH_DRAW)
 #define BATCH_ENTER     (BATCH_SAVE | BATCH_DRAW)

@@ -1,122 +1,120 @@
 /**
  * @file compiled_sprite.h
- * @brief Compiled Sprites - Self-Modifying Code Sprite Renderer
+ * @brief Compiled sprites: pixels turned into 386 code at load time
  *
- * Compiled sprites convert sprite pixel data into executable machine code
- * at load time. Instead of reading pixels from VRAM cache, the sprite
- * becomes a sequence of MOV instructions with pixel values as immediates.
+ * Every opaque run becomes a MOV of 4, 2 or 1 immediate bytes, so drawing
+ * reads nothing, tests nothing and skips transparent pixels for free. One set
+ * of four plane routines serves all four X offsets: an offset only changes
+ * which routine is used for which plane.
  *
- * Sprite Format:
- * - Color 0 = transparent (no code generated)
- * - Non-zero colors = solid (MOV instruction generated)
- * - Per-plane storage: Plane 0, then Plane 1, etc.
- * - 16x16 sprite = 64 bytes/plane × 4 planes = 256 bytes
+ * Source pixels use the engine's RAM sprite layout. Each row holds plane 0,
+ * then plane 1, 2 and 3, with (width + 3) / 4 bytes per plane. Color 0 is
+ * transparent. Any width up to 252 and height up to 255 works.
  *
- * Benefits:
- * - No VRAM reads during rendering
- * - No mask checks (transparent pixels = no code)
- * - Word coalescing for consecutive solid pixels
- * - 3-10x faster than traditional blitting
+ * The compiled object is one block: this header, then the code. Entry points
+ * are offsets in the block's own segment, so an object must not cross a
+ * 64 KB segment end. retro_compile_sprite() refuses to do that.
  *
- * Trade-offs:
- * - ~200-500 bytes of code per sprite frame (smaller without masks!)
- * - Code must be in RAM (not ROM)
- * - Sprite data is "baked" - can't palette-shift at runtime
+ *   retro_sprite_pool_t pool;
+ *   retro_sprite_pool_init(&pool, 0xF000);
+ *   retro_compiled_sprite_t __far *ship =
+ *       retro_sprite_pool_compile(&pool, pixels, 16, 16, SCREEN_STRIDE);
  *
- * Usage:
- *   // At load time:
- *   compiled_sprite_t sprite;
- *   retro_compile_sprite(&sprite, sprite_data, code_buffer, COMPILED_SPRITE_16x16);
- *
- *   // At draw time:
- *   retro_draw_compiled_sprite(&sprite, dest_vram, screen_stride);
+ * The stride is part of the code: a sprite compiled for one stride cannot be
+ * drawn on a screen with another.
  */
 
 #ifndef RETRO_COMPILED_SPRITE_H
 #define RETRO_COMPILED_SPRITE_H
 
 #include <stdint.h>
+#include <retro/sprite_batch.h>
+
+#if !defined(__WATCOMC__) && !defined(__far)
+#define __far
+#endif
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/**
- * Sprite size options
- */
-typedef enum {
-    COMPILED_SPRITE_16x16 = 0,
-    COMPILED_SPRITE_8x8   = 1,
-    COMPILED_SPRITE_32x32 = 2
-} compiled_sprite_size_t;
-
-/**
- * Compiled sprite structure
- *
- * Contains far pointers to generated code for each plane.
- * The code is called with:
- *   DI = destination VRAM offset
- *   DX = screen stride
- *   ES = 0xA000 (VGA segment)
- */
 typedef struct {
-    uint8_t __far *code[4];     /**< Code pointer for each plane */
-    uint16_t code_size[4];      /**< Size of generated code per plane */
-    uint16_t total_size;        /**< Total code size (all planes) */
-    uint8_t width;              /**< Sprite width in pixels */
-    uint8_t height;             /**< Sprite height in pixels */
-} compiled_sprite_t;
+    uint16_t entry[4];              /**< Code offset per source plane */
+    const uint8_t __far *pixels;    /**< Source, kept for clipped drawing */
+    uint16_t stride;                /**< Screen stride baked into the code */
+    uint16_t size;                  /**< Header plus code, in bytes */
+    uint8_t row_bytes;              /**< Bytes per plane and row */
+    uint8_t height;
+} retro_compiled_sprite_t;
 
 /**
- * Compile a sprite into executable code.
+ * Compile a sprite into dst.
  *
- * @param sprite      Output: compiled sprite structure
- * @param sprite_data Input: sprite pixel data (per-plane, no mask)
- *                    Format: [p0, p1, p2, p3] × rows, per plane
- *                    Color 0 = transparent, non-zero = solid
- *                    16x16: 64 bytes/plane × 4 = 256 bytes total
- * @param code_buffer Output buffer for generated code (must be in RAM)
- *                    Size needed: ~200-500 bytes for 16x16 sprite
- * @param size        Sprite dimensions
- * @return            Total bytes of code generated
+ * @return Bytes used (always even), or 0 when it does not fit
  */
-uint16_t retro_compile_sprite(
-    compiled_sprite_t *sprite,
-    const uint8_t __far *sprite_data,
-    uint8_t __far *code_buffer,
-    compiled_sprite_size_t size
-);
+uint16_t retro_compile_sprite(void __far *dst, uint16_t dst_size,
+                              const uint8_t __far *pixels,
+                              uint8_t width, uint8_t height,
+                              uint16_t stride);
+
+/** Growing store for compiled sprites, made of far-heap blocks. */
+#define RETRO_SPRITE_POOL_BLOCKS 8
+typedef struct {
+    uint8_t __far *blocks[RETRO_SPRITE_POOL_BLOCKS];
+    uint16_t block_size;
+    uint16_t used;                  /**< Bytes used in the newest block */
+    uint8_t block_count;
+} retro_sprite_pool_t;
+
+void retro_sprite_pool_init(retro_sprite_pool_t *pool, uint16_t block_size);
+
+/** Compile into the pool. Returns a null pointer when memory runs out. */
+retro_compiled_sprite_t __far *retro_sprite_pool_compile(
+    retro_sprite_pool_t *pool, const uint8_t __far *pixels,
+    uint8_t width, uint8_t height, uint16_t stride);
+
+void retro_sprite_pool_free(retro_sprite_pool_t *pool);
+
+/*----------------------------------------------------------------------------
+ * Draw list: any number of sprites of any size, drawn back to front with four
+ * Map Mask writes in total.
+ *--------------------------------------------------------------------------*/
+
+typedef struct {
+    uint16_t dest_vram;             /**< Address of the first drawn byte */
+    uint8_t x_offset;               /**< Pixel offset inside it, 0-3 */
+    uint8_t clipped;                /**< 0: run the compiled code */
+    const retro_compiled_sprite_t __far *sprite;
+    /* Used only when clipped is set. */
+    uint8_t skip_cols;              /**< Bytes skipped at the left */
+    uint8_t cols;                   /**< Bytes drawn per plane and row */
+    uint8_t skip_rows;
+    uint8_t rows;
+} retro_draw_item_t;
+
+/** True when `rows` rows from address `dest` run past the end of VRAM. */
+#define RETRO_VRAM_WRAPS(dest, rows, stride) \
+    ((uint16_t)((dest) + (uint16_t)(rows) * (stride)) < (uint16_t)(dest))
+
+/** Draw a list in Write Mode 0. Leaves all planes enabled. */
+void modex_draw_list(const retro_draw_item_t __far *items, uint16_t count);
+
+#ifdef __WATCOMC__
+#pragma aux modex_draw_list parm caller [] modify [ax bx cx dx si di es]
+#endif
 
 /**
- * Draw a compiled sprite.
- *
- * Sets up Map Mask for each plane and calls the generated code.
- * Must be called with ES = 0xA000.
- *
- * @param sprite        Compiled sprite to draw
- * @param dest_vram     Destination VRAM offset
- * @param screen_stride Screen stride in bytes
+ * One plane of a batch run. The sprite pointer of each descriptor is a
+ * retro_compiled_sprite_t, and the caller has selected the plane.
  */
-void retro_draw_compiled_sprite(
-    const compiled_sprite_t *sprite,
-    uint16_t dest_vram,
-    uint16_t screen_stride
-);
+void modex_batch_draw_compiled_one_plane(
+    const retro_batch_draw_ram_precise_desc_t __far *descriptors,
+    uint16_t count, uint16_t plane);
 
-/**
- * Draw compiled sprite for a single plane.
- *
- * Lower-level function - caller must set Map Mask.
- *
- * @param code          Pointer to generated code for this plane
- * @param dest_vram     Destination VRAM offset
- * @param screen_stride Screen stride in bytes
- */
-void retro_draw_compiled_sprite_plane(
-    const uint8_t __far *code,
-    uint16_t dest_vram,
-    uint16_t screen_stride
-);
+#ifdef __WATCOMC__
+#pragma aux modex_batch_draw_compiled_one_plane parm caller [] \
+    modify [ax bx cx dx si di es]
+#endif
 
 #ifdef __cplusplus
 }
