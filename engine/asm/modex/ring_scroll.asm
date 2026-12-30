@@ -231,6 +231,7 @@ _modex_ring_show:
     test al, 8
     jnz .leave_retrace
 
+    pushf                       ; the caller may keep interrupts off
     cli
     mov bx, [bp+6]
     mov dx, 0x3D4
@@ -240,7 +241,7 @@ _modex_ring_show:
     mov al, 0x0D
     mov ah, bl
     out dx, ax
-    sti
+    popf
 
     mov dx, 0x3DA
 .wait_retrace:
@@ -249,6 +250,7 @@ _modex_ring_show:
     jz .wait_retrace
 
     ; Reading 3DAh has reset the attribute flip-flop.
+    pushf
     cli
     in al, dx
     mov dx, 0x3C0
@@ -257,7 +259,7 @@ _modex_ring_show:
     mov al, [bp+8]
     add al, al                  ; 256-color modes pan in half pixels
     out dx, al
-    sti
+    popf
     pop bp
     retf
 

@@ -110,7 +110,14 @@ int retro_ring_add(retro_ring_t *ring,
 /** Draw the queued sprites and empty the queue. */
 void retro_ring_draw(retro_ring_t *ring);
 
-/** Show the hidden page. Returns at the start of the vertical retrace. */
+/**
+ * Show the hidden page. Returns at the start of the vertical retrace.
+ *
+ * The retrace signal is on for only two scan lines, 64 microseconds. A timer
+ * interrupt that plays music can last longer and hide it, and then the flip
+ * takes a whole frame more. To avoid that, let interrupts run until shortly
+ * before the retrace and call this with interrupts disabled. They stay off.
+ */
 void retro_ring_flip(retro_ring_t *ring);
 
 /* Write Mode 1 (latch copies) or 0, with all planes enabled. */

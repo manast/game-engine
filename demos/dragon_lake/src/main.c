@@ -39,6 +39,7 @@
 
 #define PIT_RATE      1193182UL
 #define FRAME_CLOCKS  17025U        /* PIT clocks in one 70 Hz frame */
+#define QUIET_CLOCKS  3000U         /* no interrupts before the retrace */
 
 extern const uint8_t __far art_sky0[];
 extern const uint8_t __far art_sky1[];
@@ -1132,7 +1133,12 @@ static void run(void)
 
         if (g_colors_left) palette_blend();
         govern(clock_read() - last);
+        /* The music interrupt could hide the short retrace signal, so it has
+         * to wait for the last moments of the frame. */
+        while (clock_read() - last < FRAME_CLOCKS - QUIET_CLOCKS) {}
+        _disable();
         retro_ring_flip(&g_ring);
+        _enable();
         now = clock_read();
         if (g_colors_left) {
             retro_modex_palette_set_range(g_chunk * CHUNK, CHUNK,
