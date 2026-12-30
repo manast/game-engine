@@ -7,6 +7,7 @@
  */
 
 #include <conio.h>
+#include <dos.h>
 #include <stdio.h>
 #include <stdint.h>
 
@@ -17,6 +18,8 @@
 
 #define PIT_CHANNEL_0 0x40
 #define PIT_COMMAND   0x43
+#define PIT_MODE_2    0x34
+#define PIT_MODE_3    0x36
 #define SCREEN_STRIDE 256
 #define MAX_SPRITES   16
 #define SAMPLES       64
@@ -50,6 +53,19 @@ static uint16_t read_pit(void)
     count = inp(PIT_CHANNEL_0);
     count |= (uint16_t)inp(PIT_CHANNEL_0) << 8;
     return count;
+}
+
+/*
+ * Mode 2 counts down by one, so a reading is one 0.838 us tick. The BIOS
+ * leaves many machines in mode 3, which counts down by two.
+ */
+static void set_timer_mode(uint8_t command)
+{
+    _disable();
+    outp(PIT_COMMAND, command);
+    outp(PIT_CHANNEL_0, 0);
+    outp(PIT_CHANNEL_0, 0);
+    _enable();
 }
 
 static uint16_t elapsed_ticks(uint16_t start, uint16_t end)
@@ -223,6 +239,82 @@ static int validate_opaque_ram_draw(int *color0_valid)
                 (uint8_t)index, g_clip_top[index], rows, 0)) return 0;
     }
     return 1;
+}
+
+static uint8_t read_vram_pixel(uint16_t dest, uint16_t x)
+{
+    uint8_t pixel;
+
+    modex_set_plane_read_write((uint8_t)(x & 3));
+    pixel = g_vram[dest + (x >> 2)];
+    modex_restore_all_planes();
+    return pixel;
+}
+
+/* Two sprites at one position, one opaque and one masked: the sprite added
+ * last must be in front, whichever kind it is. */
+static int validate_add_order(void)
+{
+    static uint8_t __far masked[256];
+    static uint8_t __far opaque[256];
+    retro_sprite_batch_t batch;
+    retro_sprite_batch_entry_t unused_vram_entry;
+    uint16_t dest = opaque_test_dest(OPAQUE_VRAM_ROW, 0);
+    uint16_t i;
+    uint8_t masked_last;
+
+    for (i = 0; i < 256; i++) {
+        masked[i] = 0x11;
+        opaque[i] = 0x22;
+    }
+    masked[0] = 0;
+
+    for (masked_last = 0; masked_last < 2; masked_last++) {
+        retro_sprite_batch_init(&batch, &unused_vram_entry,
+                                1, SCREEN_STRIDE, 5);
+        retro_sprite_batch_init_ram(&batch, g_opaque_ram_entries, 2);
+        for (i = 0; i < 2; i++) {
+            uint8_t is_masked = (uint8_t)(i == masked_last);
+            if (!retro_sprite_batch_add_ram(
+                    &batch, 0, dest, g_backgrounds[i],
+                    is_masked ? masked : opaque, 0,
+                    is_masked ? BATCH_DRAW : BATCH_DRAW | BATCH_OPAQUE)) {
+                return 0;
+            }
+        }
+        retro_sprite_batch_execute_draw(&batch);
+        if (read_vram_pixel(dest, 0) != 0x22) return 0;
+        if (read_vram_pixel(dest, 5) != (masked_last ? 0x11 : 0x22)) return 0;
+    }
+    return 1;
+}
+
+/* An oversized buffer must report "full" at the limit, not drop sprites. */
+static int validate_capacity_limit(void)
+{
+    static retro_sprite_batch_entry_ram_t __far
+        entries[RETRO_SPRITE_BATCH_MAX + 4];
+    retro_sprite_batch_t batch;
+    retro_sprite_batch_entry_t unused_vram_entry;
+    uint16_t dest = opaque_test_dest(OPAQUE_VRAM_ROW, 0);
+    uint16_t added = 0;
+    uint16_t i;
+
+    retro_sprite_batch_init(&batch, &unused_vram_entry,
+                            1, SCREEN_STRIDE, 5);
+    retro_sprite_batch_init_ram(&batch, entries,
+                                RETRO_SPRITE_BATCH_MAX + 4);
+    fill_test_span(dest);
+    for (i = 0; i < RETRO_SPRITE_BATCH_MAX + 4; i++) {
+        /* Only the last accepted sprite is drawn over the test span. */
+        uint16_t target = i == RETRO_SPRITE_BATCH_MAX - 1 ? dest : 0xE000;
+        added += retro_sprite_batch_add_ram(
+            &batch, 0, target, g_backgrounds[0],
+            (uint8_t __far *)g_opaque_sprite, 0, BATCH_DRAW | BATCH_OPAQUE);
+    }
+    retro_sprite_batch_execute_draw(&batch);
+    return added == RETRO_SPRITE_BATCH_MAX &&
+           verify_test_span(dest, 0, 0, 16, 0);
 }
 
 static void setup_descriptors(uint16_t count, uint8_t mixed_offsets)
@@ -456,13 +548,6 @@ static void draw_monolithic(uint16_t count)
         count, SCREEN_STRIDE, 16);
 }
 
-static void draw_complete(uint16_t count)
-{
-    restore_backgrounds(count);
-    save_backgrounds(count);
-    draw_split(count);
-}
-
 static uint32_t measure(void (*draw)(uint16_t), uint16_t count)
 {
     uint32_t total = 0;
@@ -499,14 +584,17 @@ static void report_case(FILE *log, uint16_t count, uint8_t mixed_offsets)
     set_background_widths(count, 1);
     restore_forced_ticks = measure(restore_backgrounds, count);
     save_forced_ticks = measure(save_backgrounds, count);
-    complete_forced_ticks = measure(draw_complete, count);
 
     set_background_widths(count, 0);
     restore_ticks = measure(restore_backgrounds, count);
     save_ticks = measure(save_backgrounds, count);
     split_ticks = measure(draw_split, count);
     monolithic_ticks = measure(draw_monolithic, count);
-    complete_ticks = measure(draw_complete, count);
+    /* Add the phases instead of timing them together: a full frame of 16
+     * sprites can outlast the 16-bit timer. */
+    complete_ticks = restore_ticks + save_ticks + split_ticks;
+    complete_forced_ticks =
+        restore_forced_ticks + save_forced_ticks + split_ticks;
     restore_vram_ticks = measure(restore_backgrounds_vram, count);
     save_vram_ticks = measure(save_backgrounds_vram, count);
     gain = complete_forced_ticks > complete_ticks
@@ -546,6 +634,8 @@ int main(void)
     int opaque_vram_valid;
     int opaque_ram_valid;
     int color0_ram_valid = 0;
+    int order_valid;
+    int capacity_valid;
 
     build_sparse_sprite();
     build_opaque_test_sprite();
@@ -561,6 +651,8 @@ int main(void)
     retro_sprite_linear_to_plane_major(
         (uint8_t __far *)g_opaque_sprite, 256);
     opaque_ram_valid = validate_opaque_ram_draw(&color0_ram_valid);
+    order_valid = validate_add_order();
+    capacity_valid = validate_capacity_limit();
 
     log = fopen("BATCH.LOG", "w");
     if (!log) {
@@ -581,21 +673,27 @@ int main(void)
         opaque_vram_valid ? "PASS" : "FAIL",
         opaque_ram_valid ? "PASS" : "FAIL",
         color0_ram_valid ? "PASS" : "FAIL");
+    fprintf(log, "Batch validation: add-order=%s capacity=%s\n\n",
+        order_valid ? "PASS" : "FAIL",
+        capacity_valid ? "PASS" : "FAIL");
     if (!aligned_valid || !precise_valid ||
         !vram_aligned_valid || !vram_precise_valid) {
         fclose(log);
         retro_modex_shutdown();
         return 3;
     }
-    if (!opaque_vram_valid || !opaque_ram_valid || !color0_ram_valid) {
+    if (!opaque_vram_valid || !opaque_ram_valid || !color0_ram_valid ||
+        !order_valid || !capacity_valid) {
         fclose(log);
         retro_modex_shutdown();
         return 4;
     }
+    set_timer_mode(PIT_MODE_2);
     report_case(log, 4, 0);
     report_case(log, 4, 1);
     report_case(log, 16, 0);
     report_case(log, 16, 1);
+    set_timer_mode(PIT_MODE_3);
 
     fclose(log);
     retro_modex_shutdown();
