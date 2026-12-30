@@ -7,11 +7,11 @@
 
 /*
  * Mode X pel pan hardware transform.
- * Converts logical pixel offset (0-3) to the VGA AC register value.
- * Currently identity (0-3). Change to (x << 1) if VGA hardware requires
- * doubled values (0,2,4,6) — this is the SINGLE place to change.
+ * 256-color modes shift two pel clocks per pixel, so offsets 0-3 are register
+ * values 0, 2, 4 and 6. Writing 0-3 directly moves the picture only every
+ * second pixel.
  */
-#define MODEX_PEL_PAN_HW(x)  ((uint8_t)((x) & 0x03))
+#define MODEX_PEL_PAN_HW(x)  ((uint8_t)(((x) & 0x03) << 1))
 
 static void retro_vga_internal_prepare_linear_write(void)
 {
