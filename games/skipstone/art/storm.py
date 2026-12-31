@@ -170,6 +170,74 @@ def eel_tail():
     for x in(8,12,16): c.line(x,5,x+1,15,'teal',1,m)
     for s in(-1,1): p=[(13,10+s*1.5),(19,10+s*8.6),(25,10+s*9),(21,10+s*4),(20,10)]; w=c.polym(p); c.shade(w,'glass',4.6-(c.X-13)*.2-(s>0)); c.line(*p[0],*p[1],'gold',8 if s<0 else 5); c.line(*p[1],*p[2],'gold',7 if s<0 else 4); c.line(17,10+s*2,23,10+s*7,'gold',5,w)
     c.outline(lit=5,dark=1,skip=('glass',)); return c.p
+def galleon(i):
+    """The bow of a ghost ship. 0 with its gun ports shut, 1 with a glow in them, 2 firing. Only the head at the bow and the ports change."""
+    from functools import partial
+    st=partial(steps,zone=4); c=Canvas(134,108); X,Y=c.X+.5,c.Y+.5
+    sheer=lambda x:np.interp(x,[28,40,56,80,104,130],[44,48,51.6,54,54,52])                     # the edge of the deck
+    def pole(p,r,hi=6): limb(c,p,r,'gold',[(.3,hi),(.6,hi-2),(1,1)],1)
+    def rope(x0,y0,x1,y1,v=4): c.line(x0,y0,x1,y1,'steel',v)
+    # rigging behind, mast, yard
+    for x in(92,99,106): rope(x,52,75,8,3)
+    for y,a,b in((44,89,103),(36,86,99),(28,83,93),(20,80,87)): rope(a,y,b,y,2)
+    pole([(74,54),(74,2)],[2.8,1.8]); c.poly([(74,0),(74,6),(60,5),(66,3),(58,1)],'crimson',7); c.line(60,1,73,0,'crimson',9); c.line(62,5,73,5,'crimson',4)
+    # bowsprit with its ropes
+    rope(5,20,73,7,4); rope(20,28,73,12,3); pole([(44,45),(3,20)],[2.8,1.2]); 
+    for x,y in((14,26.6),(28,35)): c.put(c.ellm(x,y,1.6,2.8,-.6),'ivory',7)
+    # sail: bone cloth full of wind, torn below
+    top=lambda x:np.interp(x,[44,52,72,98],[17,15,14,15]); rag=[(44,40),(47,46),(50,42),(54,49),(58,43),(62,47),(67,42),(71,48),(76,41),(81,46),(86,39),(90,43),(95,36),(98,38)]
+    lf=np.interp(Y,[14,24,34,46],[48,42,41,45]); rt=np.interp(Y,[14,26,40],[99,95,97]); m=(X>lf)&(X<rt)&(Y>top(X))&(Y<np.interp(X,*zip(*rag)))
+    for q in((88,31,2.6,4),(51,33,1.8,3),(82,38,2,2.4)): m&=~c.ellm(*q)
+    u=(X-lf)/(rt-lf); fold=np.sin(u*15+Y*.06)*.8; c.shade(m,'ivory',9.6-u*4.6+fold-np.clip((Y-34)/14,0,1)*2-np.clip((18-Y)/4,0,1)*1.5)
+    e=m&~np.roll(m,-1,0); c.put(e,'ivory',3)
+    # the mark on it: an eye in a storm
+    q=np.hypot((X-67)/12,(Y-29)/6.6); eye=(np.abs(Y-29)<7.4*(1-((X-67)/13)**2)); c.put(eye&m&(np.abs(X-67)<13)&(np.abs(Y-29)>7.4*(1-((X-67)/13)**2)-1.9),'crimson',np.where(X<67,6,5)); c.put(c.ellm(67,29,3.9,4.3)&m,'crimson',5); c.put(c.ellm(67,29,1.3,3)&m,'crimson',1)
+    for a,b in(((58,20),(55,17)),((67,19),(67,16)),((76,20),(79,17))): c.line(*a,*b,'crimson',5,m); c.line(a[0]+1,a[1],b[0]+1,b[1],'crimson',5,m)
+    pole([(45,14),(102,13)],[2,1.7],7)
+    for x in range(50,100,8): c.line(x,12,x,15,'ivory',5)
+    # hull: planks that follow the edge of the deck
+    stem=np.interp(Y,[44,54,64,76,88,96],[28,32,38,47,59,72]); torn=[(130,50),(126,56),(130,60),(122,65),(127,71),(119,76),(124,82),(115,88),(118,94),(108,97)]
+    end=np.interp(Y,[p[1] for p in torn],[p[0] for p in torn]); low=np.interp(X,[56,70,90,112],[90,96,98,96]); s=sheer(X); m=(X>stem)&(X<end)&(Y>s)&(Y<low); d=(Y-s)*np.interp(X,[28,60,130],[.86,1,1]); f=np.clip((Y-s)/(low-s),0,1)
+    c.shade(m,'gold',5.4-f*3.4-np.clip((X-44)/86,0,1)*1.5+np.clip((46-X)/14,0,1)*1.2); H=m.copy()
+    k=np.floor(d/5.2); seam=m&(np.floor((d+1)/5.2)!=k); c.put(seam,'gold',np.where(f<.5,1,0)); hi=m&(np.floor((d-1)/5.2)!=k)&~seam; c.put(hi&((X*7+k*31)%40<26),'gold',np.where(X<70,6,5)-np.rint(f*3))
+    for r in range(9):
+        for x in range(36+(r*17)%23,128,26): j=m&(k==r)&(c.X==x); c.put(j,'gold',0)
+    for a,b in((0,3.4),(15.6,18.6)):                                                            # wales of brass
+        w=m&(d>=a)&(d<b); c.put(w,'gold',np.where(d<a+1.2,9,np.where(d<a+2.3,6,3))-np.clip((X-60)/50,0,1)*2)
+    for x in range(36,126,7): y=int(sheer(x)+17); c.dot(x,y,'gold',2) if H[y,x] else 0
+    g=H&~np.roll(H,1,1)&(X<76); g|=np.roll(g,1,1)&H; c.put(g,'gold',np.where(X-stem<1.2,8,6)-np.clip((Y-66)/16,0,3))      # stem post
+    # a hole where the ribs show, lit by the ghosts inside
+    h=c.polym([(82,80),(88,77),(95,79),(103,77),(108,83),(104,90),(96,92),(90,89),(84,90)])&H; c.put(h,'steel',0); c.shade(h,'glass',3.7-np.hypot(X-95,Y-87)*.32)
+    for x in(87,94,101): c.path([(x,76),(x-1,84),(x+1,92)],'ivory',7,h); c.path([(x+1,76),(x,84),(x+2,92)],'ivory',4,h)
+    # weed and barnacles
+    barnacles(c,[(52,78),(56,82),(61,80),(66,88),(71,84),(76,91),(69,92),(112,84),(80,95),(60,87)]); 
+    for x,y,n in((64,72,6),(75,73,8),(112,72,7),(49,68,5)): c.line(x,y,x-1,y+n,'teal',4); c.line(x+1,y,x+1,y+n-3,'teal',6)
+    # rail
+    for x in range(34,130,6): y=int(sheer(x)); c.line(x,y-6,x,y,'gold',6 if x<80 else 4); c.line(x+1,y-6,x+1,y,'gold',2)
+    r=(X>30)&(X<130)&(np.abs(Y-sheer(X)+7)<1.5); c.put(r,'gold',np.where(Y<sheer(X)-7,8,4)-np.clip((X-60)/40,0,1)*1.6)
+    for x in(48,49,66,67,84): r[:,x]&=False
+    # lantern on the rail
+    c.line(118,34,118,46,'gold',4); c.line(119,34,119,46,'gold',1); c.poly([(113,28),(118.5,24),(124,28)],'gold',7); ball(c,118.5,31.5,4.4,4.2,'fire2',[(.3,15),(.55,13),(.8,10),(1,8)]); c.line(114,36,122,36,'gold',5); c.line(116,28,116,35,'gold',3); c.line(121,28,121,35,'gold',2)
+    # gun ports
+    for n,(x,y) in enumerate(((57,63),(75,65),(91,66),(107,65))):
+        p=(X>x)&(X<x+10)&(Y>y)&(Y<y+9); b=(X>x-1)&(X<x+11)&(Y>y-1)&(Y<y+10); c.put(b,'gold',np.where((Y<y)|(X<x),7,2))
+        if i==0:
+            c.put(p,'crimson',st(np.clip((Y-y+(X-x)*.3)/12,0,1),[(.3,7),(.6,5),(1,3)])); c.line(x+2,y,x+2,y+8,'gold',4,p); c.line(x+7,y,x+7,y+8,'gold',3,p); c.dot(x+4,y+4,'gold',8); c.dot(x+5,y+5,'gold',4)
+        else:
+            c.put(p,'steel',0); z=np.hypot(X-x-5,(Y-y-5)*1.1); c.shade(p,'fire2',(9.5 if i==1 else 14)-z*1.5); q=c.ellm(x+4.4,y+5,3.4,3.4); c.put(q,'steel',st((X-x-1+Y-y-1)/12,[(.3,7),(.55,5),(.8,3),(1,2)])); q=c.ellm(x+3.8,y+5.2,1.9,1.9); c.put(q,'fire2',4 if i==1 else 15)
+            if i==2: 
+                q=c.ellm(x+1,y+6,5.4,4.4); c.put(q,'fire2',st(np.hypot((X-x-1)/5.4,(Y-y-6)/4.4),[(.4,15),(.62,13),(.82,11),(1,8)])); c.poly([(x-7,y+7),(x,y+3.4),(x,y+9.6)],'fire2',13)
+    # the head at the bow: a horned skull that looks ahead
+    hx,hy=26,52; o=(0,2,5)[i]
+    c.poly([(hx+4,hy-4),(hx+14,hy-3),(hx+16,hy+12),(hx+9,hy+10)],'gold',3); limb(c,[(hx+4,hy-5),(hx+12,hy-9),(hx+16,hy-3),(hx+12,hy+2)],[2.6,2.4,2,.9],'gold',BRASS,1)
+    m=c.poly([(hx-10,hy+5+o),(hx+1,hy+6+o),(hx+7,hy+2),(hx+7,hy+7+o*.6),(hx,hy+11+o),(hx-9,hy+9.4+o)],'ivory',6); c.shade(m,'ivory',8.4-(Y-hy-4-o)*.9)
+    if i: c.poly([(hx-10,hy+3),(hx+5,hy+3),(hx+4,hy+6+o),(hx-9,hy+5+o)],'fire2',9 if i==1 else 15)
+    m=c.polym([(hx-13,hy+3),(hx-11,hy-1),(hx-7,hy-3),(hx-5,hy-9),(hx+1,hy-11),(hx+7,hy-8),(hx+9,hy-1),(hx+6,hy+3),(hx,hy+4),(hx-11,hy+5)]); c.put(m,'ivory',st(np.hypot(X-hx+3,Y-hy+9)/20,[(.2,11),(.42,9),(.68,7),(1,5)]))
+    e=c.polym([(hx-6,hy-4),(hx+3,hy-7),(hx+4,hy-1.6),(hx-1,hy+.4),(hx-5,hy-1)]); c.put(e,'steel',0); c.put(c.ellm(hx-1.4,hy-2.8,2,1.6)&e,'fire2',(9,13,15)[i]); c.path([(hx-7,hy-5),(hx+3,hy-8)],'ivory',11); c.path([(hx-6,hy-4),(hx+3,hy-7)],'ivory',2)
+    c.put(c.ellm(hx-9.6,hy+.6,1.6,1.1)&m,'ivory',0); c.path([(hx+4,hy),(hx+2,hy+2),(hx-3,hy+2)],'ivory',4); c.path([(hx+5,hy-6),(hx+7,hy-4)],'ivory',3)
+    for x in(-11,-8,-5,-2,1): c.line(hx+x,hy+4,hx+x,hy+6-(x>-2),'ivory',11); c.dot(hx+x+1,hy+4,'ivory',1)
+    c.outline(lit=4,dark=1,skip=('ivory','fire2','steel','glass')); return c.p
 SPRITES=[('PETREL',[lambda i=i:petrel(i) for i in range(3)],None),('RAY',[lambda i=i:ray(i) for i in range(3)],None),('BUOY',[lambda i=i:buoy(i) for i in range(3)],(17,34)),('SQUALL',[lambda i=i:squall(i) for i in range(3)],None),
  ('HARPOONER',[lambda i=i:harpooner(i) for i in range(4)],(21,33)),('ANCHOR',[lambda i=i:anchor(i) for i in range(4)],(22,40)),
  ('EEL_HEAD',[lambda i=i:eel_head(i) for i in range(6)],(27,23)),('EEL_BODY',[lambda i=i:eel_body(i) for i in range(3)],None),('EEL_TAIL',[eel_tail],(10,10))]
+GALLEON=(galleon,48)        # as in BOSSES of make_art.py: the picture of a pose, and the column between the front and the back
