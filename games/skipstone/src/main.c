@@ -150,10 +150,14 @@ static int load_sprites(const char *program)
             got != art_sheet_bytes[sheet]) return 0;
         for (; i < ART_SPRITE_COUNT && art_sprites[i].sheet == sheet; i++) {
             const art_sprite_t *art = &art_sprites[i];
-            retro_compiled_sprite_t __far *sprite = retro_sprite_pool_compile(
+            retro_compiled_sprite_t __far *sprite;
+            /* Near the end of the memory only a smaller block may fit. */
+            while (!(sprite = retro_sprite_pool_compile(
                 &g_pool, g_lake + art->offset, art->width, art->height,
-                RETRO_RING_STRIDE);
-            if (!sprite) return 0;
+                RETRO_RING_STRIDE))) {
+                if (g_pool.block_size <= 0x1000) return 0;
+                g_pool.block_size >>= 1;
+            }
             sprite->pixels = 0;
             g_sprites[i] = sprite;
         }
@@ -191,6 +195,18 @@ void cover(uint16_t id, int16_t x, int16_t y)
     if (art->shape && x >= 0 && x + art->width <= 320) {
         retro_ring_cover(&g_ring, art_shapes + art->shape, x,
                          y - art->origin_y);
+    }
+}
+
+/* The same for all parts of a boss together: 0 is the crab, 1 the angler. */
+void cover_boss(uint8_t boss, int16_t x, int16_t y)
+{
+    const art_cover_t *whole = &art_covers[boss];
+
+    x -= whole->origin_x;
+    if (x >= 0 && x + whole->width <= 320) {
+        retro_ring_cover(&g_ring, art_shapes + whole->shape, x,
+                         y - whole->origin_y);
     }
 }
 

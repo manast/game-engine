@@ -5,9 +5,9 @@ around the long axis, so every bank angle is a drawing of its own.
 """
 from pixels import *
 W,H,CX,CY=66,40,0,20
-BANKS=(-45,-24,22,38,54)        # degrees: climbing shows the belly, diving shows the back
-LEAD=[(38,4),(30,9),(9,25),(3,25.6)]                                      # leading edge (x,z)
-FEATHERS=[(3,25.6),(4.5,21),(14,18.6),(4,18.2),(6,13.4),(14,11.4),(13,4)]                     # tips and notches
+BANKS=(-43,-24,22,38,52)        # degrees: climbing shows the belly, diving shows the back
+LEAD=[(38,4),(30,9),(9,23.6),(3,24)]                                      # leading edge (x,z)
+FEATHERS=[(3,24),(4.5,20),(14,17.8),(4,17.4),(6,13),(14,11.2),(13,4)]                     # tips and notches
 def ship(t):
     c=Canvas(W,H); a=np.radians(t); co,si=np.cos(a),np.sin(a); top=t>0
     P=lambda x,y,z:(x,CY-(y*co-z*si)); Q=lambda pts:[P(*p) for p in pts]
@@ -17,8 +17,8 @@ def ship(t):
         if top: v=np.where(k<4,6,np.where(z>18.5,6,np.where((z<8)|(k>17),4,5))); c.put(m,'teal',v-dim)
         else: c.put(m,'teal',np.where(k<5,4,np.where((z<9)|(k>17),2,3))-dim*.6)
         # Tips of the feathers, then the gap between them
-        q=np.where(z>=18.4,12,np.where(z>=11.4,11.5,0)); tip=m&(x<q); c.put(tip,'crimson',(8 if top else 6)-dim*1.4); bar=m&~tip&(x<q+2.6)&(q>0); c.put(bar,'ivory',(10 if top else 6)-dim*1.6)
-        p,r=P(15,-.5,18.5*s),P(26.5,-.5,11.8*s); c.line(*p,*r,'teal',(2 if top else 0)-dim*.5,m&~bar)
+        q=np.where(z>=17.6,12,np.where(z>=11.4,11.5,0)); tip=m&(x<q); c.put(tip,'crimson',(8 if top else 6)-dim*1.4); bar=m&~tip&(x<q+2.6)&(q>0); c.put(bar,'ivory',(10 if top else 6)-dim*1.6)
+        p,r=P(15,-.5,17.7*s),P(26.5,-.5,11.8*s); c.line(*p,*r,'teal',(2 if top else 0)-dim*.5,m&~bar)
         if top and not far: p,r=P(16,-.5,12.5*s),P(27,-.5,8.5*s); c.line(*p,*r,'teal',7,m&~bar)
         e=at(LEAD); u=-1 if s*si>0 else 1
         c.path([(x,y+u) for x,y in e],'gold',(8 if top else 5)-dim); c.path(e,'gold',(4 if top else 3)-dim)
@@ -73,8 +73,8 @@ def pod(i):
     """An escort: a blue eye in a gold shell, whose wing blades turn."""
     c=Canvas(20,20); a=i*np.pi/8
     for k in range(4):
-        b=a+k*np.pi/2; u,v=np.cos(b),np.sin(b); q=[(10+u*5-v*3,10+v*5+u*3),(10+u*9.6+v*1.5,10+v*9.6-u*1.5),(10+u*5+v*3,10+v*5-u*3)]; c.poly(q,'teal',7 if v<.3 else 4); c.line(q[0][0],q[0][1],q[1][0],q[1][1],'gold',8 if v<.3 else 4)
-    ball(c,10,10,6.6,6.6,'gold',[(.25,9),(.5,7),(.75,5),(1,3)]); m=c.ellm(10,10,4.6,4.6); c.put(m,'glass',0); ball(c,10,10,3.8,3.8,'glass',[(.28,5),(.5,4),(.75,3),(1,2)]); c.outline(lit=5,dark=1); return c.p
+        b=a+k*np.pi/2; u,v=np.cos(b),np.sin(b); q=[(10+u*5-v*3,10+v*5+u*3),(10+u*9+v*1.5,10+v*9-u*1.5),(10+u*5+v*3,10+v*5-u*3)]; c.poly(q,'teal',7 if v<.3 else 4); c.line(q[0][0],q[0][1],q[1][0],q[1][1],'gold',8 if v<.3 else 4)
+    ball(c,10,10,6,6,'gold',[(.25,9),(.5,7),(.75,5),(1,3)]); m=c.ellm(10,10,4.2,4.2); c.put(m,'glass',0); ball(c,10,10,3.4,3.4,'glass',[(.28,5),(.5,4),(.75,3),(1,2)]); c.outline(lit=5,dark=1); return c.p
 def life():
     """The ship for the status line."""
     return stamp(["...h............","..hcc...........","..icttt.ggg.....",".otttttgGgbg....","oOiiiiiibbbiyy..","oOriiiiiiiiiYYYy",".ootrrrrrrrr....","..iccttt........","..YYy..........."],

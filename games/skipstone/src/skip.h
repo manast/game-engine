@@ -21,6 +21,7 @@ extern uint16_t g_time;             /* frames, for animation */
 void put(uint16_t sprite, int16_t x, int16_t y);
 int16_t left_edge(uint16_t sprite);  /* from its x to its first column */
 void cover(uint16_t sprite, int16_t x, int16_t y);
+void cover_boss(uint8_t boss, int16_t x, int16_t y);
 void clip_rows(int16_t top, int16_t bottom);
 void set_time_of_day(uint8_t palette);
 

@@ -62,7 +62,7 @@ def make(t):
     if n=='sky': return S.chunk(i)
     if n in('CRAB','ANGLER'): return BOSSES[n][0](i,i)
     f=dict((a,b) for a,b,_ in L)[n]; r=f() if i<0 else f[i](); ix=lambda o:index(o) if o.ndim==3 else o; return [ix(o) for o in r] if i<0 else ix(r)
-SP=[]; ENDS=[]
+SP=[]; ENDS=[]; WHOLE=[]
 def add(name,p,ox=None,oy=None,box=None):
     """Cuts the empty border off, or keeps what is in the mask `box`, which the poses of one part share."""
     h,w=p.shape; ox=w//2 if ox is None else ox; oy=h//2 if oy is None else oy
@@ -109,6 +109,8 @@ if __name__=='__main__':
             for i in range(3): q=np.zeros_like(body); q[y0:y1,x0:x1]=P[i][y0:y1,x0:x1]; poses.append(q)
             for i,q in enumerate(poses): add(None if i else n+part,q,box=sum((q>0).astype(int) for q in poses))
         ENDS.append((n+'_END',len(SP)))
+        # All parts together hide more cells than each one by itself, so there is a shape for the whole boss too.
+        any_=sum((p>0).astype(int) for p in P); y=np.nonzero(any_.any(1))[0]; x=np.nonzero(any_.any(0))[0]; WHOLE.append(([p[y[0]:y[-1]+1,x[0]:x[-1]+1] for p in P],any_.shape[1]//2-x[0],any_.shape[0]//2-y[0]))
     D=OUT+'/data/'; [os.remove(f) for f in glob.glob(D+'*.bin')]; w=lambda n,b:open(D+n+'.bin','wb').write(b)
     planar=lambda row,ex:b''.join(np.concatenate([row,np.tile(row,3)])[p::4][:len(row)//4+ex].tobytes() for p in range(4))
     # Chunks of the same place share every row that is equal, mostly the sky above the ruins.
@@ -122,6 +124,8 @@ if __name__=='__main__':
         for k in range(first,end,poses):
             words,saved=shape([SP[k+i][1] for i in range(poses)])
             if saved>=4: of[k:k+poses]=[len(shapes)]*poses; shapes+=words
+    covers=[]
+    for P,ox,oy in WHOLE: covers.append((len(shapes),ox,oy,P[0].shape[1])); shapes+=shape(P)[0]
     for k,(n,p,ox,oy) in enumerate(SP):
         b=b''.join(r[q::4].tobytes() for r in p for q in range(4))
         if len(seg[-1])+len(b)>40000: seg.append(b'')
@@ -134,6 +138,7 @@ if __name__=='__main__':
     h+=''.join(f'#define SPR_{n} {k}\n' for n,k in names+ENDS)+f'static const int8_t art_sine[256] = {{{li(int(round(127*np.sin(i*np.pi/128))) for i in range(256))}}};\n#ifdef ART_TABLES\n'
     h+=''.join(f'extern const uint8_t __far {e}[];\n' for e in ex)+f'static const uint8_t __far * const art_skies[] = {{{li(ex[:nsky])}}};\nstatic const uint16_t art_sheet_bytes[ART_SHEETS] = {{{li(map(len,seg))}}};\n'
     h+='typedef struct { uint8_t sheet; uint16_t offset; uint8_t width, height; int8_t origin_x, origin_y; uint16_t shape; } art_sprite_t;\nstatic const art_sprite_t art_sprites[ART_SPRITE_COUNT] = {\n'+''.join('  {%d,%d,%d,%d,%d,%d,%d},\n'%t for t in tab)+'};\n'
+    h+='typedef struct { uint16_t shape; uint8_t origin_x, origin_y, width; } art_cover_t;\n/* the whole crab and the whole angler */\nstatic const art_cover_t art_covers[] = {'+','.join('{%d,%d,%d,%d}'%c for c in covers)+'};\n'
     h+='static const uint16_t __far art_shapes[] = {%s};\n'%li(shapes); h+='static const uint16_t __far art_sky_rows[ART_CHUNKS][ART_SKY_ROWS] = {\n'+''.join('  {%s},\n'%li(r) for r in rows)+'};\n'
     h+=f'static const uint8_t art_mirror_rows[ART_WATER_ROWS] = {{{li(mirror)}}};\nstatic const uint16_t art_ground_rows[ART_GROUND_ROWS] = {{{li(len(r) for r in G)}}};\n#endif\n#endif\n'
     open(OUT+'/src/art.h','w').write(h)

@@ -912,7 +912,12 @@ static void draw_boss(const foe_t *f, draw_t draw)
 
 void game_cover(void)
 {
-    if (g_boss) draw_boss(g_boss, cover);
+    if (!g_boss) return;
+    if (g_boss->vx) {
+        draw_boss(g_boss, cover);           /* not all parts are there yet */
+    } else {
+        cover_boss(g_boss->kind == K_ANGLER, g_boss->x >> 4, g_boss->y >> 4);
+    }
 }
 
 static void draw_foe(const foe_t *f, uint8_t i)
