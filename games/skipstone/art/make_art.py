@@ -9,6 +9,7 @@ from PIL import Image
 import scenery as S
 from fx import *
 import ship, foes, ground, bosses, sparks
+from letters import SMALL, SMALL_WIDTHS, small, logo, key
 OUT=sys.argv[1]; RM=S.RM; RGB=S.palette(0).astype(int)*255//63
 def index(o):
     h,w=o.shape[:2]; r=np.zeros((h,w),np.uint8); m=o[...,3]>0; f=RM['ivory'][0]
@@ -32,10 +33,16 @@ def rgba(p):
     o=np.zeros(p.shape+(4,),np.uint8); o[...,:3]=RGB[p]; o[...,3]=(p>0)*255; return o
 # Texts are put together from letters: whole pictures took 20 KB more.
 TITLES=('STAGE 1','WARNING','STAGE CLEAR','GAME OVER'); NAMES=('SKIP SHOT','FAN SHOT','LANCE','HOMING','SHIELD','POD','POWER UP')
-letters=lambda T:sorted(set(''.join(T))-{' '}); BIG,SMALL=letters(TITLES),letters(NAMES)
+letters=lambda T:sorted(set(''.join(T))-{' '}); BIG=letters(TITLES)
 def layout(text,first,L,size,serif=True):
     """The sprite and the place of each letter, from the middle of the text on."""
     f=font(size,serif); mid=f.getlength(text)/2; return [(f'SPR_{first} + {L.index(c)}',round(f.getlength(text[:i])+f.getbbox(c)[0]-mid)-2) for i,c in enumerate(text) if c!=' ']
+def layout_small(text,space=4):
+    x=0; out=[]
+    for c in text:
+        if c!=' ': k=SMALL.index(c); out.append((f'SPR_SMALL + {k}',x))
+        x+=space if c==' ' else SMALL_WIDTHS[k]
+    return [(n,p-x//2) for n,p in out]
 # (name, pictures, origin). Origin None is the centre.
 L=[('HERO',[lambda t=t:ship.ship(t) for t in ship.BANKS],(23,15)),('HERO_MIRROR',[lambda:reflect(rgba(ship.ship(ship.BANKS[2])),.8)],None),
  ('GUN',[lambda i=i:ship.gun(i) for i in range(3)],(0,2)),('FLAME',[lambda i=i:ship.flame(i) for i in range(6)],(14,3)),('FLASH',[lambda i=i:ship.muzzle(i) for i in(0,1)],(2,4)),
@@ -48,7 +55,8 @@ L=[('HERO',[lambda t=t:ship.ship(t) for t in ship.BANKS],(23,15)),('HERO_MIRROR'
  ('BURST',[lambda i=i:burst(i) for i in range(6)],None),('BUBBLE',[lambda i=i:bubble(i) for i in range(4)],None),('POD',[lambda i=i:ship.pod(i) for i in range(4)],None),
  ('SPLASH',[lambda i=i:splash(i) for i in range(4)],(None,21)),('BOOM',lambda:sparks.boom(40),None),('POP',lambda:sparks.boom(26,7,4),None),
  ('DIGIT',[lambda c=c:digit(FONT[c]) for c in '0123456789'],(0,0)),('LIFE',[ship.life],None),('BAR',[lambda n=n:np.hstack([segment(1)]*n) for n in(8,4,2,1)],(0,0)),('BAR_DARK',[lambda n=n:np.hstack([segment(0)]*n) for n in(8,4,2,1)],(0,0)),('FRONT',[lambda i=i:front(i) for i in range(4)],None),
- ('BIG',[lambda c=c:letter(c,15) for c in BIG],(0,None)),('SMALL',[lambda c=c:letter(c,8,'gold',False) for c in SMALL],(0,None))]
+ ('BIG',[lambda c=c:letter(c,15) for c in BIG],(0,None)),('SMALL',[lambda c=c:small(c) for c in SMALL],(0,None)),
+ ('LOGO',[logo],None),('KEYS',[lambda i=i:key(i) for i in range(3)],None)]
 BOSSES=dict(CRAB=(bosses.crab,46),ANGLER=(bosses.angler,70))        # the picture of a pose, and the column between the front and the back
 def moving(P,split):
     """The two rectangles, front and back, outside of which the poses P are equal. Only they are stored once per pose."""
@@ -145,7 +153,7 @@ if __name__=='__main__':
     h+=''.join(f'extern const uint8_t __far {e}[];\n' for e in ex)+f'static const uint8_t __far * const art_skies[] = {{{li(ex[:nsky])}}};\nstatic const uint16_t art_sheet_bytes[ART_SHEETS] = {{{li(map(len,seg))}}};\n'
     h+='typedef struct { uint8_t sheet; uint16_t offset; uint8_t width, height; int8_t origin_x, origin_y; uint16_t shape; } art_sprite_t;\nstatic const art_sprite_t art_sprites[ART_SPRITE_COUNT] = {\n'+''.join('  {%d,%d,%d,%d,%d,%d,%d},\n'%t for t in tab)+'};\n'
     h+='typedef struct { uint16_t shape; uint8_t origin_x, origin_y, width; } art_cover_t;\n/* the whole crab and the whole angler */\nstatic const art_cover_t art_covers[] = {'+','.join('{%d,%d,%d,%d}'%c for c in covers)+'};\n'
-    T=[layout(t,'BIG',BIG,15) for t in TITLES]+[layout(t,'SMALL',SMALL,8,False) for t in NAMES]
+    T=[layout(t,'BIG',BIG,15) for t in TITLES]+[layout_small(t) for t in NAMES]
     h+='/* The letters of a text, then one with sprite 0. The titles, then the names. */\ntypedef struct { uint8_t sprite; int8_t x; } art_letter_t;\nstatic const art_letter_t art_texts[][%d] = {\n'%(max(map(len,T))+1)+''.join('  {%s,{0,0}},\n'%','.join('{%s,%d}'%q for q in t) for t in T)+'};\n'
     h+='static const uint16_t __far art_shapes[] = {%s};\n'%li(shapes); h+='static const uint16_t __far art_sky_rows[ART_CHUNKS][ART_SKY_ROWS] = {\n'+''.join('  {%s},\n'%li(r) for r in rows)+'};\n'
     h+=f'static const uint8_t art_mirror_rows[ART_WATER_ROWS] = {{{li(mirror)}}};\nstatic const uint16_t art_ground_rows[ART_GROUND_ROWS] = {{{li(len(r) for r in G)}}};\n#endif\n#endif\n'
