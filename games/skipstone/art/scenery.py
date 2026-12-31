@@ -18,8 +18,10 @@ TIMES=[ # sky from the top to the horizon, far stone, near stone, darkest water,
  (['#1c1c50','#38407c','#6c6ca4','#b490b0','#f0b0a8','#ffd4b4','#fff4e0'],['#4c5480','#7c7c9c','#b8a0a8','#f0ccb4','#fff0dc'],['#101230','#2c3054','#5c5870','#a08484','#e8bc9c','#fff0d0'],['#101c40','#344868','#7c7c8c'],['#0e0e28','#302e4c','#665a68','#b0908c','#f8d4b4'])]
 POS=(0,.22,.45,.62,.78,.9,1)
 WET=np.array([.64,.74,.80])
-def palette(t):
-    s,f,n,w,g=TIMES[t]; p=np.zeros((256,3)); put=lambda n,c:p.__setitem__(slice(RM[n][0],RM[n][0]+RM[n][1]),c)
+def palette(t): return colors(TIMES[t])
+def colors(time):
+    """The palette for the stops of one time of day."""
+    s,f,n,w,g=time; p=np.zeros((256,3)); put=lambda n,c:p.__setitem__(slice(RM[n][0],RM[n][0]+RM[n][1]),c)
     sk=A.ramp(list(zip(POS,s)),40); put('sky',sk)
     put('far',A.ramp(ev(*f),16)); put('near',A.ramp(ev(*n),16)); mir=sk[::-1][np.linspace(0,39,24).astype(int)]*WET; put('water',np.vstack([mir,A.ramp(ev(*w),8)])); put('ground',A.ramp(ev(*g),22))
     for n in('ivory','teal','gold','crimson','violet','steel','fire2','glass','smoke','blue','green','pink','stone'): put(n,ramp(n,RM[n][1]))
@@ -108,7 +110,7 @@ def ground():
             t=(r-5)/22; s=.40+.60*t; w=int(round(n*s/4))*4; u=(np.arange(w)/w*n).astype(int); d=330/s; q=np.mean([v[int(d+k*3)%n] for k in(0,.3,.6)],0)[u]*(.60+.48*t)
         rows.append(dither(np.tile(q,(4,1)),'ground',.9)[r%4])
     return rows
-def water_tables():
+def water_tables(palette=palette):
     """The lake mirrors a sky row: value of each colour and a ripple texture, both in eighths."""
     val=np.zeros(256); s,f,n=(RM[k][0] for k in('sky','far','near'))
     # Far ruins are pale: they take the mirrored sky colour a little darker, at all times of day.
