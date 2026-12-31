@@ -111,6 +111,9 @@ static int allocate(void)
     address = (uint32_t)g_block << 4;
     if ((address & 0xFFFF) > 0x10000UL - BUFFER_BYTES) {
         address = (address + 0xFFFF) & 0xFFFF0000UL;
+    } else {
+        unsigned most;                  /* the second half is not needed */
+        _dos_setblock(BUFFER_BYTES / 16, g_block, &most);
     }
     g_buffer = (uint8_t __far *)MK_FP((uint16_t)(address >> 4), 0);
     retro_pcm_fill(g_buffer, SILENCE, BUFFER_BYTES);
@@ -278,4 +281,13 @@ void retro_pcm_update(void)
     }
     if (ahead) mix(g_buffer + g_written, ahead);
     g_written = (g_written + ahead) & (BUFFER_BYTES - 1);
+}
+
+void retro_pcm_silence(void)
+{
+    uint8_t i;
+
+    if (!g_running) return;
+    for (i = 0; i < RETRO_PCM_VOICES; i++) g_voices[i].left = 0;
+    retro_pcm_fill(g_buffer, SILENCE, BUFFER_BYTES);
 }

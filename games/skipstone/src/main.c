@@ -41,33 +41,19 @@
 #define SKY_SHIFT     10
 #define FRONT_SCENE   60000U        /* for /T and /P: the title screens */
 #define PLACES        16            /* of the chunk map: a power of 2 */
-#define CHUNK_WIDTH   (ART_CHUNK_BYTES * 4)
-
-/* The lake is drawn from RAM: a loop of 512 pixels, filled one column per frame
- * ahead of the view from the sky that it mirrors. */
-#define LAKE_WIDTH    512
-#define LAKE_PITCH    (LAKE_WIDTH / 4 + ART_LINE_EXTRA)
-#define LAKE_AHEAD    384
-
-extern const uint8_t __far art_water[];
-extern const uint8_t __far art_ground[];
-extern const uint8_t __far art_palette[];
 
 uint16_t g_time;
 
 static retro_ring_t g_ring;
 static uint8_t __far g_list[RETRO_DRAW_LIST_BYTES(MAX_ITEMS)];
-static const uint8_t __far * __far g_sky_rows[ART_CHUNKS * ART_SKY_ROWS];
 static const uint8_t __far * __far g_mirror_rows[ART_CHUNKS * ART_WATER_ROWS];
 static uint8_t g_map[PLACES];
 static retro_line_t __far g_lines[ART_WATER_ROWS + ART_GROUND_ROWS];
-static uint8_t __far g_lake[ART_WATER_ROWS * 4U * LAKE_PITCH];
 static uint32_t __far g_cells[ART_WATER_ROWS];
 static int8_t g_wave[2][ART_WATER_ROWS];
 static uint8_t g_ripple[ART_WATER_ROWS];
 static uint32_t __far g_floor[ART_GROUND_ROWS];     /* 1/65536 pixels */
-static retro_sprite_pool_t g_pool;
-static const retro_compiled_sprite_t __far *g_sprites[ART_SPRITE_COUNT];
+static const uint8_t __far *g_palettes;
 static uint32_t g_travel;
 
 /* Frames for which the lake stays calm and the colors wait, because there is
@@ -92,7 +78,7 @@ static void clock_start(uint16_t music_rate)
 {
     uint16_t divisor = music_rate ? (uint16_t)(PIT_RATE / music_rate) : 0;
 
-    if (divisor) g_period_clocks = divisor;
+    g_period_clocks = divisor ? divisor : 65536UL;
     _disable();
     g_old_timer = _dos_getvect(0x08);
     _dos_setvect(0x08, timer_isr);
@@ -104,12 +90,21 @@ static void clock_start(uint16_t music_rate)
 
 static void clock_stop(void)
 {
+    if (!g_old_timer) return;
     _disable();
     _dos_setvect(0x08, g_old_timer);
+    g_old_timer = 0;
     outp(0x43, 0x36);
     outp(0x40, 0);
     outp(0x40, 0);
     _enable();
+}
+
+/* Tunes may differ in the timer rate, so the clock stops for the change. */
+void change_tune(const uint8_t __far *tune, uint16_t bytes)
+{
+    clock_stop();
+    clock_start(sound_tune(tune, bytes));
 }
 
 static uint32_t clock_read(void)
@@ -131,56 +126,17 @@ static uint32_t clock_read(void)
 
 /*--- sprites --------------------------------------------------------------*/
 
-/* The pixels are the last part of the .EXE file, behind what DOS loads. Each
- * sheet is read into the memory of the lake, compiled and forgotten: clipped
- * drawing works from the compiled code too. */
-static int load_sprites(const char *program)
-{
-    uint16_t i = 0;
-    uint8_t sheet;
-    int32_t from_end = 0;
-    int file;
-
-    for (sheet = 0; sheet < ART_SHEETS; sheet++) {
-        from_end -= art_sheet_bytes[sheet];
-    }
-    if (_dos_open(program, 0, &file)) return 0;
-    lseek(file, from_end, SEEK_END);
-    retro_sprite_pool_init(&g_pool, 0x4000);
-    for (sheet = 0; sheet < ART_SHEETS; sheet++) {
-        unsigned got;
-        if (_dos_read(file, g_lake, art_sheet_bytes[sheet], &got) ||
-            got != art_sheet_bytes[sheet]) return 0;
-        for (; i < ART_SPRITE_COUNT && art_sprites[i].sheet == sheet; i++) {
-            const art_sprite_t *art = &art_sprites[i];
-            retro_compiled_sprite_t __far *sprite;
-            /* Near the end of the memory only a smaller block may fit. */
-            while (!(sprite = retro_sprite_pool_compile(
-                &g_pool, g_lake + art->offset, art->width, art->height,
-                RETRO_RING_STRIDE))) {
-                if (g_pool.block_size <= 0x1000) return 0;
-                g_pool.block_size >>= 1;
-            }
-            sprite->pixels = 0;
-            g_sprites[i] = sprite;
-        }
-    }
-    _dos_close(file);
-    retro_sprite_pool_trim(&g_pool);
-    return 1;
-}
-
 void put(uint16_t id, int16_t x, int16_t y)
 {
-    const art_sprite_t *art = &art_sprites[id];
+    const sprite_t __far *s = g_sprites + id;
 
-    x -= art->origin_x;
-    y -= art->origin_y;
-    if (art->shape) {
-        retro_ring_add_shaped(&g_ring, g_sprites[id], art_shapes + art->shape,
-                              x, y);
+    if (!s->code) return;               /* it belongs to another stage */
+    x -= s->origin_x;
+    y -= s->origin_y;
+    if (s->shape) {
+        retro_ring_add_shaped(&g_ring, s->code, g_shapes + s->shape, x, y);
     } else {
-        retro_ring_add(&g_ring, g_sprites[id], x, y);
+        retro_ring_add(&g_ring, s->code, x, y);
     }
 }
 
@@ -193,29 +149,29 @@ void put_text(uint8_t text, int16_t x, int16_t y)
 
 int16_t left_edge(uint16_t id)
 {
-    return -art_sprites[id].origin_x;
+    return -g_sprites[id].origin_x;
 }
 
 /* Announce a put() before the scroll, which then cleans less. */
 void cover(uint16_t id, int16_t x, int16_t y)
 {
-    const art_sprite_t *art = &art_sprites[id];
+    const sprite_t __far *s = g_sprites + id;
 
-    x -= art->origin_x;
-    if (art->shape && x >= 0 && x + art->width <= 320) {
-        retro_ring_cover(&g_ring, art_shapes + art->shape, x,
-                         y - art->origin_y);
+    if (!s->code) return;
+    x -= s->origin_x;
+    if (s->shape && x >= 0 && x + s->code->row_bytes * 4 <= 320) {
+        retro_ring_cover(&g_ring, g_shapes + s->shape, x, y - s->origin_y);
     }
 }
 
-/* The same for all parts of a boss together: 0 is the crab, 1 the angler. */
+/* The same for all parts of a boss together, one of BOSS_CRAB and so on. */
 void cover_boss(uint8_t boss, int16_t x, int16_t y)
 {
-    const art_cover_t *whole = &art_covers[boss];
+    const cover_t __far *whole = &g_scene->covers[boss];
 
     x -= whole->origin_x;
-    if (x >= 0 && x + whole->width <= 320) {
-        retro_ring_cover(&g_ring, art_shapes + whole->shape, x,
+    if (whole->shape && x >= 0 && x + whole->width <= 320) {
+        retro_ring_cover(&g_ring, g_shapes + whole->shape, x,
                          y - whole->origin_y);
     }
 }
@@ -257,25 +213,22 @@ static void mirror_column(uint16_t x)
     mirror_pixels(g_mirror_rows + g_map[(x / CHUNK_WIDTH) & (PLACES - 1)] *
                       (uint16_t)ART_WATER_ROWS,
                   (x & 3) * ART_CHUNK_BYTES + ((x >> 2) & (ART_CHUNK_BYTES - 1)),
-                  art_water, x, g_lake + (x & 3) * LAKE_PITCH + place,
+                  g_scene->water, x, g_lake + (x & 3) * LAKE_PITCH + place,
                   place < ART_LINE_EXTRA);
 }
 
 static void init_background(void)
 {
-    const uint8_t __far *row = art_ground;
+    const uint8_t __far *row;
     uint16_t r, c;
     int16_t x;
 
+    g_palettes = g_scene->colors;
+    row = g_palettes + g_scene->palettes * 768U;
     for (c = 0; c < ART_CHUNKS; c++) {
-        for (r = 0; r < ART_SKY_ROWS; r++) {
-            uint16_t at = art_sky_rows[c][r];
-            g_sky_rows[c * ART_SKY_ROWS + r] = art_skies[at / 500] +
-                (at % 500) * CHUNK_WIDTH;
-        }
         for (r = 0; r < ART_WATER_ROWS; r++) {
             g_mirror_rows[c * ART_WATER_ROWS + r] =
-                g_sky_rows[c * ART_SKY_ROWS + art_mirror_rows[r]];
+                g_sky_rows[c * ART_SKY_ROWS + g_scene->mirror_rows[r]];
         }
     }
     for (c = 0; c < PLACES; c++) g_map[c] = choose_chunk(c);
@@ -285,10 +238,11 @@ static void init_background(void)
     for (r = 0; r < ART_WATER_ROWS; r++) {
         g_lines[r].row = g_lake + r * 4 * LAKE_PITCH;
         g_lines[r].plane_pitch = LAKE_PITCH;
+        g_wave[0][r] = g_wave[1][r] = 0;
         g_ripple[r] = (uint8_t)(((r * r) >> 3) - r * 23);
     }
     for (r = 0; r < ART_GROUND_ROWS; r++) {
-        uint16_t period = art_ground_rows[r];
+        uint16_t period = g_scene->ground_rows[r];
         g_lines[ART_WATER_ROWS + r].row = row;
         g_lines[ART_WATER_ROWS + r].plane_pitch = period / 4 + ART_LINE_EXTRA;
         row += 4 * (period / 4 + ART_LINE_EXTRA);
@@ -358,7 +312,7 @@ static void update_lake(uint16_t sky_x)
 /* All rows are back in place together after 128 frames. */
 static void update_floor(void)
 {
-    move_floor(g_lines + ART_WATER_ROWS, g_floor, art_ground_rows, g_ring.lead,
+    move_floor(g_lines + ART_WATER_ROWS, g_floor, g_scene->ground_rows, g_ring.lead,
                ART_GROUND_ROWS);
 }
 
@@ -408,8 +362,8 @@ void blackout(uint8_t palette, uint8_t dim)
 
 static void blend_colors(void)
 {
-    const uint8_t __far *from = art_palette + g_day * 768U + g_chunk * 48U;
-    const uint8_t __far *to = art_palette + g_next_day * 768U + g_chunk * 48U;
+    const uint8_t __far *from = g_palettes + g_day * 768U + g_chunk * 48U;
+    const uint8_t __far *to = g_palettes + g_next_day * 768U + g_chunk * 48U;
     uint8_t light = g_dim && g_chunk < SCENERY ? g_fade >> 1 : g_fade;
     uint8_t i;
 
@@ -546,12 +500,27 @@ static void run(uint16_t limit)
     }
 }
 
+void stage_enter(void)
+{
+    static retro_ring_chunks_t chunks;
+
+    send_black();
+    g_travel = 0;
+    init_background();
+    chunks.rows = g_sky_rows;
+    chunks.columns = ART_CHUNK_BYTES;
+    chunks.map = g_map;
+    chunks.places = PLACES;
+    retro_ring_init_chunks(&g_ring, &chunks, ART_SKY_ROWS, ROWS, g_list,
+                           MAX_ITEMS);
+}
+
 int main(int argc, char **argv)
 {
     retro_modex_state_t state;
-    retro_ring_chunks_t chunks;
     char option = 0;
     uint16_t first = 0, limit = 0;
+    int ready;
 
     if (!retro_require_386()) return 1;
     if (argc > 1 && argv[1][0] == '/') option = argv[1][1] | 32;
@@ -559,30 +528,33 @@ int main(int argc, char **argv)
         if (argc > 2) first = (uint16_t)strtoul(argv[2], 0, 10);
         limit = argc > 3 ? (uint16_t)strtoul(argv[3], 0, 10) : 2400;
     }
-    cputs("Skipstone: compiling sprites...\r\n");
-    if (!load_sprites(argv[0])) {
+    if (!pack_open(argv[0])) {
         cputs("Not enough memory, or SKIP.EXE is incomplete.\r\n");
         return 1;
     }
-    init_background();
     if (retro_modex_init_ex(ROWS, RETRO_RING_STRIDE, &state) != RETRO_MODEX_OK)
         return 1;
     send_black();
-    chunks.rows = g_sky_rows;
-    chunks.columns = ART_CHUNK_BYTES;
-    chunks.map = g_map;
-    chunks.places = PLACES;
-    retro_ring_init_chunks(&g_ring, &chunks, ART_SKY_ROWS, ROWS, g_list,
-                           MAX_ITEMS);
-    clock_start(sound_start(option == 'n', option == 'p'));
-    retro_keyboard_init();
-    if (limit && first < FRONT_SCENE) game_start(1, first);
-    else front_start(limit ? (uint8_t)(first - FRONT_SCENE) : 0);
-    run(limit);
-    retro_keyboard_shutdown();
+    ready = shared_load();
+    if (ready) {
+        sound_start(option == 'n', option == 'p');
+        ready = stage_load(1);
+    }
+    if (ready) {
+        stage_enter();
+        retro_keyboard_init();
+        if (limit && first < FRONT_SCENE) game_start(1, first);
+        else front_start(limit ? (uint8_t)(first - FRONT_SCENE) : 0);
+        run(limit);
+        retro_keyboard_shutdown();
+    }
     clock_stop();
     sound_stop();
     retro_modex_shutdown();
-    retro_sprite_pool_free(&g_pool);
+    pack_close();
+    if (!ready) {
+        cputs("Skipstone cannot read its disk, or needs more free memory.\r\n");
+        return 1;
+    }
     return 0;
 }

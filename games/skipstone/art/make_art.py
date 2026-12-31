@@ -1,14 +1,15 @@
 """Generates all artwork of Skipstone: python3 games/skipstone/art/make_art.py games/skipstone
 
 Everything is computed. Needs numpy and Pillow, and the DejaVu fonts for the titles.
+It writes data/shared and data/stage1, stage2 and so on, and then runs make_pack.py.
 """
-import glob, multiprocessing as mp, os, pickle, sys
+import glob, multiprocessing as mp, os, pickle, struct, sys
 os.environ.setdefault('OMP_NUM_THREADS','1')
 import numpy as np
 from PIL import Image
 import scenery as S
 from fx import *
-import ship, foes, ground, bosses, sparks
+import ship, foes, ground, bosses, sparks, label
 from letters import SMALL, SMALL_WIDTHS, small, logo, key
 OUT=sys.argv[1]; RM=S.RM; RGB=S.palette(0).astype(int)*255//63
 def index(o):
@@ -57,7 +58,13 @@ def moving(P,split):
     d=(P[0]!=P[1])|(P[0]!=P[2]); X=np.arange(d.shape[1]); out=[]
     for half in(X<split,X>=split): y=np.nonzero((d&half).any(1))[0]; x=np.nonzero((d&half).any(0))[0]; out.append((x[0],y[0],x[-1]+1,y[-1]+1))
     return out
-TASKS=[('sky',k) for k in range(12)]+[(b,i) for b in('CRAB','ANGLER') for i in range(3)]+[(n,i) for n,f,_ in L for i in(range(len(f)) if isinstance(f,list) else [-1])]
+# One line per stage: the module with its scenery, and the enemies and bosses that it needs. An enemy may be in several stages.
+# A scenery module has H, RM, _B, base(), chunk(k), ground(), palette(t) for each of its PALETTES (4 if it does not say) and water_tables(), like scenery.py. RM and the sizes must be the same in all.
+STAGES=[(S,'BEETLE JELLY JELLY_MIRROR DRAGONFLY LEAPER MASK TORTOISE COBRA LION SHELL CRAB ANGLER'.split())]
+FOES=sorted({n for _,g in STAGES for n in g}); L.sort(key=lambda e:e[0] in FOES)      # what all stages share comes first
+SHAPED=dict(HERO=len(ship.BANKS),FRONT=4)       # sprites with a shape, beside the bosses
+SHEET=23000                                     # bytes; see stage.c
+TASKS=[('sky%d'%s,k) for s in range(len(STAGES)) for k in range(12)]+[(b,i) for b in('CRAB','ANGLER') for i in range(3)]+[(n,i) for n,f,_ in L for i in(range(len(f)) if isinstance(f,list) else [-1])]
 def job(t):
     """Renders one picture. With SKIP_ART_CACHE set to a directory, finished pictures are kept there."""
     c=os.environ.get('SKIP_ART_CACHE'); f=c and os.path.join(c,'%s.%d'%t)
@@ -67,7 +74,7 @@ def job(t):
     return r
 def make(t):
     n,i=t
-    if n=='sky': return S.chunk(i)
+    if n[:3]=='sky': return STAGES[int(n[3:])][0].chunk(i)
     if n in('CRAB','ANGLER'): return BOSSES[n][0](i,i)
     f=dict((a,b) for a,b,_ in L)[n]; r=f() if i<0 else f[i](); ix=lambda o:index(o) if o.ndim==3 else o; return [ix(o) for o in r] if i<0 else ix(r)
 SP=[]; ENDS=[]; WHOLE=[]
@@ -101,7 +108,7 @@ def shape(P):
             for t,o in zip(touch,hide): out+=[int((bits*t).sum()),int((bits*o).sum())]
     return out,saved/16
 if __name__=='__main__':
-    S._B.append(S.base()); order=sorted(range(len(TASKS)),key=lambda k:TASKS[k][0] not in('CRAB','ANGLER'))
+    [m._B.append(m.base()) for m,_ in STAGES]; order=sorted(range(len(TASKS)),key=lambda k:TASKS[k][0] not in('CRAB','ANGLER'))
     with mp.get_context('fork').Pool(4) as pool: R=dict(zip([TASKS[k] for k in order],pool.map(job,[TASKS[k] for k in order],1)))
     for n,f,o in L:
         P=R[(n,-1)] if not isinstance(f,list) else [R[(n,i)] for i in range(len(f))]
@@ -119,43 +126,58 @@ if __name__=='__main__':
         ENDS.append((n+'_END',len(SP)))
         # All parts together hide more cells than each one by itself, so there is a shape for the whole boss too.
         any_=sum((p>0).astype(int) for p in P); y=np.nonzero(any_.any(1))[0]; x=np.nonzero(any_.any(0))[0]; WHOLE.append(([p[y[0]:y[-1]+1,x[0]:x[-1]+1] for p in P],any_.shape[1]//2-x[0],any_.shape[0]//2-y[0]))
-    D=OUT+'/data/'; [os.remove(f) for f in glob.glob(D+'*.bin')]; w=lambda n,b:open(D+n+'.bin','wb').write(b)
+    def w(name,b): f=os.path.join(OUT,'data',name); os.makedirs(os.path.dirname(f),exist_ok=True); open(f,'wb').write(b)
+    [os.remove(f) for f in glob.glob(OUT+'/data/*/*.bin')]
     planar=lambda row,ex:b''.join(np.concatenate([row,np.tile(row,3)])[p::4][:len(row)//4+ex].tobytes() for p in range(4))
-    # Chunks of the same place share every row that is equal, mostly the sky above the ruins.
-    pool={}; rows=[[pool.setdefault((k%4,R[('sky',k)][y].tobytes()),len(pool)) for y in range(S.H)] for k in range(12)]; data=[planar(np.frombuffer(b,np.uint8),0) for _,b in pool]
-    nsky=0
-    while data[nsky*500:]: w(f'sky{nsky}',b''.join(data[nsky*500:nsky*500+500])); nsky+=1
-    G=S.ground(); w('ground',b''.join(planar(r,85) for r in G)); val,tex,mirror=S.water_tables(); w('water',val.tobytes()+tex.tobytes()); w('palette',b''.join(S.palette(t).tobytes() for t in range(4)))
-    seg=[b''];tab=[];names=[];shapes=[0]
-    of=[0]*len(SP); at=dict((n,k) for k,(n,*_) in enumerate(SP) if n); at.update(ENDS)
-    for first,end,poses in[(at['HERO'],at['HERO']+len(ship.BANKS),1),(at['FRONT'],at['FRONT']+4,1)]+[r for n in('CRAB','ANGLER') for r in((at[n],at[n+'_FRONT'],1),(at[n+'_FRONT'],at[n+'_END'],3))]:
-        for k in range(first,end,poses):
-            words,saved=shape([SP[k+i][1] for i in range(poses)])
-            if saved>=4: of[k:k+poses]=[len(shapes)]*poses; shapes+=words
-    covers=[]
-    for P,ox,oy in WHOLE: covers.append((len(shapes),ox,oy,P[0].shape[1])); shapes+=shape(P)[0]
-    for k,(n,p,ox,oy) in enumerate(SP):
-        b=b''.join(r[q::4].tobytes() for r in p for q in range(4))
-        if len(seg[-1])+len(b)>40000: seg.append(b'')
-        tab.append((len(seg)-1,len(seg[-1]),p.shape[1],p.shape[0],ox,oy,of[k])); seg[-1]+=b
-        if n: names.append((n,k))
-    w('sprites',b''.join(seg))
-    li=lambda v:','.join(map(str,v)); ex=[f'art_sky{i}' for i in range(nsky)]
-    d=lambda n,v:f'#define ART_{n} {v}\n'
-    h='/* Generated by make_art.py */\n#ifndef ART_H\n#define ART_H\n#include <stdint.h>\n'+''.join(d(a,b) for a,b in dict(SKY_ROWS=124,WATER_ROWS=52,GROUND_ROWS=24,CHUNKS=12,PLACES=4,CHUNK_BYTES=32,LINE_EXTRA=85,PALETTES=4,WATER_FIRST=RM['water'][0],SPRITE_COUNT=len(SP),SHEETS=len(seg)).items())
-    h+=''.join(f'#define SPR_{n} {k}\n' for n,k in names+ENDS)+f'static const int8_t art_sine[256] = {{{li(int(round(127*np.sin(i*np.pi/128))) for i in range(256))}}};\n'
+    li=lambda v:','.join(map(str,v)); d=lambda n,v:f'#define ART_{n} {v}\n'; words=lambda v:struct.pack('<%dH'%len(v),*v)
+    names=[]; at={}; last=None; group=[]
+    for k,(n,*_) in enumerate(SP):
+        if n: names.append((n,k)); at[n]=k; last=n
+        group.append(next((b for b in BOSSES if last.startswith(b)),last))      # which sprites belong together
+    end=dict(ENDS)
+    def picture(k,of):
+        """One sprite in a sheet: stage.c compiles it. Pixels are row by row, which packs best."""
+        n,p,ox,oy=SP[k]; return struct.pack('<HBBbbH',k,p.shape[1],p.shape[0],ox,oy,of)+p.astype(np.uint8).tobytes()
+    def sprites(where,groups,base):
+        """Writes the sheets and the shapes of some groups. Shapes count from `base`. Returns their words and the bosses' covers."""
+        shapes=[]; of={}; covers={}
+        for g in groups:
+            ranges=[(at[g],at[g]+SHAPED[g],1)] if g in SHAPED else [(at[g],at[g+'_FRONT'],1),(at[g+'_FRONT'],end[g+'_END'],3)] if g in BOSSES else []
+            for first,stop,poses in ranges:
+                for k in range(first,stop,poses):
+                    t,saved=shape([SP[k+i][1] for i in range(poses)])
+                    if saved>=4:
+                        for i in range(poses): of[k+i]=base+len(shapes)
+                        shapes+=t
+            if g in BOSSES: P,ox,oy=WHOLE[list(BOSSES).index(g)]; covers[g]=(base+len(shapes),ox,oy,P[0].shape[1]); shapes+=shape(P)[0]
+        sheets=[b'']
+        for k in range(len(SP)):
+            if group[k] not in groups: continue
+            b=picture(k,of.get(k,0))
+            if len(sheets[-1])+len(b)+2>SHEET: sheets.append(b'')
+            sheets[-1]+=b
+        for i,b in enumerate(sheets): w(f'{where}/sprites{i}.bin',b+b'\xff\xff')
+        w(where+'/shapes.bin',words(shapes)); return shapes,covers
+    # Shape 0 means none.
+    common=[g for g in dict.fromkeys(group) if g not in FOES]; shared,_=sprites('shared',common,1)
+    for s,(m,groups) in enumerate(STAGES,1):
+        # Chunks of the same place share every row that is equal, mostly the sky above the ruins.
+        pool={}; rows=[pool.setdefault((k%4,R[('sky%d'%(s-1),k)][y].tobytes()),len(pool)) for k in range(12) for y in range(m.H)]; data=[b for _,b in pool]
+        for i in range(0,len(data),500): w(f'stage{s}/sky{i//500}.bin',b''.join(data[i:i+500]))
+        t,covers=sprites(f'stage{s}',groups,1+len(shared)); G=m.ground(); val,tex,mirror=m.water_tables()
+        # scene_t in skip.h
+        colors=getattr(m,'PALETTES',4)
+        w(f'stage{s}/scene.bin',val.tobytes()+tex.tobytes()+words([len(r) for r in G])+bytes(int(v) for v in mirror)+
+          b''.join(struct.pack('<HBBB',*covers.get(b,(0,0,0,0))) for b in BOSSES)+bytes([colors])+b''.join(m.palette(t).tobytes() for t in range(colors))+b''.join(planar(r,85) for r in G)+words(rows))
+        print(f'stage {s}:',len(data),'sky rows,',2*len(t),'bytes of shapes,',sum(p.size+8 for k,(_,p,*_) in enumerate(SP) if group[k] in groups),'bytes of sprites')
+    w('label.bin',bytes(c>>2 for c in(sum(label.PALETTE,())+(0,)*768)[:768])+label.draw().astype(np.uint8).tobytes())
+    h='/* Generated by make_art.py */\n#ifndef ART_H\n#define ART_H\n#include <stdint.h>\n'+''.join(d(a,b) for a,b in dict(SKY_ROWS=124,WATER_ROWS=52,GROUND_ROWS=24,CHUNKS=12,PLACES=4,CHUNK_BYTES=32,LINE_EXTRA=85,WATER_FIRST=RM['water'][0],WATER_BYTES=val.nbytes+tex.nbytes,SPRITE_COUNT=len(SP),SHEET_BYTES=SHEET,SHARED_SHAPES=1+len(shared)).items())
+    h+=''.join(f'#define SPR_{n} {k}\n' for n,k in names+ENDS)+'enum { %s, BOSS_COUNT };\n'%', '.join('BOSS_'+b for b in BOSSES)+f'static const int8_t art_sine[256] = {{{li(int(round(127*np.sin(i*np.pi/128))) for i in range(256))}}};\n'
     h+='/* How far apart the small letters A to Z . - ! : > are. */\nstatic const uint8_t art_small_widths[] = {%s};\nenum { %s };\n#ifdef ART_TABLES\n'%(li(SMALL_WIDTHS),', '.join('TEXT_'+t.replace(' ','_') for t in TITLES))
-    h+=''.join(f'extern const uint8_t __far {e}[];\n' for e in ex)+f'static const uint8_t __far * const art_skies[] = {{{li(ex[:nsky])}}};\nstatic const uint16_t art_sheet_bytes[ART_SHEETS] = {{{li(map(len,seg))}}};\n'
-    h+='typedef struct { uint8_t sheet; uint16_t offset; uint8_t width, height; int8_t origin_x, origin_y; uint16_t shape; } art_sprite_t;\nstatic const art_sprite_t art_sprites[ART_SPRITE_COUNT] = {\n'+''.join('  {%d,%d,%d,%d,%d,%d,%d},\n'%t for t in tab)+'};\n'
-    h+='typedef struct { uint16_t shape; uint8_t origin_x, origin_y, width; } art_cover_t;\n/* the whole crab and the whole angler */\nstatic const art_cover_t art_covers[] = {'+','.join('{%d,%d,%d,%d}'%c for c in covers)+'};\n'
     T=[layout(t,'BIG',BIG,15) for t in TITLES]
-    h+='/* The letters of a text, then one with sprite 0. */\ntypedef struct { uint8_t sprite; int8_t x; } art_letter_t;\nstatic const art_letter_t art_texts[][%d] = {\n'%(max(map(len,T))+1)+''.join('  {%s,{0,0}},\n'%','.join('{%s,%d}'%q for q in t) for t in T)+'};\n'
-    h+='static const uint16_t __far art_shapes[] = {%s};\n'%li(shapes); h+='static const uint16_t __far art_sky_rows[ART_CHUNKS][ART_SKY_ROWS] = {\n'+''.join('  {%s},\n'%li(r) for r in rows)+'};\n'
-    h+=f'static const uint8_t art_mirror_rows[ART_WATER_ROWS] = {{{li(mirror)}}};\nstatic const uint16_t art_ground_rows[ART_GROUND_ROWS] = {{{li(len(r) for r in G)}}};\n#endif\n#endif\n'
+    h+='/* The letters of a text, then one with sprite 0. */\ntypedef struct { uint8_t sprite; int8_t x; } art_letter_t;\nstatic const art_letter_t art_texts[][%d] = {\n'%(max(map(len,T))+1)+''.join('  {%s,{0,0}},\n'%','.join('{%s,%d}'%q for q in t) for t in T)+'};\n#endif\n#endif\n'
     open(OUT+'/src/art.h','w').write(h)
-    a='; Generated by make_art.py: artwork and sound, one far segment per file.\n\n%macro ART 2\nGLOBAL _art_%1\nSEGMENT %1_DATA PUBLIC ALIGN=16 CLASS=FAR_DATA USE16\n_art_%1: incbin %2\n%endmacro\n\n'
-    open(OUT+'/src/data.asm','w').write(a+''.join('ART %s, "games/skipstone/data/%s"\n'%(n.split('.')[0],n) for n in[e[4:]+'.bin' for e in ex]+['ground.bin','water.bin','palette.bin','effects.pcm','tune.rad']))
-    print(len(shapes)*2,'bytes of shapes',sum(t[-1]>0 for t in tab),'with one, of',len(SP),'sprites',[len(s) for s in seg],'opaque',sum(int((p>0).sum()) for _,p,_,_ in SP),'sky rows',len(data))
+    print(len(SP),'sprites, opaque',sum(int((p>0).sum()) for _,p,_,_ in SP))
     by={}; cur=None
     for n,p,_,_ in SP: cur=n or cur; by[cur]=by.get(cur,0)+int((p>0).sum())
     print(by)
@@ -165,3 +187,4 @@ if __name__=='__main__':
         if x+p.shape[1]>638: x=2; y+=hh+2; hh=0
         sh.paste(Image.fromarray(np.where(p==0,26,p).astype(np.uint8)),(x,y)); x+=p.shape[1]+2; hh=max(hh,p.shape[0])
     sh.convert('RGB').save(os.environ.get('SHEET','/tmp/sheet.png'))
+    sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')); import make_pack; make_pack.main(OUT)

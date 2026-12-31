@@ -40,6 +40,10 @@ void retro_pcm_play(const uint8_t __far *samples, uint16_t length,
 /** Mix up to a fixed time ahead of the card. Call it once per frame. */
 void retro_pcm_update(void);
 
+/** Stop all samples now. The card repeats its buffer for ever, so call this
+ *  before a time without updates, such as while a file is loaded. */
+void retro_pcm_silence(void);
+
 /* dest = value, and dest += samples - RETRO_PCM_CENTER, four at a time. */
 void retro_pcm_fill(uint8_t __far *dest, uint8_t value, uint16_t bytes);
 void retro_pcm_add(uint8_t __far *dest, const uint8_t __far *samples,

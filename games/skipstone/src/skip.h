@@ -7,6 +7,8 @@
 #include "art.h"
 #include "effects.h"
 #include "tune.h"
+#include "packed.h"
+#include <retro/compiled_sprite.h>
 
 #define ROWS          200
 #define WATER_TOP     ART_SKY_ROWS
@@ -18,7 +20,64 @@
 extern uint16_t g_time;             /* frames, for animation */
 extern uint8_t g_full;              /* the last frame had no time left */
 
+#define CHUNK_WIDTH   (ART_CHUNK_BYTES * 4)
+
+/* The lake is drawn from RAM: a loop of 512 pixels, filled one column per frame
+ * ahead of the view from the sky that it mirrors. Loading borrows this memory. */
+#define LAKE_WIDTH    512
+#define LAKE_PITCH    (LAKE_WIDTH / 4 + ART_LINE_EXTRA)
+#define LAKE_AHEAD    384
+#define LAKE_BYTES    (ART_WATER_ROWS * 4U * LAKE_PITCH)
+
+/* stage.c: everything that comes from the packed end of the program file */
+typedef struct {
+    retro_compiled_sprite_t __far *code;    /* null when it is not loaded */
+    int8_t origin_x, origin_y;
+    uint16_t shape;                         /* in g_shapes, 0 for none */
+} sprite_t;
+
+typedef struct { uint16_t shape; uint8_t origin_x, origin_y, width; } cover_t;
+
+/* make_art.py writes it. The water tables must start on a paragraph. */
+typedef struct {
+    uint8_t water[ART_WATER_BYTES];
+    uint16_t ground_rows[ART_GROUND_ROWS];
+    uint8_t mirror_rows[ART_WATER_ROWS];
+    cover_t covers[BOSS_COUNT];     /* for all parts of a boss together */
+    uint8_t palettes;
+    uint8_t colors[1];              /* 768 bytes for each, then the ground, then
+                                     * the sky rows, which are not kept */
+} scene_t;
+
+extern sprite_t __far g_sprites[ART_SPRITE_COUNT];
+extern uint16_t __far *g_shapes;
+extern uint8_t __far *g_lake;
+extern const uint8_t __far *g_effects;
+extern const scene_t __far *g_scene;
+extern const uint8_t __far * __far g_sky_rows[ART_CHUNKS * ART_SKY_ROWS];
+
+int pack_open(const char *program);
+void pack_close(void);
+int shared_load(void);
+
+/* The picture for the start, into the visible page. Its 768 palette bytes go to
+ * `palette`, which should be black on the screen until the light comes up. Uses
+ * the lake, so it is for the time before the first stage. Returns 0 when the
+ * disk cannot be read. */
+uint8_t label_show(uint8_t *palette);
+
+/* Stages count from 1. Reads one from the disk, which takes seconds on a
+ * diskette: call it while the picture stands still. The screen keeps its picture
+ * and colors, and the old tune plays on. Afterwards the new tune starts, and
+ * stage_enter() must follow, which turns the screen black and draws the new
+ * scenery there. blackout() then brings the light. Returns 0 when the disk or
+ * the memory fails. Then no stage is loaded: try again, or leave the program,
+ * but do not draw a frame. */
+uint8_t stage_load(uint8_t stage);
+void stage_enter(void);
+
 /* main.c: drawing, scenery and light */
+void change_tune(const uint8_t __far *tune, uint16_t bytes);
 void put(uint16_t sprite, int16_t x, int16_t y);
 void put_text(uint8_t text, int16_t x, int16_t y);   /* in large letters */
 int16_t left_edge(uint16_t sprite);  /* from its x to its first column */
@@ -58,7 +117,9 @@ int16_t put_string(const char *text, int16_t x, int16_t y, uint8_t middle);
 void put_number(uint32_t number, int16_t right, int16_t y);
 
 /* sound.c */
-uint16_t sound_start(uint8_t quiet, uint8_t by_hand);   /* timer rate or 0 */
+void sound_start(uint8_t quiet, uint8_t by_hand);
+uint16_t sound_tune(const uint8_t __far *tune, uint16_t bytes); /* timer rate or 0 */
+void sound_quiet(void);             /* before a time without sound_frame() */
 void sound_stop(void);
 void sound_frame(void);
 void sound_tick(void);
