@@ -518,8 +518,8 @@ static void step_shots(void)
         if (!s->kind) continue;
         if (s->kind == S_MISSILE) {
             steer(s);
-            if (!((g_time + i) & 15)) {
-                blast(SPR_POP + 4, 3, 2, B_DRIFT, s->x, s->y);
+            if (!((g_time + i) & (g_boss ? 31 : 15))) {
+                blast(SPR_POP + 5, 2, 3, B_DRIFT, s->x, s->y);
             }
         }
         s->x += s->vx;
