@@ -18,13 +18,14 @@ OBJS = $(OBJDIR_ENGINE)/vga.obj $(OBJDIR_ENGINE)/debug_serial.obj $(OBJDIR_ENGIN
 	$(OBJDIR_ENGINE)/vram_cache.obj $(OBJDIR_ENGINE)/composite_actor.obj $(OBJDIR_ENGINE)/path.obj &
 	$(OBJDIR_ENGINE)/spawn.obj $(OBJDIR_ENGINE)/sprite_batch.obj $(OBJDIR_ENGINE)/sprite_batch_asm.obj &
 	$(OBJDIR_ENGINE)/sprite_batch_386_asm.obj $(OBJDIR_ENGINE)/file_loader.obj $(OBJDIR_ENGINE)/cpu.obj &
+	$(OBJDIR_ENGINE)/pack.obj $(OBJDIR_ENGINE)/unpack.obj &
 	$(OBJDIR_ENGINE)/cpu_detect.obj $(OBJDIR_ENGINE)/compiled_sprite.obj $(OBJDIR_ENGINE)/compiled_sprite_asm.obj &
 	$(OBJDIR_ENGINE)/pageflip.obj $(OBJDIR_ENGINE)/pageflip_layout.obj $(OBJDIR_ENGINE)/pageflip_sprite.obj &
 	$(OBJDIR_ENGINE)/depth_scene.obj $(OBJDIR_ENGINE)/depth_sprite.obj $(OBJDIR_ENGINE)/sprite_load.obj &
 	$(OBJDIR_ENGINE)/mod_player.obj $(OBJDIR_ENGINE)/mod_mixer.obj $(OBJDIR_ENGINE)/mod_tracker.obj &
 	$(OBJDIR_ENGINE)/gus.obj $(OBJDIR_ENGINE)/gus_update.obj $(OBJDIR_ENGINE)/opl.obj &
 	$(OBJDIR_ENGINE)/lzh.obj $(OBJDIR_ENGINE)/apack.obj $(OBJDIR_ENGINE)/a2m_loader.obj &
-	$(OBJDIR_ENGINE)/a2m_player.obj $(OBJDIR_ENGINE)/rad_player.obj $(OBJDIR_ENGINE)/splitscreen.obj &
+	$(OBJDIR_ENGINE)/a2m_player.obj $(OBJDIR_ENGINE)/pcm_stream.obj $(OBJDIR_ENGINE)/pcm_mix.obj $(OBJDIR_ENGINE)/rad_player.obj $(OBJDIR_ENGINE)/rad_file.obj $(OBJDIR_ENGINE)/splitscreen.obj &
 	$(OBJDIR_ENGINE)/modex_vram.obj $(OBJDIR_ENGINE)/ring_scroll.obj $(OBJDIR_ENGINE)/ring_scroll_asm.obj $(OBJDIR_ENGINE)/line_scroll_asm.obj
 
 all: .SYMBOLIC prebuild $(LIB_NAME)
@@ -35,6 +36,12 @@ prebuild: .SYMBOLIC
 
 $(OBJDIR_ENGINE)/sprite_load.obj: engine/src/sprite/sprite_load.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/sprite/sprite_load.c
+
+$(OBJDIR_ENGINE)/pack.obj: engine/src/file/pack.c engine/include/retro/pack.h
+	$(CC) $(CFLAGS_386) -fo=$@ engine/src/file/pack.c
+
+$(OBJDIR_ENGINE)/unpack.obj: engine/asm/file/unpack.asm
+	$(NASM) $(ASMFLAGS) -o $@ engine/asm/file/unpack.asm
 
 $(OBJDIR_ENGINE)/vga.obj: engine/src/vga/vga.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/vga/vga.c
@@ -240,8 +247,17 @@ $(OBJDIR_ENGINE)/a2m_loader.obj: engine/src/audio/a2m_loader.c
 $(OBJDIR_ENGINE)/a2m_player.obj: engine/src/audio/a2m_player.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/audio/a2m_player.c
 
+$(OBJDIR_ENGINE)/pcm_stream.obj: engine/src/audio/pcm_stream.c engine/include/retro/pcm_stream.h
+	$(CC) $(CFLAGS) -fo=$@ engine/src/audio/pcm_stream.c
+
+$(OBJDIR_ENGINE)/pcm_mix.obj: engine/asm/audio/pcm_mix.asm
+	$(NASM) $(ASMFLAGS) -o $@ engine/asm/audio/pcm_mix.asm
+
 $(OBJDIR_ENGINE)/rad_player.obj: engine/src/audio/rad_player.c
 	$(CC) $(CFLAGS_FAST) -fo=$@ engine/src/audio/rad_player.c
+
+$(OBJDIR_ENGINE)/rad_file.obj: engine/src/audio/rad_file.c
+	$(CC) $(CFLAGS) -fo=$@ engine/src/audio/rad_file.c
 
 $(LIB_NAME): $(OBJS)
 	$(LIBTOOL) -q -n -b $@ $(OBJS)

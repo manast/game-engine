@@ -37,6 +37,7 @@
 #define RETRO_RING_CELL_ROWS 4
 #define RETRO_RING_ALL_CELLS 0x1FFFFFUL
 #define RETRO_RING_MAX_BANDS (RETRO_RING_MAX_ROWS / RETRO_RING_CELL_ROWS)
+#define RETRO_RING_MAX_COVERS 8
 
 /** Address of the leftmost visible byte of a row on the hidden page. */
 #define RETRO_RING_ADDRESS(ring, row) \
@@ -81,6 +82,14 @@ typedef struct {
     /** Per band of 4 rows below backed_rows: line cells on the hidden page
      *  that hold old sprites or have just scrolled in. */
     uint32_t stale[RETRO_RING_MAX_BANDS];
+    const uint8_t *map;             /**< Chunk per place, or null */
+    uint8_t chunk_columns;
+    uint8_t cover_count;
+    struct {
+        const uint16_t __far *shape;
+        int16_t x, y;
+    } cover[RETRO_RING_MAX_COVERS];
+    uint32_t no_marks[RETRO_RING_MAX_BANDS];    /**< Never read */
 } retro_ring_t;
 
 /**
@@ -90,6 +99,26 @@ typedef struct {
 void retro_ring_init(retro_ring_t *ring, const retro_ring_source_t *source,
                      uint8_t backed_rows, uint8_t rows,
                      void __far *list_memory, uint16_t capacity);
+
+/** A long background made of chunks that can be used many times. */
+typedef struct {
+    /** Plane 0 of each row, backed_rows pointers per chunk. Rows of several
+     *  chunks may point to the same pixels. The plane pitch is `columns`. */
+    const uint8_t __far * __far *rows;
+    uint8_t columns;                /**< Width of a chunk in bytes per plane */
+    /** Which chunk stands at each place. It repeats after `places`, but the
+     *  program may write new chunks ahead of the scroll, for a stage of any
+     *  length. A column is read up to RETRO_RING_STRIDE + 1 bytes before it
+     *  reaches the left edge. */
+    const uint8_t *map;
+    uint16_t places;
+} retro_ring_chunks_t;
+
+/** retro_ring_init() for a background made of chunks. */
+void retro_ring_init_chunks(retro_ring_t *ring,
+                            const retro_ring_chunks_t *chunks,
+                            uint8_t backed_rows, uint8_t rows,
+                            void __far *list_memory, uint16_t capacity);
 
 /**
  * Move to scroll_x pixels and make the hidden page clean there. Positions may
@@ -106,6 +135,29 @@ void retro_ring_scroll(retro_ring_t *ring, uint32_t scroll_x);
 int retro_ring_add(retro_ring_t *ring,
                    const retro_compiled_sprite_t __far *sprite,
                    int16_t x, int16_t y);
+
+/**
+ * A shape tells which background cells a sprite touches and which it hides
+ * completely, for sprites that leave much of their rectangle empty, and for
+ * big ones. Word 0 is the number of bands, (height + 6) / 4. Then follow, for
+ * each of the four x offsets in steps of 4 pixels, for each of the four y
+ * offsets, for each band, a mask of touched and a mask of hidden cells. Bit 0
+ * is the cell with the left edge of the sprite. The masks must hold for all
+ * four pixel positions of an x step.
+ */
+
+/** retro_ring_add() that marks only the cells the sprite touches. */
+int retro_ring_add_shaped(retro_ring_t *ring,
+                          const retro_compiled_sprite_t __far *sprite,
+                          const uint16_t __far *shape, int16_t x, int16_t y);
+
+/**
+ * Promise, before retro_ring_scroll(), to draw a sprite at this place in the
+ * coming frame. The scroll then does not clean the cells that it hides. The
+ * sprite must be completely visible.
+ */
+void retro_ring_cover(retro_ring_t *ring, const uint16_t __far *shape,
+                      int16_t x, int16_t y);
 
 /** Draw the queued sprites and empty the queue. */
 void retro_ring_draw(retro_ring_t *ring);
@@ -138,6 +190,10 @@ void modex_ring_upload_column(const uint8_t __far * __far *row_table,
                               uint16_t plane_pitch, uint16_t dest,
                               uint16_t stride, uint16_t plane,
                               uint16_t planes);
+void modex_ring_mark(uint32_t __far *bands, const uint16_t __far *masks,
+                     uint16_t count, uint16_t shift);
+void modex_ring_unmark(uint32_t __far *bands, const uint16_t __far *masks,
+                       uint16_t count, uint16_t shift);
 void modex_ring_start(uint16_t start);
 void modex_ring_pan(uint16_t pan);
 
@@ -151,6 +207,8 @@ void modex_ring_pan(uint16_t pan);
 #pragma aux modex_ring_upload_column parm caller [] \
     modify [ax bx cx dx si di es]
 #pragma aux modex_ring_latch_mode parm caller [] modify [ax dx]
+#pragma aux modex_ring_mark parm caller [] modify [ax bx cx dx si di es]
+#pragma aux modex_ring_unmark parm caller [] modify [ax bx cx dx si di es]
 #pragma aux modex_ring_start parm caller [] modify [ax bx dx]
 #pragma aux modex_ring_pan parm caller [] modify [ax dx]
 #endif

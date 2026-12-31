@@ -13,7 +13,6 @@
 #include <retro/opl.h>
 #include <string.h>
 #include <stdlib.h>
-#include <stdio.h>
 
 #include <conio.h>
 #include <dos.h>
@@ -297,6 +296,7 @@ typedef enum {
 static uint8_t g_opl_type = OPL_TYPE_NONE;
 
 static uint8_t *g_rad_data = NULL;
+static uint8_t g_rad_owned = 0;         /* freed when unloaded */
 static uint32_t g_rad_size = 0;
 
 static uint8_t g_initialized = 0;
@@ -1410,6 +1410,21 @@ void retro_rad_shutdown(void)
     g_initialized = 0;
 }
 
+int retro_rad_use(uint8_t *data, uint32_t size, uint8_t owned)
+{
+    int err;
+
+    if (!g_initialized) return RAD_ERR_NOT_INIT;
+    retro_rad_unload();
+    err = rad_parse_tune(data, size);
+    if (err != RAD_OK) return err;
+    g_rad_data = data;
+    g_rad_owned = owned;
+    g_rad_size = size;
+    g_loaded = 1;
+    return RAD_OK;
+}
+
 int retro_rad_load_mem(const uint8_t *data, uint32_t size)
 {
     uint8_t *copy;
@@ -1426,70 +1441,15 @@ int retro_rad_load_mem(const uint8_t *data, uint32_t size)
     memcpy(copy, data, size);
     copy[size] = 0;
 
-    err = rad_parse_tune(copy, size + 1);
-    if (err != RAD_OK) {
-        free(copy);
-        return err;
-    }
-
-    g_rad_data = copy;
-    g_rad_size = size + 1;
-    g_loaded = 1;
-    return RAD_OK;
-}
-
-int retro_rad_load(const char *filename)
-{
-    FILE *fp;
-    long size;
-    uint8_t *data;
-    int err;
-
-    if (!g_initialized) return RAD_ERR_NOT_INIT;
-
-    fp = fopen(filename, "rb");
-    if (!fp) return RAD_ERR_FILE_NOT_FOUND;
-
-    fseek(fp, 0, SEEK_END);
-    size = ftell(fp);
-    fseek(fp, 0, SEEK_SET);
-
-    if (size <= 0 || (uint32_t)size > RAD_MAX_FILE_SIZE) {
-        fclose(fp);
-        return RAD_ERR_BAD_FORMAT;
-    }
-
-    data = (uint8_t *)malloc((size_t)size + 1);
-    if (!data) {
-        fclose(fp);
-        return RAD_ERR_NO_MEMORY;
-    }
-
-    if (fread(data, 1, (size_t)size, fp) != (size_t)size) {
-        fclose(fp);
-        free(data);
-        return RAD_ERR_BAD_DATA;
-    }
-
-    fclose(fp);
-
-    data[size] = 0;
-    err = rad_parse_tune(data, (uint32_t)size + 1);
-    if (err != RAD_OK) {
-        free(data);
-        return err;
-    }
-
-    g_rad_data = data;
-    g_rad_size = (uint32_t)size + 1;
-    g_loaded = 1;
-    return RAD_OK;
+    err = retro_rad_use(copy, size + 1, 1);
+    if (err != RAD_OK) free(copy);
+    return err;
 }
 
 void retro_rad_unload(void)
 {
     if (g_playing) retro_rad_stop();
-    if (g_rad_data) free(g_rad_data);
+    if (g_rad_data && g_rad_owned) free(g_rad_data);
     g_rad_data = NULL;
     g_rad_size = 0;
     g_loaded = 0;

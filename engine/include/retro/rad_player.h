@@ -41,7 +41,12 @@ void retro_rad_shutdown(void);
  *============================================================================*/
 
 int retro_rad_load(const char *filename);
-int retro_rad_load_mem(const uint8_t *data, uint32_t size);
+int retro_rad_load_mem(const uint8_t *data, uint32_t size);     /* copies it */
+
+/* Plays the data where it is, without a copy. Its last byte must be a zero that
+ * is not part of the tune, and `size` counts it. With `owned` the player frees
+ * the data when it unloads the tune. If this fails, the data is still yours. */
+int retro_rad_use(uint8_t *data, uint32_t size, uint8_t owned);
 void retro_rad_unload(void);
 
 /*============================================================================
