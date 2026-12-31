@@ -1,6 +1,6 @@
 """Pixel art tools: everything is drawn at its final size with whole palette steps.
 
-There is no anti-aliasing and no scaling. A tone is a ramp name and a step, such
+There is no anti-aliasing and no scaling. Gradients and shadows are dithered. A tone is a ramp name and a step, such
 as ('teal', 6). The light always comes from the upper left, in front.
 """
 import numpy as np
@@ -14,6 +14,9 @@ class Canvas:
     def put(s,m,ram,i):
         """Colors the mask. i is a step or an array of steps."""
         i=np.broadcast_to(i,m.shape); s.p[m]=(FIRST[ram]+np.clip(np.rint(i),0,SIZES[ram]-1).astype(int))[m]; return m
+    def shade(s,m,ram,i):
+        """put() for a gradient: the part of a step behind the point becomes a dither pattern."""
+        return s.put(m,ram,np.floor(np.broadcast_to(i,m.shape)+.5+bayer(m.shape)))
     def polym(s,pts):
         m=np.zeros((s.h,s.w),bool); x,y=s.X+.5,s.Y+.5; n=len(pts)
         for k in range(n):
@@ -55,14 +58,28 @@ class Canvas:
         s.p=np.where(rim&~sk,_of[s.p]+np.minimum(_at[s.p],np.rint(f)),s.p).astype(np.uint8)
     def over(s,o,x=0,y=0):
         q=np.zeros_like(s.p); h,w=o.shape; x0,y0=max(x,0),max(y,0); x1,y1=min(x+w,s.w),min(y+h,s.h); q[y0:y1,x0:x1]=o[y0-y:y1-y,x0-x:x1-x]; s.p=np.where(q>0,q,s.p); return s
-def steps(f,stops):
-    """Turns a place 0..1 into a step: stops are (end, step)."""
-    o=np.full(np.shape(f),stops[-1][1],float)
-    for e,v in reversed(stops): o=np.where(f<=e,v,o)
+def bayer(shape):
+    """The 2x2 ordered pattern, -3/8 to 3/8. Its two middle levels make a checkerboard."""
+    y,x=np.indices(shape); return np.array([[-.375,.125],[.375,-.125]])[y%2,x%2]
+def steps(f,stops,zone=2.6):
+    """Turns a place 0..1 into a step: stops are (end, step).
+
+    Where two steps meet, they are dithered over about `zone` pixels, but never
+    over more than the thinner of both, so that thin bands stay readable. 0 is
+    for hard edges.
+    """
+    f=np.asarray(f,float); o=np.full(f.shape,stops[-1][1],float); n=len(stops)
+    if f.ndim<2 or not zone:
+        for e,v in reversed(stops): o=np.where(f<=e,v,o)
+        return o
+    g=np.minimum(np.hypot(*np.gradient(f)),.4)*zone; b=bayer(f.shape); ends=[e for e,_ in stops]
+    for k in reversed(range(n-1)):
+        thin=ends[k]-(ends[k-1] if k else 0); thin=min(thin,ends[k+1]-ends[k])
+        o=np.where(f<=ends[k]+np.minimum(g,thin*1.1)*b,stops[k][1],o)
     return o
 def ball(c,cx,cy,rx,ry,ram,stops,lx=-.45,ly=-.6,on=None):
     """A lit ball or egg. stops as in steps(), from the brightest point outwards."""
-    m=c.ellm(cx,cy,rx,ry); m=m if on is None else m&on; x,y=(c.X+.5-cx)/rx,(c.Y+.5-cy)/ry; c.put(m,ram,steps(np.hypot(x-lx,y-ly)/(1+np.hypot(lx,ly)),stops)); return m
+    m=c.ellm(cx,cy,rx,ry); m=m if on is None else m&on; x,y=(c.X+.5-cx)/rx,(c.Y+.5-cy)/ry; c.put(m,ram,steps(np.hypot(x-lx,y-ly)/(1+np.hypot(lx,ly)),stops,2.2+min(rx,ry)*.1)); return m
 def stamp(rows,key):
     """Letters to pixels. key maps a letter to (ramp, step); '.' is transparent."""
     w=max(map(len,rows)); return np.array([[0 if ch in '. ' else tone(*key[ch]) for ch in r.ljust(w,'.')] for r in rows],np.uint8)

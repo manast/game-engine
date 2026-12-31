@@ -8,16 +8,16 @@ import numpy as np
 from PIL import Image
 import scenery as S
 from fx import *
-import ship, foes, bosses, sparks
+import ship, foes, ground, bosses, sparks
 OUT=sys.argv[1]; RM=S.RM; RGB=S.palette(0).astype(int)*255//63
 def index(o):
     h,w=o.shape[:2]; r=np.zeros((h,w),np.uint8); m=o[...,3]>0; f=RM['ivory'][0]
     if m.any(): d=((o[m][:,None,:3].astype(int)-RGB[None,f:])**2*np.array([3,4,2])).sum(-1); r[m]=d.argmin(1)+f
     return r
-def rot(ram,a,w=20,h=6):
+def rot(ram,a,w=16,h=5):
     c,s=np.cos(a),np.sin(a); return glow(20,20,lambda x,y:np.clip(1.25-abs(-x*s+y*c)/(h*.5)*1.1-np.clip(-(x*c+y*s)/(w*.5),0,1)**1.5*.9-np.clip((x*c+y*s)/(w*.5)-.55,0,1)*2.2,0,1),ram)
-def reflect(o):
-    s=Image.fromarray(o).transpose(Image.FLIP_TOP_BOTTOM); q=np.array(s.resize((s.width,s.height//2),Image.NEAREST))
+def reflect(o,k=.5):
+    s=Image.fromarray(o).transpose(Image.FLIP_TOP_BOTTOM); q=np.array(s.resize((s.width,int(s.height*k)),Image.NEAREST))
     q[...,:3]=(q[...,:3]*np.array([.60,.72,.78])+np.array([4,14,24])).astype(np.uint8); p=index(q); p[2::4]=np.roll(p[2::4],1,1); return p
 FONT={'0':'01110100011001110101110011000101110','1':'00100011000010000100001000010001110','2':'01110100010000100010001000100011111','3':'11110000010000101110000010000111110','4':'00010001100101010010111110001000010','5':'11111100001111000001000011000101110','6':'00110010001000011110100011000101110','7':'11111000010001000100010000100001000','8':'01110100011000101110100011000101110','9':'01110100011000101111000010001001100'}
 def digit(s):
@@ -31,10 +31,11 @@ def rgba(p):
     """A picture made of palette steps as colors, for the mirrors."""
     o=np.zeros(p.shape+(4,),np.uint8); o[...,:3]=RGB[p]; o[...,3]=(p>0)*255; return o
 # (name, pictures, origin). Origin None is the centre.
-L=[('HERO',[lambda t=t:ship.ship(t) for t in ship.BANKS],(33,20)),('HERO_MIRROR',[lambda:reflect(rgba(ship.ship(ship.BANKS[2])))],None),
- ('GUN',[lambda i=i:ship.gun(i) for i in range(3)],(0,3)),('FLAME',[lambda i=i:ship.flame(i) for i in range(6)],(18,4)),('FLASH',[lambda i=i:ship.muzzle(i) for i in(0,1)],(2,5)),
+L=[('HERO',[lambda t=t:ship.ship(t) for t in ship.BANKS],(23,15)),('HERO_MIRROR',[lambda:reflect(rgba(ship.ship(ship.BANKS[2])),.8)],None),
+ ('GUN',[lambda i=i:ship.gun(i) for i in range(3)],(0,2)),('FLAME',[lambda i=i:ship.flame(i) for i in range(6)],(14,3)),('FLASH',[lambda i=i:ship.muzzle(i) for i in(0,1)],(2,4)),
  ('BEETLE',[lambda i=i:foes.beetle(i) for i in range(3)],None),('JELLY',[lambda i=i:foes.jelly(i) for i in range(3)],None),('JELLY_MIRROR',[lambda:reflect(rgba(foes.jelly(0)))],None),
  ('DRAGONFLY',[lambda i=i:foes.dragonfly(i) for i in range(2)],None),('LEAPER',[lambda i=i:foes.leaper(i) for i in range(3)],None),('MASK',[lambda i=i:foes.mask(i) for i in range(2)],None),
+ ('TORTOISE',[lambda i=i:ground.tortoise(i) for i in range(4)],(None,30)),('COBRA',[lambda i=i:ground.cobra(i) for i in range(4)],(None,35)),('LION',[lambda i=i:ground.lion(i) for i in range(4)],(None,28)),('SHELL',[lambda i=i:ground.shell(i) for i in range(2)],None),
  ('MISSILE',[lambda i=i:foes.missile(i) for i in range(12)],None),('BOLT',[lambda:bolt('fire2')],None),('BOLT_DOWN',[lambda:rot('blue',.5)],None),('BOLT_UP',[lambda:rot('blue',-.5)],None),
  ('BEAM',[lambda p=p:beam(32,7,'green',p) for p in(0,3.1)],(0,None)),('ORB',[lambda s=s:orb('pink',s) for s in(9,7)],None),
  ('GEM',[lambda n=n:sparks.gem(n) for n in sparks.ICONS],None),('RING',[lambda i=i:sparks.ring(i) for i in range(6)],None),('GLINT',[lambda i=i:glint(i) for i in range(4)],None),

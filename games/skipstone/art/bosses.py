@@ -1,6 +1,8 @@
 """The two bosses. What moves should stay together at the front and at the back, see moving() in make_art.py."""
-from pixels import *
+import functools
 import numpy as np
+from pixels import *
+steps=functools.partial(steps,zone=4.2)           # big shapes have room for wide gradients
 RED=[(.16,10),(.36,8),(.6,6),(.82,4),(1,2)]; DIM=[(.3,6),(.6,4),(1,2)]; GOLD=[(.22,9),(.45,7),(.72,5),(1,3)]
 def arm(c,pts,rs,ram,st):
     """A limb with its own dark edge, so that it stands out from what is behind."""
@@ -14,7 +16,7 @@ def crab(i,claw):
         l=L[2-k]; f=F[2-k]; arm(c,[(x,64),(x+9+k*2,54+l),(x+14+k*3+f,72+l*.5),(x+11+k*3+f,90+min(l,0))],[2.6,2.4,1.8,.5],'crimson',[(.4,4),(1,2)])
     c0,c=c,Canvas(118,98)
     # shrine: steps, dark hall with the idol, columns, beam, roof
-    S=lambda x0,y0,x1,y1,v:(c.poly([(x0,y0),(x1,y0),(x1,y1),(x0,y1)],'stone',v),c.line(x0,y0,x1-1,y0,'stone',min(v+3,9)),c.line(x0,y1-1,x1-1,y1-1,'stone',1),c.poly([(x1-5,y0),(x1,y0),(x1,y1),(x1-5,y1)],'stone',max(v-3,1)))
+    S=lambda x0,y0,x1,y1,v:(c.shade(c.polym([(x0,y0),(x1,y0),(x1,y1),(x0,y1)]),'stone',v+1.4-(c.X-x0)/(x1-x0)*3),c.line(x0,y0,x1-1,y0,'stone',min(v+3,9)),c.line(x0,y1-1,x1-1,y1-1,'stone',1),c.poly([(x1-5,y0),(x1,y0),(x1,y1),(x1-5,y1)],'stone',max(v-3,1)))
     c.poly([(56,18),(92,18),(92,40),(56,40)],'violet',0); c.poly([(58,20),(90,20),(90,24),(58,24)],'violet',1)
     g=c.ellm(74,30,8,9.6); c.put(g,'fire2',2); c.put(c.ellm(74,30.4,5.8,7.6),'fire2',5); ball(c,74,28,3.6,4,'fire2',[(.3,15),(.55,12),(1,9)]); c.poly([(69,33),(79,33),(81,39),(67,39)],'fire2',9); c.poly([(71,34),(76,34),(76,39),(70,39)],'fire2',12); c.dot(73,28,'fire2',3); c.dot(76,28,'fire2',3)
     for x in(55,64,81,90):
@@ -59,11 +61,11 @@ def angler(i,tail):
     """An angler fish built as an airship. i opens the mouth, tail turns the fin."""
     c=Canvas(132,96); J=[2,7,13][i]
     # tail fin
-    w=(-5,0,5)[tail]; q=[(92,44),(104,44),(124,24+w),(129,21+w),(121,38+w*.6),(114,49+w*.3),(121,61+w*.6),(127,75+w),(121,72+w),(104,56),(92,55)]; m=c.poly(q,'pink',4); c.put(m&(c.Y>50),'pink',3)
+    w=(-5,0,5)[tail]; q=[(92,44),(104,44),(124,24+w),(129,21+w),(121,38+w*.6),(114,49+w*.3),(121,61+w*.6),(127,75+w),(121,72+w),(104,56),(92,55)]; m=c.polym(q); c.shade(m,'pink',np.where(c.Y<=50,3.2+(c.X-104)/24*2.2,2.2+(c.X-104)/24*1.6))
     for a,b in(((102,47),(126,24+w)),((104,48),(119,38+w*.6)),((104,51),(119,59+w*.6)),((102,54),(124,72+w))): c.line(*a,*b,'pink',1,m); c.line(a[0],a[1]-1,b[0],b[1]-1,'pink',6 if a[1]<50 else 5,m)
     c.path([(104,44),(124,24+w),(129,21+w)],'gold',8); c.path([(104,56),(121,72+w),(127,75+w)],'gold',5)
     # back sail with gold spines
-    m=c.poly([(50,28),(55,15),(64,21),(68,12),(76,20),(81,13),(87,25),(92,22),(96,40)],'pink',4); c.put(m&(c.X>74),'pink',3); c.put(m&(c.Y<21),'pink',5)
+    m=c.poly([(50,28),(55,15),(64,21),(68,12),(76,20),(81,13),(87,25),(92,22),(96,40)],'pink',4); c.shade(m,'pink',5.6-np.clip((c.Y-13)/18,0,1)*2.4-np.clip((c.X-60)/36,0,1)*1.2)
     for a,b in(((54,28),(55,14)),((64,26),(68,11)),((76,28),(81,12)),((87,34),(92,21))): c.line(*a,*b,'gold',4); c.line(a[0]-1,a[1],b[0]-1,b[1],'gold',9)
     # hull
     top=[(18,46),(22,37),(32,29),(46,24),(62,24),(78,29),(92,38),(104,45)]; bot=[(18,52),(26,63),(38,71),(52,74),(68,72),(84,65),(96,57),(104,54)]; m,f=c.span(top,bot)
@@ -91,7 +93,7 @@ def angler(i,tail):
     # nostril and cheek plate
     c.put(c.ellm(24,43,1.8,1.2,-.4),'violet',1); c.path([(56,42),(60,46),(60,51)],'violet',2,hull); c.path([(57,42),(61,46),(61,51)],'violet',9,hull)
     # chest fin
-    m=c.poly([(66,58),(75,56),(87,66),(92,75),(82,74),(73,68)],'pink',5); c.put(m&(c.Y>68),'pink',4)
+    m=c.poly([(66,58),(75,56),(87,66),(92,75),(82,74),(73,68)],'pink',5); c.shade(m,'pink',5.8-np.clip((c.Y-57)/18,0,1)*2.6)
     for a,b in(((69,59),(82,73)),((72,58),(87,74)),((75,57),(91,74))): c.line(*a,*b,'pink',2,m); c.line(a[0]+1,a[1],b[0]+1,b[1],'pink',6,m)
     c.path([(66,57),(75,55),(87,65),(92,74)],'gold',8); c.path([(66,58),(75,56),(87,66),(91,74)],'gold',4)
     # gondola

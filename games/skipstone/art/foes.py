@@ -7,7 +7,7 @@ def beetle(i):
     c=Canvas(44,34)
     # wings behind the opened shell: up, level, down
     w=[[(22,12),(27,3),(33,1),(37,2),(37,6),(31,16)],[(23,11),(33,4),(39,3),(41,6),(39,10),(30,17)],[(24,12),(35,9),(40,11),(41,15),(38,18),(29,18)]][i]
-    m=c.poly(w,'glass',3); a=np.array(w); c.line(*w[0],*a[2],'glass',5,m); c.line(*w[0],*a[3],'glass',4,m); c.line(*w[0],*a[4],'glass',1,m); c.path(w[1:4],'glass',5)
+    a=np.array(w); m=c.polym(w); c.shade(m,'glass',2.2+np.hypot(c.X-w[0][0],c.Y-w[0][1])/18*1.8); c.line(*w[0],*a[2],'glass',5,m); c.line(*w[0],*a[3],'glass',4,m); c.line(*w[0],*a[4],'glass',1,m); c.path(w[1:4],'glass',5)
     # legs of the far side, then the belly
     m,f=c.span([(12,17),(34,17)],[(12,20),(18,24),(26,24.6),(34,19)]); c.put(m,'fire2',steps(f,[(.3,9),(.55,12),(.75,10),(1,6)]))
     for x in(17,22,27,32): c.line(x,17,x-1,26,'crimson',2,m)
@@ -41,7 +41,7 @@ def dragonfly(i):
     """Needle gunship on four blades, wings up or down."""
     c=Canvas(48,32); up=i==0
     def blade(p,far):
-        m=c.poly(p,'glass',2 if far else 3); c.line(*p[0],*p[1],'glass',3 if far else 5); c.line(*p[0],*p[2],'glass',1 if far else 4,m); x,y=p[1]; c.put(m&(np.hypot(c.X-x,c.Y-y)<4),'crimson',5 if far else 8)
+        m=c.polym(p); c.shade(m,'glass',(1.4 if far else 2.2)+np.hypot(c.X-p[0][0],c.Y-p[0][1])/20*1.8); c.line(*p[0],*p[1],'glass',3 if far else 5); c.line(*p[0],*p[2],'glass',1 if far else 4,m); x,y=p[1]; c.put(m&(np.hypot(c.X-x,c.Y-y)<4),'crimson',5 if far else 8)
     T=(lambda p:p) if up else (lambda p:[(x+(17-y)*.35,17+(17-y)*.68) for x,y in p])
     blade(T([(17,15),(25,1),(29,2),(20,15)]),1); blade(T([(21,15),(34,4),(38,6),(25,15)]),1)
     # tail: segments that get thinner
@@ -80,7 +80,8 @@ def mask(i):
         m,u=c.limb(p,[3,2.6,1.8,.6]); c.put(m,'gold',steps((u+1)/2,[(.3,9),(.55,7),(.8,5),(1,3)])-d)
         for q in(p[1],((p[1][0]+p[2][0])/2,(p[1][1]+p[2][1])/2)): c.line(q[0]-2,q[1]+(-1 if s>0 else 1),q[0]+2,q[1]+(1 if s>0 else -1),'gold',2,m)
     face=[(8,11),(16,8),(24,11),(27,18),(26,26),(22,34+o),(17,38+o),(11,36+o),(7,29),(5,20)]; m=c.polym(face)
-    X=c.X+.5; Y=c.Y+.5; c.put(m,'stone',np.where(X<9,5,np.where(X<17,7,np.where(X<22,5,3)))); k=lambda p,v,ram='stone':c.poly(p,ram,v)
+    X=c.X+.5; Y=c.Y+.5; c.shade(m,'stone',np.where(X<9,4.4+(X-5)*.4,7.4-np.clip((X-14)/11,0,1)*4.6)-np.clip((Y-24)/14,0,1)*1.2)
+    k=lambda p,v,ram='stone':c.shade(c.polym(p),ram,v+(np.mean([q[1] for q in p])-Y)*.12+(np.mean([q[0] for q in p])-X)*.10 if v>3 else v)
     k([(8,12),(16,9),(16,16),(8,17)],8); k([(16,9),(23,12),(25,17),(16,16)],6); k([(7,22),(12,23),(13,30),(9,30)],8); k([(20,23),(26,21),(24,30),(20,32)],4)
     # brow, eyes, nose
     k([(5,16),(13,18.5),(13,21.5),(6,20)],2); k([(16,18.5),(26,16),(26,20),(17,21.5)],1); c.poly([(7,18),(12,19.5),(11,21),(7,20)],'fire2',10); c.poly([(18,19.6),(24,18),(23,20),(18,21.3)],'fire2',9); c.dot(9,19,'fire2',15); c.dot(20,19,'fire2',15)
@@ -97,8 +98,8 @@ def mask(i):
     for x in(5.5,26.5): c.put(c.ellm(x,26,2.6,3.4)&~c.ellm(x,26,1.1,1.8)&~m,'gold',7 if x<9 else 4)
     c.outline(lit=4,dark=1,skip=('gold',)); return c.p
 def missile(i):
-    a=-i*np.pi/6; c=Canvas(24,24); T=turn(a,12,12); X=(c.X+.5-12)*np.cos(a)+(c.Y+.5-12)*np.sin(a); Y=(c.Y+.5-12)*np.cos(a)-(c.X+.5-12)*np.sin(a)
+    a=-i*np.pi/6; c=Canvas(20,20); T=turn(a,10,10); X=(c.X+.5-10)*np.cos(a)+(c.Y+.5-10)*np.sin(a); Y=(c.Y+.5-10)*np.cos(a)-(c.X+.5-10)*np.sin(a)
     n=np.array([-np.sin(a),np.cos(a)]); lit=-1 if n@[.45,.9]>0 else 1; V=Y*lit*-1
-    c.poly(T([(-8,-5),(-5,-5),(-1,-1),(-1,1),(-5,5),(-8,5),(-6.4,0)]),'teal',4); c.put((c.p>0)&(V<-1),'teal',6)
-    m=(np.abs(Y)<=2.1)&(X>=-7)&(X<=8.4-np.abs(Y)*1.6); c.put(m,'ivory',steps(V/4.2+.5,[(.3,11),(.6,9),(1,5)])); c.put(m&(X>3.6),'crimson',steps(V/4.2+.5,[(.3,10),(.6,8),(1,5)])); c.put(m&(np.abs(X+3)<.7),'gold',6)
-    f=(X<-7)&(X>-10.5)&(np.abs(Y)<=1.6+(X+7)*.35); c.put(f,'fire2',np.where(X>-9,14,10)); k=c.p.copy(); c.outline(lit=5,dark=2,skip=('fire2','crimson')); return c.p
+    c.poly(T([(-6.5,-4),(-4,-4),(-1,-1),(-1,1),(-4,4),(-6.5,4),(-5.2,0)]),'teal',4); c.put((c.p>0)&(V<-1),'teal',6)
+    m=(np.abs(Y)<=1.7)&(X>=-5.6)&(X<=7-np.abs(Y)*1.6); c.put(m,'ivory',steps(V/3.4+.5,[(.3,11),(.6,9),(1,5)])); c.put(m&(X>2.9),'crimson',steps(V/3.4+.5,[(.3,10),(.6,8),(1,5)])); c.put(m&(np.abs(X+2.4)<.6),'gold',6)
+    f=(X<-5.6)&(X>-9)&(np.abs(Y)<=1.4+(X+5.6)*.35); c.put(f,'fire2',np.where(X>-7.6,14,10)); k=c.p.copy(); c.outline(lit=5,dark=2,skip=('fire2','crimson')); return c.p

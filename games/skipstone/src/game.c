@@ -57,7 +57,7 @@ static uint8_t g_bank, g_jet;           /* 0 to LEAN: climbs to dives, slow to f
 static uint8_t g_burst;                 /* frames left of a pick-up's burst */
 static uint8_t g_kick;                  /* frames left of the gun's recoil */
 #define LEAN 16
-#define LEFT 42                         /* room for the jet, not clipped */
+#define LEFT 36                         /* room for the jet, not clipped */
 #define KICK 6
 static uint32_t g_score;
 static uint8_t g_demo;
@@ -192,14 +192,14 @@ static void pod_place(uint8_t pod, int16_t *x, int16_t *y)
 {
     uint8_t angle = (uint8_t)(g_time * 2 + (pod << 7));
 
-    *x = g_x + SIN(angle + 64) * 4 - F(4);
-    *y = g_y + SIN(angle) * 3;
+    *x = g_x + SIN(angle + 64) * 3 - F(2);
+    *y = g_y + SIN(angle) * 5 / 2;
     if (*y < F(13)) *y = F(13);         /* clipped drawing takes longer */
 }
 
 static void fire(void)
 {
-    int16_t x = g_x + F(28), y = g_y + F(4);
+    int16_t x = g_x + F(20), y = g_y + F(4);
     uint8_t i;
 
     if (g_weapon == G_LANCE) {
@@ -221,9 +221,9 @@ static void fire(void)
     switch (g_weapon) {
     case G_HOMING:
         g_reload = g_level == 3 ? 12 : 16;
-        shoot(S_MISSILE, g_x, g_y + F(6), 40, g_volley & 1 ? 24 : -24);
+        shoot(S_MISSILE, g_x, g_y + F(5), 40, g_volley & 1 ? 24 : -24);
         if (g_level > 1) {
-            shoot(S_MISSILE, g_x, g_y - F(6), 40, g_volley & 1 ? -24 : 24);
+            shoot(S_MISSILE, g_x, g_y - F(5), 40, g_volley & 1 ? -24 : 24);
         }
         effect(FX_MISSILE);
         break;
@@ -710,13 +710,13 @@ static void step_dangers(void)
                 SPARK(px, py);
             }
         }
-        if (o->live && within(o->x, g_x, 18) && within(o->y, g_y, 6)) {
+        if (o->live && within(o->x, g_x, 13) && within(o->y, g_y, 5)) {
             o->live = 0;
             hit_player();
         }
     }
-    f = touched(g_x + F(10), g_y);
-    if (!f) f = touched(g_x - F(12), g_y);
+    f = touched(g_x + F(8), g_y);
+    if (!f) f = touched(g_x - F(9), g_y);
     if (f && !g_safe) {
         hit_player();
         if (f->kind < K_CRAB) hurt(f, 4, f->x, f->y);
@@ -848,7 +848,7 @@ void game_step(void)
     if (g_gift.live) {
         g_gift.x -= 14;
         if (g_gift.x < F(-16)) g_gift.live = 0;
-        else if (within(g_gift.x, g_x, 32) && within(g_gift.y, g_y, 22) &&
+        else if (within(g_gift.x, g_x, 26) && within(g_gift.y, g_y, 18) &&
                  g_part != P_OVER) take_gift();
     }
     for (i = 0; i < BLASTS; i++) {
@@ -979,23 +979,23 @@ static void draw_player(void)
     }
     if (g_safe & 4 && !g_shield) return;        /* blinks after a hit */
     if (x >= LEFT) put(SPR_FLAME + (g_jet + 4) / 8 * 2 + (g_time >> 1 & 1),
-                       x - 30, y);
+                       x - 21, y);
     put(SPR_HERO + (g_bank + 2) / 4, x, y);
-    put(SPR_GUN + (g_kick > 2 ? 1 : g_kick ? 2 : 0), x + 6, y + 6);
+    put(SPR_GUN + (g_kick > 2 ? 1 : g_kick ? 2 : 0), x + 1, y + 4);
     if (g_beam) {
         int16_t at;
         uint16_t beam = SPR_BEAM + ((g_time >> 1) & 1);
-        for (at = x + 25; at < 296; at += 32) put(beam, at, y + 5);
-        put(beam, 296, y + 5);              /* a later one would be clipped */
+        for (at = x + 16; at < 296; at += 32) put(beam, at, y + 4);
+        put(beam, 296, y + 4);              /* a later one would be clipped */
     } else if (g_kick > 2) {
-        put(SPR_FLASH + (g_kick < 5), x + 24, y + 5);
+        put(SPR_FLASH + (g_kick < 5), x + 16, y + 4);
     }
     /* The whole bubble covers many cells. It only shows after a hit or a
      * pick-up. Otherwise a front runs over the bow. The last one flickers. */
     if (g_glow && !g_burst) {
         put(SPR_BUBBLE + ((g_time >> 2) & 3), x, y);
     } else if (g_shield > 1 || (g_shield && g_time & 2)) {
-        put(SPR_FRONT + ((g_time >> 2) & 3), x + 34, y);
+        put(SPR_FRONT + ((g_time >> 2) & 3), x + 23, y);
     }
 }
 

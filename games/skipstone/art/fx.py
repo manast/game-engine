@@ -9,7 +9,7 @@ def glow(w,h,fn,ram,k=12):
             v=np.mean([fn((x+a)-w/2,(y+b)-h/2) for a in(.25,.75) for b in(.25,.75)])
             if v>.08: o[y,x,:3]=c[int(np.clip(v*k,0,k-1))]; o[y,x,3]=255
     return o
-bolt=lambda ram,w=18,h=6:glow(w,h,lambda x,y:np.clip(1.25-abs(y)/(h*.5)*(1.1)-(np.clip(-x/(w*.5),0,1)**1.5)*.9-np.clip(x/(w*.5)-.55,0,1)*2.2,0,1),ram)
+bolt=lambda ram,w=15,h=5:glow(w,h,lambda x,y:np.clip(1.25-abs(y)/(h*.5)*(1.1)-(np.clip(-x/(w*.5),0,1)**1.5)*.9-np.clip(x/(w*.5)-.55,0,1)*2.2,0,1),ram)
 orb=lambda ram,s=9:glow(s,s,lambda x,y:np.clip(1.35-np.hypot(x,y)/(s*.5)*1.25,0,1),ram)
 def beam(w,h,ram,ph=0): return glow(w,h,lambda x,y:np.clip(1.2-abs(y)/(h*.5)*(1.05+.25*np.sin(x*.5+ph)),0,1),ram)
 def splash(k):
@@ -27,8 +27,8 @@ def glint(i):
             a,b=abs(x-7),abs(y-7)
             if (min(a,b)==0 and max(a,b)<=L) or (a==b and a<=L//3): o[y,x]=(255,255,255,255) if max(a,b)<=L//2 else (128,224,255,255)
     return o
-def burst(i,s=48):
-    o=np.zeros((s,s,4),np.uint8); c=ramp('blue',8); g=ramp('gold',10); R=[7,12,16,19,21,23][i]; T=[4,3.2,2.4,1.7,1.2,.8][i]; r=np.random.default_rng(4)
+def burst(i,s=38):
+    o=np.zeros((s,s,4),np.uint8); c=ramp('blue',8); g=ramp('gold',10); R=[6,10,13,15,16.5,18][i]; T=[4,3.2,2.4,1.7,1.2,.8][i]; r=np.random.default_rng(4)
     for y in range(s):
         for x in range(s):
             d=np.hypot(x+.5-s/2,y+.5-s/2); a=np.arctan2(y+.5-s/2,x+.5-s/2)
@@ -38,7 +38,7 @@ def burst(i,s=48):
         for dx,dy in((0,0),(1,0),(0,1),(-1,0),(0,-1)) if i<4 else((0,0),): 
             if 0<=x+dx<s and 0<=y+dy<s: o[y+dy,x+dx,:3]=g[9 if dx==dy==0 else 7]; o[y+dy,x+dx,3]=255
     return o
-def bubble(i,w=80,h=52):
+def bubble(i,w=58,h=38):
     o=np.zeros((h,w,4),np.uint8); c=ramp('blue',10)
     for y in range(h):
         for x in range(w):
@@ -59,12 +59,12 @@ def segment(full):
     o=np.zeros((5,8,4),np.uint8); c=ramp('fire2' if full else 'steel',12); o[...,3]=255; o[...,:3]=(10,10,30)
     for y in range(5): o[y,1:8,:3]=c[(10-y if full else 2-y//3)]
     return o
-def front(i,w=16,h=44):
+def front(i,w=12,h=32):
     """The shield as it runs over the bow: a bright crescent with a light that moves down."""
     o=np.zeros((h,w,4),np.uint8); c=ramp('blue',10)
     for y in range(h):
         for x in range(w):
-            u,v=(x+22.5)/38,(y+.5-h/2)/23; d=np.hypot(u,v); q=1-abs(((y/h-i/4+.5)%1)-.5)*2
+            u,v=(x+16.5)/28,(y+.5-h/2)/17; d=np.hypot(u,v); q=1-abs(((y/h-i/4+.5)%1)-.5)*2
             if .93<d<1: o[y,x,:3]=c[int(np.clip(3+q*6.5,2,9))]; o[y,x,3]=255
             elif .84<d<=.93 and (x+y)%2==0 and q>.35: o[y,x,:3]=c[int(2+q*4)]; o[y,x,3]=255
     return o

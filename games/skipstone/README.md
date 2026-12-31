@@ -26,7 +26,7 @@ kinds of enemies and two bosses.
 | `src/game.c` | Player, weapons, enemies, bosses and the order of the waves |
 | `src/sound.c` | Music and effects |
 | `art/make_art.py` | Computes all pictures. Needs Python 3 with NumPy and Pillow: `python3 games/skipstone/art/make_art.py games/skipstone` |
-| `art/ship.py`, `art/foes.py`, `art/bosses.py`, `art/sparks.py` | The sprites, drawn at their final size with the tools in `art/pixels.py` |
+| `art/ship.py`, `art/foes.py`, `art/ground.py`, `art/bosses.py`, `art/sparks.py` | The sprites, drawn at their final size with the tools in `art/pixels.py` |
 | `sound/make_music.py`, `sound/make_effects.py` | Compute the tune and the effects |
 
 Everything in `data/`, and `art.h`, `data.asm`, `tune.h` and `effects.h`, is
