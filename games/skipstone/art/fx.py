@@ -46,8 +46,10 @@ def bubble(i,w=58,h=38):
             if .92+.05*(1-q)<d<1: o[y,x,:3]=c[int(np.clip(2+q*7.5,2,9))]; o[y,x,3]=255
             elif .80<d<=.92 and (x+y)%3==0 and (x-y)%3==0 and q>.45: o[y,x,:3]=c[int(3+q*4)]; o[y,x,3]=255
     return o
-def words(text,size,ram='gold',serif=True):
-    f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVu%s-Bold.ttf'%('Serif' if serif else 'Sans'),size); l,t,r,b=f.getbbox(text); m=Image.new('1',(r-l+4,b-t+4)); ImageDraw.Draw(m).text((2-l,2-t),text,1,font=f); g=np.array(m); h,w=g.shape; o=np.zeros((h,w,4),np.uint8); c=ramp(ram,12)
+def font(size,serif): return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVu%s-Bold.ttf'%('Serif' if serif else 'Sans'),size)
+def letter(text,size,ram='gold',serif=True):
+    """A letter, as high as all the letters are, with its left edge at column 2."""
+    f=font(size,serif); l,_,r,_=f.getbbox(text); _,t,_,b=f.getbbox('ACEGILMOSTW1'); m=Image.new('1',(r-l+4,b-t+4)); ImageDraw.Draw(m).text((2-l,2-t),text,1,font=f); g=np.array(m); h,w=g.shape; o=np.zeros((h,w,4),np.uint8); c=ramp(ram,12)
     for y in range(h):
         for x in range(w):
             if g[y,x]:

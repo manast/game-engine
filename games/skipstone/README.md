@@ -6,8 +6,8 @@ kinds of enemies and two bosses.
 
 - Build: `./build.sh skip`, then run `build/bin/skip.exe`. It needs about 595 KB
   of free conventional memory.
-- Arrows steer, Ctrl fires and Space changes the weapon. Esc quits. Until you
-  press a key the game plays by itself.
+- Arrows steer, Z fires and X changes the weapon (Ctrl and Space work too). Esc
+  quits. Until you press a key the game plays by itself.
 - Plain shots that hit the lake skip off it and hit enemies from below, where
   beetles have no shell. Bosses take more damage while they open to attack.
 - Take the gyroscopes that enemies leave. Taking the same weapon again makes it

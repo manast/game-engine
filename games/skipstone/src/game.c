@@ -11,12 +11,17 @@ enum { G_SKIP, G_FAN, G_LANCE, G_HOMING, G_SHIELD, G_POD, GIFTS };
 #define G_POWER  GIFTS              /* label for a stronger weapon */
 
 enum { S_NONE, S_BOLT, S_SKIP, S_MISSILE };
-enum { K_NONE, K_BEETLE, K_JELLY, K_DRAGONFLY, K_LEAPER, K_MASK, K_CRAB,
-       K_ANGLER, KINDS };
+enum { K_NONE, K_BEETLE, K_JELLY, K_DRAGONFLY, K_LEAPER, K_MASK,
+       K_TORTOISE, K_COBRA, K_LION,     /* on the ground */
+       K_CRAB, K_ANGLER, KINDS };
+#define ON_GROUND(kind) ((kind) >= K_TORTOISE && (kind) <= K_LION)
+#define GROUND   180        /* the terrace, where feet stand */
+#define WALK     26         /* its speed, less 1/2: see step_ground */
 enum { B_STAY, B_DRIFT, B_FOLLOW };     /* how a blast moves */
 
 #define SHOTS    11
 #define FOES     8
+#define MOST_FOES 4         /* at once: more do not fit in a frame */
 #define ENTER_FRAMES 72     /* of a boss */
 #define BOSS_SHOTS 7        /* a boss takes most of the frame time */
 #define ORBS     6
@@ -34,7 +39,8 @@ typedef struct {
     uint8_t kind, half_w, half_h;
     uint8_t dying;                      /* frames left of a boss's end */
 } foe_t;
-typedef struct { int16_t x, y, vx, vy; uint8_t live; } orb_t;
+typedef struct { int16_t x, y, vx, vy; uint8_t live; } orb_t;  /* see FALLS */
+#define FALLS 2             /* a live orb with weight */
 typedef struct {
     int16_t x, y;
     uint8_t live, age, first, last, slow, move;
@@ -78,25 +84,39 @@ static foe_t *g_boss;
 static const struct { uint16_t at; uint8_t kind, count, gap, y; } waves[] = {
     {   160, K_BEETLE,    3, 30,  50 }, {   420, K_BEETLE,    3, 30,  96 },
     {   640, K_JELLY,     2, 90,  70 }, {   860, K_DRAGONFLY, 3, 24,  40 },
-    {  1080, K_BEETLE,    4, 28,  74 }, {  1300, K_LEAPER,    3, 40, 230 },
+    {   980, K_TORTOISE,  1,  1,   0 }, {  1080, K_BEETLE,    4, 28,  74 },
+    {  1300, K_LEAPER,    3, 40, 230 }, {  1420, K_COBRA,     2, 90,   0 },
     {  1520, K_JELLY,     3, 70,  50 }, {  1640, K_DRAGONFLY, 3, 24,  90 },
-    {  1900, K_MASK,      1,  1,  60 }, {  2140, K_BEETLE,    4, 26, 104 },
-    {  2380, K_LEAPER,    4, 34, 200 }, {  2560, K_DRAGONFLY, 4, 22,  60 },
-    {  2800, K_MASK,      2, 60,  44 }, {  3120, K_JELLY,     3, 60,  80 },
-    {  3300, K_BEETLE,    5, 26,  46 }, {  3560, K_LEAPER,    5, 30, 240 },
-    {  3780, K_DRAGONFLY, 5, 20,  84 }, {  4040, K_MASK,      2, 80,  76 },
-    {  4240, K_BEETLE,    3, 24, 110 }, {  4460, K_JELLY,     3, 50,  56 },
+    {  1760, K_TORTOISE,  2, 80,   0 }, {  1900, K_MASK,      1,  1,  60 },
+    {  2040, K_LION,      2, 50,   0 }, {  2140, K_BEETLE,    4, 26, 104 },
+    {  2380, K_LEAPER,    4, 34, 200 }, {  2460, K_COBRA,     2, 70,   0 },
+    {  2560, K_DRAGONFLY, 4, 22,  60 }, {  2700, K_LION,      2, 44,   0 },
+    {  2800, K_MASK,      2, 60,  44 }, {  3000, K_TORTOISE,  2, 70,   0 },
+    {  3120, K_JELLY,     3, 60,  80 }, {  3300, K_BEETLE,    5, 26,  46 },
+    {  3420, K_COBRA,     3, 60,   0 }, {  3560, K_LEAPER,    5, 30, 240 },
+    {  3680, K_LION,      3, 40,   0 }, {  3780, K_DRAGONFLY, 5, 20,  84 },
+    {  3940, K_TORTOISE,  2, 60,   0 }, {  4040, K_MASK,      2, 80,  76 },
+    {  4240, K_BEETLE,    3, 24, 110 }, {  4340, K_LION,      2, 50,   0 },
+    {  4460, K_JELLY,     3, 50,  56 }, {  4580, K_COBRA,     2, 60,   0 },
     {  4700, K_DRAGONFLY, 4, 20,  46 }, {  5100, K_CRAB,      1,  1, 104 },
-    {  5320, K_DRAGONFLY, 4, 22,  70 }, {  5540, K_LEAPER,    5, 26, 220 },
-    {  5760, K_BEETLE,    5, 24,  60 }, {  6000, K_MASK,      2, 50,  52 },
-    {  6260, K_JELLY,     4, 50,  66 }, {  6480, K_DRAGONFLY, 5, 18, 100 },
-    {  6740, K_LEAPER,    6, 24, 250 }, {  6960, K_BEETLE,    5, 22,  90 },
-    {  7200, K_MASK,      3, 60,  40 }, {  7540, K_DRAGONFLY, 5, 18,  50 },
+    {  5320, K_DRAGONFLY, 4, 22,  70 }, {  5440, K_TORTOISE,  2, 70,   0 },
+    {  5540, K_LEAPER,    5, 26, 220 }, {  5660, K_LION,      3, 40,   0 },
+    {  5760, K_BEETLE,    5, 24,  60 }, {  5900, K_COBRA,     3, 60,   0 },
+    {  6000, K_MASK,      2, 50,  52 }, {  6260, K_JELLY,     4, 50,  66 },
+    {  6380, K_LION,      3, 36,   0 }, {  6480, K_DRAGONFLY, 5, 18, 100 },
+    {  6620, K_TORTOISE,  3, 60,   0 }, {  6740, K_LEAPER,    6, 24, 250 },
+    {  6960, K_BEETLE,    5, 22,  90 }, {  7080, K_COBRA,     3, 50,   0 },
+    {  7200, K_MASK,      3, 60,  40 }, {  7340, K_LION,      3, 36,   0 },
+    {  7540, K_DRAGONFLY, 5, 18,  50 }, {  7680, K_TORTOISE,  2, 60,   0 },
     {  7780, K_JELLY,     4, 44,  90 }, {  8000, K_BEETLE,    6, 22,  56 },
-    {  8260, K_LEAPER,    6, 22, 230 }, {  8500, K_MASK,      2, 40,  80 },
-    {  8760, K_DRAGONFLY, 6, 16,  70 }, {  9020, K_BEETLE,    6, 20, 106 },
-    {  9280, K_JELLY,     5, 40,  60 }, {  9500, K_MASK,      3, 50,  50 },
-    {  9800, K_LEAPER,    7, 20, 220 }, { 10040, K_DRAGONFLY, 7, 16,  44 },
+    {  8120, K_COBRA,     3, 50,   0 }, {  8260, K_LEAPER,    6, 22, 230 },
+    {  8380, K_LION,      4, 34,   0 }, {  8500, K_MASK,      2, 40,  80 },
+    {  8640, K_TORTOISE,  2, 60,   0 }, {  8760, K_DRAGONFLY, 6, 16,  70 },
+    {  9020, K_BEETLE,    6, 20, 106 }, {  9160, K_COBRA,     3, 46,   0 },
+    {  9280, K_JELLY,     5, 40,  60 }, {  9400, K_LION,      4, 30,   0 },
+    {  9500, K_MASK,      3, 50,  50 }, {  9660, K_TORTOISE,  3, 56,   0 },
+    {  9800, K_LEAPER,    7, 20, 220 }, {  9920, K_LION,      3, 34,   0 },
+    { 10040, K_DRAGONFLY, 7, 16,  44 }, { 10180, K_COBRA,     3, 46,   0 },
     { 10300, K_BEETLE,    6, 20,  80 }, { 10800, K_ANGLER,    1,  1,  66 }
 };
 #define WAVES (sizeof(waves) / sizeof(waves[0]))
@@ -253,9 +273,13 @@ static void fire(void)
 
 static foe_t *spawn(uint8_t kind, uint8_t place)
 {
-    static const uint16_t hp[KINDS] = { 0, 4, 6, 2, 3, 14, 420, 560 };
-    static const uint8_t half_w[KINDS] = { 0, 17, 12, 20, 18, 14, 48, 46 };
-    static const uint8_t half_h[KINDS] = { 0, 13, 17, 9, 9, 17, 40, 32 };
+    static const uint16_t hp[KINDS] = { 0, 4, 6, 2, 3, 14, 14, 9, 8, 420, 560 };
+    static const uint8_t half_w[KINDS] = {
+        0, 17, 12, 20, 18, 14, 18, 11, 18, 48, 46
+    };
+    static const uint8_t half_h[KINDS] = {
+        0, 13, 17, 9, 9, 17, 15, 17, 14, 40, 32
+    };
     foe_t *f = g_foes;
     uint8_t i;
 
@@ -272,6 +296,8 @@ static foe_t *spawn(uint8_t kind, uint8_t place)
             f->x = F(246);
             f->vx = ENTER_FRAMES;
             g_boss = f;
+        } else if (ON_GROUND(kind)) {
+            f->y = f->home = F(GROUND - half_h[kind]);
         } else if (kind == K_DRAGONFLY) {
             f->vx = -52;
         } else if (kind == K_LEAPER) {
@@ -287,7 +313,7 @@ static foe_t *spawn(uint8_t kind, uint8_t place)
     return 0;
 }
 
-static void orb(int16_t x, int16_t y, int16_t vx, int16_t vy)
+static orb_t *orb(int16_t x, int16_t y, int16_t vx, int16_t vy)
 {
     orb_t *o = g_orbs;
     uint8_t k;
@@ -299,8 +325,9 @@ static void orb(int16_t x, int16_t y, int16_t vx, int16_t vy)
         o->y = y;
         o->vx = vx;
         o->vy = vy;
-        return;
+        return o;
     }
+    return 0;
 }
 
 static void orb_at_player(int16_t x, int16_t y)
@@ -342,7 +369,7 @@ static void hurt(foe_t *f, uint8_t amount, int16_t x, int16_t y)
         memset(g_orbs, 0, sizeof(g_orbs));
         return;
     }
-    g_score += f->kind == K_MASK ? 400 : 150;
+    g_score += f->kind == K_MASK ? 400 : ON_GROUND(f->kind) ? 250 : 150;
     if (f->kind == K_DRAGONFLY || f->kind == K_LEAPER) {
         SMALL_BLAST(f->x, f->y);
     } else {
@@ -433,6 +460,59 @@ static void step_boss(foe_t *f)
     }
 }
 
+/* A cobra's picture: it waits under its slab, comes out, spits and goes. */
+static uint8_t cobra_pose(const foe_t *f)
+{
+    uint16_t age = f->age;
+
+    if (age < 50 || age >= 210) return 0;
+    if (age < 58 || age >= 202) return 1;
+    return age % 40 < 14 && age > 75 ? 3 : 2;
+}
+
+/* The terrace moves 25 1/2 sixteenths of a pixel per frame at the feet, and
+ * so do those who stand on it. */
+static void step_ground(foe_t *f)
+{
+    orb_t *o;
+
+    f->x -= WALK - (f->age & 1);
+    switch (f->kind) {
+    case K_TORTOISE:                    /* walks, stops and fires its mortar */
+        if (f->age % 120 < 70) {
+            f->x -= 6;
+        } else if (f->age % 120 == 88 && f->x < F(312) && f->x > g_x) {
+            o = orb(f->x - F(6), f->y - F(14), (g_x - f->x) >> 6, -58);
+            if (o) o->live = FALLS;
+            SPARK(f->x - F(6), f->y - F(16));
+            effect(FX_MISSILE);
+        }
+        break;
+    case K_COBRA:
+        if (f->age > 75 && f->age < 200 && f->age % 40 == 4) {
+            int16_t vy = (g_y - f->y) >> 5;
+            if (vy < -40) vy = -40;
+            orb(f->x - F(8), f->y - F(9), g_x < f->x ? -30 : 30, vy);
+        }
+        break;
+    case K_LION:                        /* pounces when it is close enough */
+        if (f->y < f->home || f->vy) {
+            f->x -= 26;
+            f->y += f->vy;
+            f->vy += 3;
+            if (f->y >= f->home) {
+                f->y = f->home;
+                f->vy = 0;
+                f->vx = 1;              /* only once */
+            }
+        } else {
+            f->x -= 24;
+            if (!f->vx && f->x < g_x + F(104)) f->vy = -72;
+        }
+        break;
+    }
+}
+
 static void step_foes(void)
 {
     foe_t *f = g_foes;
@@ -479,6 +559,11 @@ static void step_foes(void)
                 orb(f->x, f->y + F(8), -32, 10);
             }
             break;
+        case K_TORTOISE:
+        case K_COBRA:
+        case K_LION:
+            step_ground(f);
+            break;
         default:
             step_boss(f);
         }
@@ -506,6 +591,19 @@ static void steer(shot_t *s)
     s->vy = -((SIN(s->angle) * 3) >> 2);
 }
 
+/* A shot that comes down does not skip off the lake if it can reach somebody
+ * on the terrace. */
+static uint8_t ground_ahead(const shot_t *s)
+{
+    const foe_t *f = g_foes;
+    uint8_t i;
+
+    for (i = 0; i < FOES; i++, f++) {
+        if (ON_GROUND(f->kind) && f->x > s->x && f->x < s->x + F(66)) return 1;
+    }
+    return 0;
+}
+
 static void step_shots(void)
 {
     shot_t *s = g_shots;
@@ -525,14 +623,16 @@ static void step_shots(void)
         }
         s->x += s->vx;
         s->y += s->vy;
-        if (s->kind == S_SKIP && s->vy > 0 && s->y > F(SURFACE)) {
+        if (s->kind == S_SKIP && s->vy > 0 && s->y > F(SURFACE) &&
+            !ground_ahead(s)) {
             s->vy = -s->vy;                 /* the shot skips off the lake */
             splash(s->x);
             effect(FX_SKIP);
         }
         /* Gone when they touch the border: clipped drawing takes longer. */
         if (s->x > F(309) || s->x < F(9) || s->y < F(9) ||
-            s->y > F(180)) {
+            s->y > F(GROUND)) {
+            if (s->y > F(GROUND)) SPARK(s->x, F(GROUND - 2));
             s->kind = S_NONE;
             continue;
         }
@@ -542,7 +642,9 @@ static void step_shots(void)
         /* A beetle's shell stops half of a plain shot. A shot that skipped
          * off the lake hits its soft belly. A boss is weak while it opens. */
         power = s->kind == S_MISSILE ? 4 : 3;
-        if (f->kind == K_BEETLE) power = s->kind == S_BOLT ? 1 : 4;
+        if (f->kind == K_BEETLE || f->kind == K_TORTOISE) {
+            power = s->kind == S_BOLT ? 1 : 4;
+        }
         else if (f->kind >= K_CRAB && boss_pose(f) == 2) power += 2;
         hurt(f, power, s->x, s->y);
         s->kind = S_NONE;
@@ -628,6 +730,9 @@ static int16_t demo_steer(void)
             (!best || f->x < best->x)) best = f;
     }
     if (best) aim = best->y - F(4);
+    if (best && ON_GROUND(best->kind)) {
+        aim = g_weapon == G_LANCE ? F(150) : F(104);    /* shots come down */
+    }
     if (g_boss) aim = g_boss->y + SIN(g_time * 2) * 3 - F(8);
     if (g_gift.live) aim = g_gift.y;
     for (i = 0; i < ORBS; i++, o++) {
@@ -656,7 +761,8 @@ static void step_player(void)
     uint8_t down = (uint8_t)retro_key_down(KEY_DOWN);
     uint8_t left = (uint8_t)retro_key_down(KEY_LEFT);
     uint8_t right = (uint8_t)retro_key_down(KEY_RIGHT);
-    uint8_t trigger = (uint8_t)retro_key_down(KEY_CTRL);
+    uint8_t trigger = (uint8_t)(retro_key_down(KEY_Z) ||
+                                retro_key_down(KEY_CTRL));
     int16_t old_x = g_x, old_y = g_y;
 
     if (g_reload) g_reload--;
@@ -676,7 +782,7 @@ static void step_player(void)
         g_x += (right - left) * 34;
         g_y += (down - up) * 30;
         if (g_x < F(LEFT)) g_x = F(LEFT);
-        if (retro_key_pressed(KEY_SPACE)) {
+        if (retro_key_pressed(KEY_X) || retro_key_pressed(KEY_SPACE)) {
             g_weapon = (g_weapon + 1) % WEAPONS;
             label(g_weapon, g_x, g_y - F(24));
         }
@@ -700,6 +806,7 @@ static void step_dangers(void)
         if (!o->live) continue;
         o->x += o->vx;
         o->y += o->vy;
+        if (o->live == FALLS && g_time & 1) o->vy += 3;
         if (o->x < F(4) || o->x > F(312) || o->y > F(182) || o->y < F(4)) {
             o->live = 0;
             continue;
@@ -760,7 +867,7 @@ void game_start(uint8_t demo, uint16_t clock)
 static void step_waves(void)
 {
     stream_t *s = g_streams;
-    uint8_t i;
+    uint8_t i, live = 0;
 
     if (g_wave_at < WAVES && g_clock >= waves[g_wave_at].at) {
         uint8_t kind = waves[g_wave_at].kind;
@@ -779,10 +886,22 @@ static void step_waves(void)
         }
         g_wave_at++;
     }
+    /* They come over the border one after the other, and not while somebody
+     * leaves: clipped drawing takes longer. */
+    for (i = 0; i < FOES; i++) {
+        if (!g_foes[i].kind) continue;
+        live += g_foes[i].x > F(304) || g_foes[i].x < F(28) ? MOST_FOES : 1;
+    }
     s = g_streams;
     for (i = 0; i < STREAMS; i++, s++) {
         if (!s->left || --s->wait) continue;
-        spawn(s->kind, s->y);
+        if (s->kind < K_CRAB && (g_full || live >= MOST_FOES)) {
+            s->wait = 1;                /* until there is room */
+            continue;
+        }
+        /* Masks stay for a while, so each has its own height. */
+        spawn(s->kind, s->kind == K_MASK ? s->y + s->left * 30 - 30 : s->y);
+        live = MOST_FOES;
         s->wait = s->gap;
         s->left--;
     }
@@ -792,6 +911,7 @@ static uint8_t any_control(void)
 {
     return retro_key_down(KEY_UP) || retro_key_down(KEY_DOWN) ||
            retro_key_down(KEY_LEFT) || retro_key_down(KEY_RIGHT) ||
+           retro_key_down(KEY_Z) || retro_key_down(KEY_X) ||
            retro_key_down(KEY_CTRL) || retro_key_down(KEY_SPACE);
 }
 
@@ -928,7 +1048,7 @@ void game_cover(void)
 static void draw_foe(const foe_t *f, uint8_t i)
 {
     int16_t x = f->x >> 4, y = f->y >> 4;
-    uint8_t step = (uint8_t)((g_time >> 2) + i);
+    uint8_t step = (uint8_t)((g_time >> 2) + i), turn;
 
     /* Clipped drawing is slow, so the last few pixels at the border wait. */
     if (f->kind < K_CRAB && (x < -12 || x > 332)) return;
@@ -948,6 +1068,17 @@ static void draw_foe(const foe_t *f, uint8_t i)
     case K_MASK:
         put(SPR_MASK + (f->age > 90 && f->age % 90 < 50 && f->age % 90 > 16),
             x, y);
+        break;
+    case K_TORTOISE:
+        turn = (uint8_t)(f->age % 120);
+        put(SPR_TORTOISE + (turn < 70 ? (f->age >> 3) % 3 :
+                            turn >= 84 && turn < 100 ? 3 : 0), x, GROUND);
+        break;
+    case K_COBRA:
+        put(SPR_COBRA + cobra_pose(f), x, GROUND);
+        break;
+    case K_LION:
+        put(SPR_LION + (f->vy ? 3 : (f->age >> 2) % 3), x, y + f->half_h);
         break;
     case K_CRAB:
     case K_ANGLER:
@@ -1049,7 +1180,8 @@ void game_draw(void)
             mirror_y(g_y >> 4));
     }
     for (i = 0; i < FOES; i++) {
-        if (g_foes[i].kind == K_JELLY && g_foes[i].x < F(304)) {
+        if (g_foes[i].kind == K_JELLY && g_foes[i].x < F(304) &&
+            g_foes[i].x > F(14)) {
             put(SPR_JELLY_MIRROR, g_foes[i].x >> 4, mirror_y(g_foes[i].y >> 4));
         }
     }
@@ -1076,23 +1208,24 @@ void game_draw(void)
     }
     for (i = 0; i < ORBS; i++) {
         if (g_orbs[i].live) {
-            put(SPR_ORB + ((g_time >> 2) & 1), g_orbs[i].x >> 4,
+            put((g_orbs[i].live == FALLS ? SPR_SHELL : SPR_ORB) +
+                    ((g_time >> 2) & 1), g_orbs[i].x >> 4,
                 g_orbs[i].y >> 4);
         }
     }
     if (g_label.left > 20 || g_label.left & 2) {
         int16_t y = g_label.y >> 4;
-        put(SPR_NAME + g_label.name, g_label.x >> 4, y < 5 ? 5 : y);
+        put_text(ART_NAMES + g_label.name, g_label.x >> 4, y < 5 ? 5 : y);
     }
     draw_status();
     if (g_part == P_FLY && g_clock > 20 && g_clock < 140) {
-        put(SPR_TITLE, 160, 70);
+        put_text(0, 160, 70);
     } else if (g_part == P_BOSS && g_part_time < WARNING_FRAMES &&
                g_part_time % 45 < 32) {
-        put(SPR_TITLE + 1, 160, 70);
+        put_text(1, 160, 70);
     } else if (g_part == P_CLEAR && g_part_time > 40) {
-        put(SPR_TITLE + 2, 160, 70);
+        put_text(2, 160, 70);
     } else if (g_part == P_OVER) {
-        put(SPR_TITLE + 3, 160, 70);
+        put_text(3, 160, 70);
     }
 }

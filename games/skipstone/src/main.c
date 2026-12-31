@@ -36,6 +36,7 @@
 #define PIT_RATE      1193182UL
 #define FRAME_CLOCKS  17025U        /* PIT clocks in one 70 Hz frame */
 #define BUSY_CLOCKS   12500U        /* 10.5 ms of work: see g_crowded */
+#define FULL_CLOCKS   12200U        /* 10.2 ms: no new enemies for now */
 #define FRONT_SPEED   (4 * 256)
 #define SKY_SHIFT     10
 #define PLACES        16            /* of the chunk map: a power of 2 */
@@ -71,6 +72,7 @@ static uint32_t g_travel;
 /* Frames for which the lake stays calm and the colors wait, because there is
  * much to draw for this computer. */
 static uint8_t g_crowded;
+uint8_t g_full;                     /* see FULL_CLOCKS */
 
 /*--- clock ----------------------------------------------------------------*/
 
@@ -179,6 +181,13 @@ void put(uint16_t id, int16_t x, int16_t y)
     } else {
         retro_ring_add(&g_ring, g_sprites[id], x, y);
     }
+}
+
+void put_text(uint8_t text, int16_t x, int16_t y)
+{
+    const art_letter_t *letter = art_texts[text];
+
+    for (; letter->sprite; letter++) put(letter->sprite, x + letter->x, y);
 }
 
 int16_t left_edge(uint16_t id)
@@ -464,6 +473,7 @@ static void run(uint16_t limit)
         blending = g_busy && !g_crowded;
         if (blending) blend_colors();
         work = clock_read() - last;
+        g_full = work > FULL_CLOCKS;
         if (work > BUSY_CLOCKS) g_crowded = 40;
         else if (g_crowded) g_crowded--;
         shown = flip(last);

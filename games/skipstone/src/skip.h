@@ -16,9 +16,11 @@
 #define SIN(a)        (art_sine[(uint8_t)(a)])
 
 extern uint16_t g_time;             /* frames, for animation */
+extern uint8_t g_full;              /* the last frame had no time left */
 
 /* main.c: drawing, scenery and light */
 void put(uint16_t sprite, int16_t x, int16_t y);
+void put_text(uint8_t text, int16_t x, int16_t y);   /* x is its middle */
 int16_t left_edge(uint16_t sprite);  /* from its x to its first column */
 void cover(uint16_t sprite, int16_t x, int16_t y);
 void cover_boss(uint8_t boss, int16_t x, int16_t y);
