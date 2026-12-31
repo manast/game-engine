@@ -16,8 +16,8 @@ def index(o):
 def rot(ram,a,w=20,h=6):
     c,s=np.cos(a),np.sin(a); return glow(20,20,lambda x,y:np.clip(1.25-abs(-x*s+y*c)/(h*.5)*1.1-np.clip(-(x*c+y*s)/(w*.5),0,1)**1.5*.9-np.clip((x*c+y*s)/(w*.5)-.55,0,1)*2.2,0,1),ram)
 def reflect(o):
-    s=Image.fromarray(o).transpose(Image.FLIP_TOP_BOTTOM); q=np.array(s.resize((s.width,s.height*2//5),Image.NEAREST))
-    q[...,:3]=(q[...,:3]*np.array([.42,.62,.70])+np.array([4,18,34])).astype(np.uint8); p=index(q); p[1::3]=np.roll(p[1::3],1,1); return p
+    s=Image.fromarray(o).transpose(Image.FLIP_TOP_BOTTOM); q=np.array(s.resize((s.width,s.height//2),Image.NEAREST))
+    q[...,:3]=(q[...,:3]*np.array([.60,.72,.78])+np.array([4,14,24])).astype(np.uint8); p=index(q); p[2::4]=np.roll(p[2::4],1,1); return p
 FONT={'0':'01110100011001110101110011000101110','1':'00100011000010000100001000010001110','2':'01110100010000100010001000100011111','3':'11110000010000101110000010000111110','4':'00010001100101010010111110001000010','5':'11111100001111000001000011000101110','6':'00110010001000011110100011000101110','7':'11111000010001000100010000100001000','8':'01110100011000101110100011000101110','9':'01110100011000101111000010001001100'}
 def digit(s):
     o=np.zeros((9,7,4),np.uint8); c=ramp('gold',10); b=np.array([int(q) for q in s]).reshape(7,5); g=np.pad(b,1)

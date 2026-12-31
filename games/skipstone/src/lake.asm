@@ -35,7 +35,10 @@ _mirror_pixels:
     mov dx, [bp+10]
     lds di, [bp+18]
     lfs si, [bp+6]
-    lgs ax, [bp+12]                 ; the tables start at offset 0
+    mov ax, [bp+12]                 ; the tables start on a paragraph, but
+    shr ax, 4                       ; the linker may put other data before
+    add ax, [bp+14]                 ; them in the same segment
+    mov gs, ax
     mov bp, [bp+16]
     and bp, 127
     add bp, 256
@@ -57,6 +60,8 @@ _mirror_pixels:
     and ax, STONE - 1
     jmp .shade
 .stone:
+    add ax, bx                      ; half the ripple: the columns and faces
+    sar ax, 1                       ; have to stay readable
     cmp ax, STONE
     jae .not_dark
     mov ax, STONE

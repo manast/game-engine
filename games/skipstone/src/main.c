@@ -312,8 +312,8 @@ static void update_lake(uint16_t sky_x)
                 g_ring.stale + WATER_TOP / RETRO_RING_CELL_ROWS, drawn, start,
                 ART_WATER_ROWS);
     for (r = (frame >> 1) & (every - 1); r < ART_WATER_ROWS; r += every) {
-        int8_t wave = (int8_t)((SIN(phase + g_ripple[r]) * (int16_t)(r + 8) +
-                                SIN(phase + r * 9) * (int16_t)(r + 4)) >> 10);
+        int8_t wave = (int8_t)((SIN(phase + g_ripple[r]) * (int16_t)((r >> 1) + 8) +
+                                SIN(phase + r * 9) * (int16_t)((r >> 1) + 3)) >> 10);
         if (wave != drawn[r]) {
             drawn[r] = wave;
             g_cells[r] = RETRO_RING_ALL_CELLS;
