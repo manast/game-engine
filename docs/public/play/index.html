@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skipstone: play it in your browser</title>
+<meta name="description" content="A side-scrolling shooter for MS-DOS and 386 computers, running in your browser.">
+<meta name="theme-color" content="#0e0b14">
+<meta property="og:title" content="Skipstone">
+<meta property="og:description" content="A side-scrolling shooter for MS-DOS and 386 computers. Play it in your browser.">
+<meta property="og:image" content="https://manast.github.io/game-engine/play/poster.png">
+<link rel="stylesheet" href="play.css">
+</head>
+<body>
+<main>
+  <div id="stage">
+    <canvas id="screen" width="1280" height="1200" aria-label="Skipstone game screen"></canvas>
+    <button id="start" type="button"><span id="start-label">Play</span></button>
+    <div id="pad" class="touch" aria-hidden="true"><i></i></div>
+    <div id="buttons" class="touch" aria-hidden="true">
+      <b data-key="x">X<small>weapon</small></b>
+      <b data-key="z">Z<small>fire</small></b>
+    </div>
+  </div>
+  <div id="bar">
+    <p id="keys"><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> fly</span>
+      <span><kbd>Z</kbd> fire</span> <span><kbd>X</kbd> change weapon</span> <span><kbd>Esc</kbd> title</span></p>
+    <p id="tools"><button id="mute" type="button" aria-pressed="false">Mute</button>
+      <button id="full" type="button">Full screen</button></p>
+  </div>
+  <footer>
+    <p>Skipstone is written for MS-DOS on a 386 with VGA. Here it runs in an emulator, unchanged.
+      High scores are kept in this browser. <a href="skip.exe" download>Download SKIP.EXE</a> ·
+      <a href="https://github.com/manast/game-engine">Game engine on GitHub</a></p>
+    <p>The emulator is DOSBox in the <a href="https://www.npmjs.com/package/emulators/v/8.4.0">js-dos build 8.4.0</a>,
+      under the <a href="emulators/LICENSE.txt">GNU GPL, version 2</a>.
+      <a href="https://github.com/js-dos/emulators/tree/v8.4.0">Its source code</a>.</p>
+  </footer>
+</main>
+<script src="emulators/emulators.js"></script>
+<script src="play.js"></script>
+</body>
+</html>
