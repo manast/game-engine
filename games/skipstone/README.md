@@ -30,7 +30,7 @@ kinds of enemies and two bosses.
 | `src/front.c` | Title, how to play, high scores, and the order of these screens |
 | `src/sound.c` | Music and effects |
 | `art/make_art.py` | Computes all pictures. Needs Python 3 with NumPy and Pillow: `python3 games/skipstone/art/make_art.py games/skipstone` |
-| `art/ship.py`, `art/foes.py`, `art/ground.py`, `art/letters.py`, `art/bosses.py`, `art/sparks.py`, `art/letters.py` | The sprites, drawn at their final size with the tools in `art/pixels.py` |
+| `art/ship.py`, `art/foes.py`, `art/ground.py`, `art/storm.py`, `art/letters.py`, `art/bosses.py`, `art/sparks.py`, `art/letters.py` | The sprites, drawn at their final size with the tools in `art/pixels.py` |
 | `sound/make_music.py`, `sound/make_effects.py` | Compute the tune and the effects |
 
 Everything in `data/`, and `art.h`, `data.asm`, `tune.h` and `effects.h`, is
