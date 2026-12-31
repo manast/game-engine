@@ -7,7 +7,7 @@ import glob, multiprocessing as mp, os, pickle, struct, sys
 os.environ.setdefault('OMP_NUM_THREADS','1')
 import numpy as np
 from PIL import Image
-import scenery as S, scenery2, storm
+import scenery as S, scenery2, scenery3, storm, furnace
 from fx import *
 import ship, foes, ground, bosses, sparks, label
 from letters import SMALL, SMALL_WIDTHS, small, logo, key
@@ -33,7 +33,7 @@ def rgba(p):
     """A picture made of palette steps as colors, for the mirrors."""
     o=np.zeros(p.shape+(4,),np.uint8); o[...,:3]=RGB[p]; o[...,3]=(p>0)*255; return o
 # Texts are put together from letters: whole pictures took 20 KB more.
-TITLES=('STAGE 1','STAGE 2','WARNING','STAGE CLEAR','GAME OVER','PRESS FIRE','HOW TO PLAY','HIGH SCORES','NEW HIGH SCORE')
+TITLES=('STAGE 1','STAGE 2','STAGE 3','WARNING','STAGE CLEAR','GAME OVER','PRESS FIRE','HOW TO PLAY','HIGH SCORES','NEW HIGH SCORE')
 BIG=sorted(set(''.join(TITLES))-{' '})
 def layout(text,first,L,size,serif=True):
     """The sprite and the place of each letter, from the middle of the text on."""
@@ -56,18 +56,28 @@ def strips(f,n):
     """The picture of f as n pictures side by side. Only the one at the border of the screen has to be clipped, which is slow."""
     def one(i): p=f().copy(); e=np.linspace(0,p.shape[1],n+1).astype(int); p[:,:e[i]]=0; p[:,e[i+1]:]=0; return p
     return [lambda i=i:one(i) for i in range(n)]
-WIDE=dict(RAFT=4,HARPOONER=3)
-L+=[(n,[g for q in f for g in strips(q,WIDE[n])],o) if n in WIDE else (n,f,o) for n,f,o in storm.SPRITES]
-BOSSES=dict(CRAB=(bosses.crab,46),ANGLER=(bosses.angler,70),GALLEON=(lambda i,_:storm.GALLEON[0](i),storm.GALLEON[1]))        # the picture of a pose, and the column between the front and the back
+WIDE=dict(RAFT=4,HARPOONER=3,SLAB=4,GOLEM=3)
+L+=[(n,[g for q in f for g in strips(q,WIDE[n])],o) if n in WIDE else (n,f,o) for n,f,o in storm.SPRITES+furnace.SPRITES]
+def molten(p):
+    """A splash of lava: the picture p with fire in place of water."""
+    g,f=RM['glass'],RM['fire2']; q=index(p) if p.ndim==3 else p.copy(); m=q>0; b=np.zeros(q.shape); c=RGB[q].sum(-1); b[m]=np.clip((c[m]-c[m].min())/max(1,np.ptp(c[m])),0,1); q[m]=(f[0]+8+np.round(b[m]*(f[1]-9))).astype(np.uint8); return q
+L=[(n,[f[1],f[3],f[2]],o) if n=='WORM_HEAD' else (n,f[3:],o) if n=='GOLEM' else (n,f,o) for n,f,o in L]       # up, level with an open mouth, down; and one golem that waits
+L.append(('EMBER',[lambda i=i:molten(splash(i)) for i in range(4)],(None,21)))
+BOSSES=dict(CRAB=(bosses.crab,46),ANGLER=(bosses.angler,70),GALLEON=(lambda i,_:storm.GALLEON[0](i),storm.GALLEON[1]),
+ LADLE=(lambda i,_:furnace.LADLE[0](i),furnace.LADLE[1]),FOUNDER=(lambda i,_:furnace.FOUNDER[0](i),furnace.FOUNDER[1]))        # the picture of a pose, and the column between the front and the back
 def moving(P,split):
-    """The two rectangles, front and back, outside of which the poses P are equal. Only they are stored once per pose."""
-    d=(P[0]!=P[1])|(P[0]!=P[2]); X=np.arange(d.shape[1]); out=[]
-    for half in(X<split,X>=split): y=np.nonzero((d&half).any(1))[0]; x=np.nonzero((d&half).any(0))[0]; out.append((x[0],y[0],x[-1]+1,y[-1]+1))
-    return out
+    """Two masks, front and back, of what is not the same in all the poses P. Only that is stored once per pose. Gaps of a few pixels are filled, for longer runs."""
+    d=(P[0]!=P[1])|(P[0]!=P[2]); g=d.copy()
+    for k in range(1,5): g|=np.roll(d,k,1)
+    e=g.copy()
+    for k in range(1,5): e&=np.roll(g,-k,1)
+    d|=e; X=np.arange(d.shape[1]); return d&(X<split),d&(X>=split)
 # One line per stage: the module with its scenery, and the enemies and bosses that it needs. An enemy may be in several stages.
 # A scenery module has H, RM, _B, base(), chunk(k), ground() with 24 rows, or up to 32 if the foreground heaves, palette(t) for each of its PALETTES (4 if it does not say) and water_tables(), like scenery.py. RM and the sizes must be the same in all.
-STAGES=[(S,'BEETLE JELLY JELLY_MIRROR DRAGONFLY LEAPER MASK TORTOISE COBRA LION SHELL CRAB ANGLER'.split()),
- (scenery2,'PETREL RAY BUOY SQUALL HARPOONER RAFT ANCHOR EEL_HEAD EEL_BODY EEL_TAIL GALLEON'.split())]
+# The titles run on stage 1, so it has their pictures.
+STAGES=[(S,'BEETLE JELLY JELLY_MIRROR DRAGONFLY LEAPER MASK TORTOISE COBRA LION SHELL LOGO KEYS CRAB ANGLER'.split()),
+ (scenery2,'PETREL RAY BUOY SQUALL HARPOONER RAFT ANCHOR EEL_HEAD EEL_BODY EEL_TAIL GALLEON'.split()),
+ (scenery3,'FIREBAT SKULL GOLEM SLAB BELLOWS WORM_HEAD WORM_BODY WORM_TAIL EMBER LADLE FOUNDER'.split())]
 FOES=sorted({n for _,g in STAGES for n in g}); L.sort(key=lambda e:e[0] in FOES)      # what all stages share comes first
 SHAPED=dict(HERO=len(ship.BANKS),FRONT=4)       # sprites with a shape, beside the bosses
 SHEET=20600                                     # bytes; see stage.c
@@ -122,13 +132,13 @@ if __name__=='__main__':
         for i,p in enumerate(P): add(n if i==0 else None,p,*(o or (None,None)))
     for n in BOSSES:
         P=[R[(n,i)] for i in range(3)]; rects=moving(P,BOSSES[n][1]); body=P[0].copy()
-        for x0,y0,x1,y1 in rects: body[y0:y1,x0:x1]=0
+        for m in rects: body[m]=0
         first=n
         for q in pieces(body): add(first,q); first=None
         # A moving part has its three poses one after the other.
-        for part,(x0,y0,x1,y1) in zip(('_FRONT','_BACK'),rects):
+        for part,m in zip(('_FRONT','_BACK'),rects):
             poses=[]
-            for i in range(3): q=np.zeros_like(body); q[y0:y1,x0:x1]=P[i][y0:y1,x0:x1]; poses.append(q)
+            for i in range(3): poses.append(np.where(m,P[i],0).astype(np.uint8))
             for i,q in enumerate(poses): add(None if i else n+part,q,box=sum((q>0).astype(int) for q in poses))
         ENDS.append((n+'_END',len(SP)))
         # All parts together hide more cells than each one by itself, so there is a shape for the whole boss too.
@@ -158,8 +168,8 @@ if __name__=='__main__':
                         shapes+=t
             if g in BOSSES: P,ox,oy=WHOLE[list(BOSSES).index(g)]; covers[g]=(base+len(shapes),ox,oy,P[0].shape[1]); shapes+=shape(P)[0]
         sheets=[b'']
-        for k in range(len(SP)):
-            if group[k] not in groups: continue
+        # Large ones first: near the end of the memory only small blocks are left.
+        for k in sorted((k for k in range(len(SP)) if group[k] in groups),key=lambda k:-max(0,int((SP[k][1]>0).sum()))):
             b=picture(k,of.get(k,0))
             if len(sheets[-1])+len(b)+2>SHEET: sheets.append(b'')
             sheets[-1]+=b

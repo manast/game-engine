@@ -37,6 +37,7 @@
 #define FRAME_CLOCKS  17025U        /* PIT clocks in one 70 Hz frame */
 #define BUSY_CLOCKS   12500U        /* 10.5 ms of work: see g_crowded */
 #define FULL_CLOCKS   12200U        /* 10.2 ms: no new enemies for now */
+#define HEAVY_CLOCKS  14700U        /* 12.3 ms: the ship's mirror goes away */
 #define FRONT_SPEED   (4 * 256)
 #define SKY_SHIFT     10
 #define FRONT_SCENE   60000U        /* for /T and /P: the title screens */
@@ -59,6 +60,7 @@ static uint32_t g_travel;
 /* Frames for which the lake stays calm and the colors wait, because there is
  * much to draw for this computer. */
 static uint8_t g_crowded;
+uint8_t g_heavy;                    /* frames without the ship's mirror */
 uint8_t g_full;                     /* see FULL_CLOCKS */
 
 /*--- clock ----------------------------------------------------------------*/
@@ -275,11 +277,11 @@ void move_floor(retro_line_t __far *lines, uint32_t __far *places,
 /* Only every fourth lake line may move per frame; see demos/dragon_lake. In
  * a crowded scene the waves take twice as long and only every eighth line may
  * move. */
-static uint8_t g_storm;
+static uint8_t g_sea;
 
-void storm(uint8_t on)
+void set_lake(uint8_t kind)
 {
-    g_storm = on;
+    g_sea = kind;
 }
 
 static void update_lake(uint16_t sky_x)
@@ -292,7 +294,7 @@ static void update_lake(uint16_t sky_x)
     uint8_t phase, r;
 
     frame++;
-    waves += calm ? 1 : 2 + g_storm;
+    waves += calm || g_sea == LAVA ? 1 : 2 + g_sea;
     phase = (uint8_t)(waves >> 1);
     still_lines(g_lines, g_cells,
                 g_ring.stale + WATER_TOP / RETRO_RING_CELL_ROWS, drawn, start,
@@ -308,7 +310,7 @@ static void update_lake(uint16_t sky_x)
     for (; r < ART_WATER_ROWS; r += 4) {
         int16_t swell = SIN(phase + g_ripple[r]) * (int16_t)((r >> 1) + 8) +
                         SIN(phase + r * 9) * (int16_t)((r >> 1) + 3);
-        int8_t wave = (int8_t)((g_storm ? swell + (swell >> 1) : swell) >> 10);
+        int8_t wave = (int8_t)((g_sea == HIGH_SEA ? swell + (swell >> 1) : swell) >> 10);
         if (wave != drawn[r]) {
             drawn[r] = wave;
             g_cells[r] = RETRO_RING_ALL_CELLS;
@@ -365,7 +367,7 @@ static uint8_t g_flash;             /* the step, from 1 on */
 
 void lightning(void)
 {
-    if (!g_storm || g_busy || g_flash || g_crowded) return;
+    if (!g_sea || g_busy || g_flash || g_crowded) return;
     g_flash = 1;
     g_chunk = 0;
 }
@@ -535,6 +537,8 @@ static void run(uint16_t limit)
         else if (g_flash) flash_colors();
         work = clock_read() - last;
         g_full = work > FULL_CLOCKS;
+        if (work > HEAVY_CLOCKS) g_heavy = 60;
+        else if (g_heavy) g_heavy--;
         if (work > BUSY_CLOCKS) g_crowded = 40;
         else if (g_crowded) g_crowded--;
         shown = flip(last);

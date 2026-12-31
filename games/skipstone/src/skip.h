@@ -20,6 +20,7 @@
 extern uint16_t g_time;             /* frames, for animation */
 #define STAGE_SCENE   20000U        /* from here on a scene is in stage 2 */
 
+extern uint8_t g_heavy;             /* there is no time for the ship's mirror */
 extern uint8_t g_full;              /* the last frame had no time left */
 
 #define CHUNK_WIDTH   (ART_CHUNK_BYTES * 4)
@@ -92,7 +93,9 @@ void blackout(uint8_t palette, uint8_t dim);    /* then the light comes up,
                                      * on dim scenery only half */
 
 void lightning(void);               /* only if there is time for it */
-void storm(uint8_t on);             /* a high sea */
+enum { STILL, HIGH_SEA, LAVA };
+void set_lake(uint8_t kind);        /* how it moves; lightning needs one of the
+                                     * last two */
 void fail(void);                    /* ends the program: no memory or no disk */
 
 /* game.c */

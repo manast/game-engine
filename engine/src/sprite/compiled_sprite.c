@@ -224,7 +224,9 @@ void retro_sprite_pool_trim(retro_sprite_pool_t *pool)
 {
     uint16_t size = pool->used;
 
-    if (pool->block_count == 0) return;
+    /* A block that is trimmed already must not grow again: `used` no longer
+     * says how much of it there is. */
+    if (pool->block_count == 0 || size >= pool->block_size) return;
     /* DOS works in paragraphs, so the block may stay a little larger. */
     block_shrink(pool->blocks[pool->block_count - 1], size);
     pool->used = pool->block_size;
