@@ -869,7 +869,7 @@ void game_step(void)
 static int16_t mirror_y(int16_t y)
 {
     y = 142 + ((SURFACE - y) * 5 >> 4);
-    return y > 168 ? 168 : y;           /* clipped drawing takes longer */
+    return y > 166 ? 166 : y;           /* clipped drawing takes longer */
 }
 
 typedef void (*draw_t)(uint16_t sprite, int16_t x, int16_t y);
