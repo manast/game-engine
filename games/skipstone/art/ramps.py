@@ -7,6 +7,10 @@ R={'ivory':['#0c0c20','#34304c','#746c7c','#bcb0a4','#f0e2c0','#fffbe8'],'teal':
 'stone':['#0e1024','#2c3048','#5a5a68','#98907e','#d8c69a','#fff4cc'],'dark':['#04040c','#0a0a1a','#141428','#1e1e38','#2a2a48','#3a3a5c']}
 R['fire2']=['#3a0818','#8c1420','#d83a18','#ff8420','#ffcc40','#fff4a0','#ffffff']; R['smoke']=['#0c0a1a','#241c34','#443450','#745c70','#a88c90']
 R['blue']=['#0a1050','#1440b0','#2090f0','#80e0ff','#ffffff']; R['green']=['#043028','#0a8050','#30e078','#c0ffb0','#ffffff']; R['pink']=['#30084a','#a01890','#ff50b0','#ffc0e0','#ffffff']
+# Steps of each ramp in the palette, and its first index (see scenery.py for the ranges before them).
+SIZES=dict(ivory=12,teal=10,gold=10,crimson=12,violet=12,steel=8,fire2=16,glass=6,smoke=7,blue=8,green=8,pink=8,stone=10)
+FIRST={}; _i=127
+for _k,_v in SIZES.items(): FIRST[_k]=_i; _i+=_v
 def ramp(n,k):
     c=np.array([[int(s[i:i+2],16) for i in(1,3,5)] for s in R[n]],float); t=np.linspace(0,1,k); return np.stack([np.interp(t,np.linspace(0,1,len(c)),c[:,j]) for j in range(3)],1)
 def color(om,ov,k=14,outline=True):

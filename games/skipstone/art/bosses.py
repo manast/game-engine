@@ -1,0 +1,104 @@
+"""The two bosses. What moves should stay together at the front and at the back, see moving() in make_art.py."""
+from pixels import *
+import numpy as np
+RED=[(.16,10),(.36,8),(.6,6),(.82,4),(1,2)]; DIM=[(.3,6),(.6,4),(1,2)]; GOLD=[(.22,9),(.45,7),(.72,5),(1,3)]
+def arm(c,pts,rs,ram,st):
+    """A limb with its own dark edge, so that it stands out from what is behind."""
+    m,_=c.limb(pts,[r+1 for r in rs]); c.put(m,ram,0); m,u=c.limb(pts,rs); return c.put(m,ram,steps((u+1)/2,st))
+def knob(c,x,y,r,st=GOLD): c.put(c.ellm(x,y,r+.9,r+.9),'gold',0); ball(c,x,y,r,r,'gold',st)
+def crab(i,claw):
+    """A hermit crab that carries a drowned shrine. i is the step of the legs, claw how far the claw opens."""
+    c=Canvas(118,98); L=[(0,0,0),(-4,3,0),(0,-3,-4)][i]; F=[(0,0,0),(3,-4,0),(-4,0,2)][i]
+    # far legs, dark
+    for k,x in enumerate((58,74,90)):
+        l=L[2-k]; f=F[2-k]; arm(c,[(x,64),(x+9+k*2,54+l),(x+14+k*3+f,72+l*.5),(x+11+k*3+f,90+min(l,0))],[3.4,3,2.2,.7],'crimson',[(.4,4),(1,2)])
+    # far claw
+    d=0; arm(c,[(44,62),(34,56),(30,50-d)],[3.4,3.2,3.6],'crimson',DIM); m=c.poly([(32,54-d),(24,53-d),(16,46-d),(19,40-d),(23,46-d),(28,45-d),(24,39-d),(30,40-d),(35,47-d)],'crimson',4); c.path([(24,40-d),(30,41-d),(34,47-d)],'crimson',7,m); c.path([(17,46-d),(24,52-d),(32,53-d)],'crimson',1,m)
+    # shrine: steps, dark hall with the idol, columns, beam, roof
+    S=lambda x0,y0,x1,y1,v:(c.poly([(x0,y0),(x1,y0),(x1,y1),(x0,y1)],'stone',v),c.line(x0,y0,x1-1,y0,'stone',min(v+3,9)),c.line(x0,y1-1,x1-1,y1-1,'stone',1),c.poly([(x1-5,y0),(x1,y0),(x1,y1),(x1-5,y1)],'stone',max(v-3,1)))
+    c.poly([(56,18),(92,18),(92,40),(56,40)],'violet',0); c.poly([(58,20),(90,20),(90,24),(58,24)],'violet',1)
+    g=c.ellm(74,30,8,9.6); c.put(g,'fire2',2); c.put(c.ellm(74,30.4,5.8,7.6),'fire2',5); ball(c,74,28,3.6,4,'fire2',[(.3,15),(.55,12),(1,9)]); c.poly([(69,33),(79,33),(81,39),(67,39)],'fire2',9); c.poly([(71,34),(76,34),(76,39),(70,39)],'fire2',12); c.dot(73,28,'fire2',3); c.dot(76,28,'fire2',3)
+    for x in(55,64,81,90):
+        c.poly([(x-3,18),(x+3,18),(x+3,41),(x-3,41)],'stone',5); 
+        for q,v in((-3,2),(-2,8),(-1,9),(0,6),(1,4),(2,1)): c.line(x+q,20,x+q,38,'stone',v)
+        for y in(18,38): c.poly([(x-4,y),(x+4,y),(x+4,y+3),(x-4,y+3)],'stone',5); c.line(x-4,y,x+1,y,'stone',8); c.line(x-4,y+2,x+3,y+2,'stone',2)
+    c.path([(90,24),(89,28),(91,31)],'stone',1); c.path([(54,30),(56,33),(54,36)],'stone',3)
+    S(50,41,97,45,6); S(46,45,101,50,5); 
+    for x in(58,69,80,91): c.line(x,46,x,48,'stone',2)
+    S(50,14,96,18,6)
+    m,f=c.span([(43,13),(47,11),(54,4),(92,4),(99,11),(103,13)],[(43,14.4),(103,14.4)]); c.put(m,'teal',steps(f,[(.2,7),(.55,6),(.8,5),(1,3)])); 
+    for k in range(-6,7): x0,x1=73+k*3.3,73+k*4.6; c.line(x0,4,x1,13,'teal',2 if k<3 else 1,m); c.line(x0+1,4,x1+1,13,'teal',8 if k<1 else 6 if k<4 else 4,m)
+    c.path([(42,12),(46,11),(53,3)],'gold',8); c.path([(93,3),(100,11),(104,12)],'gold',4); c.line(43,14,103,14,'gold',5); c.line(43,15,103,15,'gold',2); c.poly([(52,2),(94,2),(94,4.5),(52,4.5)],'gold',6); c.line(52,2,93,2,'gold',9)
+    for x in(52,94): c.poly([(x-3,3),(x,-1),(x+2,3)],'gold',8 if x<60 else 5)
+    # carapace
+    m=c.ellm(68,61,31,14.4); c.put(m&(c.Y<50),'crimson',0); m&=c.Y>=50; x,y=(c.X+.5-68)/31,(c.Y+.5-61)/14.4; c.put(m,'crimson',steps(np.hypot((x+.42)*.8,y+.75)/1.6,[(.16,10),(.34,8),(.56,6),(.78,4),(1.4,2)]))
+    b=m&(y>.32); c.put(b,'gold',steps((y-.32)/.68,[(.2,6),(.5,4),(1,2)])); c.put(m&(np.abs(y-.32)<.06),'gold',8); 
+    for q in(47,56,65,74,83,91): c.path([(q,66),(q+1,70),(q+3,74)],'gold',1,b)
+    for q,w in((49,57),(58,55),(68,55),(78,56),(87,58)): knob(c,q,w,1.9)
+    for q,w in((53,61),(64,60),(73,61),(83,62)): c.put(c.ellm(q,w,1.6,1.2),'crimson',3)
+    # head and eyes on stalks
+    ball(c,46,63,10,9,'crimson',RED); c.path([(38,66),(42,69),(48,70)],'crimson',1); c.path([(38,67),(42,70),(48,71)],'gold',6); c.poly([(37,67),(40,68.6),(38,73)],'gold',7); c.poly([(42,69.6),(45,70),(42,75)],'gold',6)
+    for q,w,k in((43,43,0),(36,46,1)):
+        arm(c,[(q+4,58),(q+1,w+3)],[1.8,1.5],'crimson',RED); c.put(c.ellm(q,w,4.2,4.2),'steel',0); ball(c,q,w,3.4,3.4,'fire2',[(.25,15),(.5,13),(.75,10),(1,7)]); c.line(q-1,w-2,q-1,w+1,'steel',0)
+    # near legs
+    for k,x in enumerate((66,79,91)):
+        l=L[k]; f=F[k]; p=[(x,66),(x+5+k*2,58+l),(x+9+k*3+f,76+l*.5),(x+6+k*4+f,96+min(l,0))]; arm(c,p[2:],[3.2,.6],'crimson',RED); arm(c,p[1:3],[4,2.8],'crimson',RED); arm(c,p[:2],[4.2,3.8],'crimson',RED); knob(c,*p[1],3.2); knob(c,*p[2],2.3)
+        c.dot(p[3][0],p[3][1]-1,'gold',7)
+    # near claw: upper arm, wrist, thick lower half and the finger above, which opens
+    o=[0,.28,.6][claw]; arm(c,[(45,68),(33,79),(24,72)],[4.6,4.4,5],'crimson',RED); knob(c,33,79,3.6)
+    pt=(25,64); r=lambda P,a:[(pt[0]+(x-pt[0])*np.cos(a)-(y-pt[1])*np.sin(a),pt[1]+(x-pt[0])*np.sin(a)+(y-pt[1])*np.cos(a)) for x,y in P]
+    def half(P,a,hi,lo):
+        Q=r(P,a); m=c.polym(Q); e=np.pad(m,1); g=(e[:-2,1:-1]|e[2:,1:-1]|e[1:-1,:-2]|e[1:-1,2:]); c.put(g,'crimson',0); H=r(hi,a); f=np.array(H); d=np.min([np.hypot(c.X+.5-(A[0]+(B[0]-A[0])*t),c.Y+.5-(A[1]+(B[1]-A[1])*t)) for A,B in zip(f,f[1:]) for t in np.linspace(0,1,14)],0); c.put(m,'crimson',steps(d,[(1.6,10),(3.6,8),(6.2,6),(8.6,4),(99,3)])); return m
+    half([(33,64),(32,72),(24,76),(14,73),(5,64),(3,56),(9,61),(15,64),(19,63),(24,62)],-o*.35,[(5,59),(12,66),(22,68)],0)
+    for x,y in((10,62),(14,64.4),(18,64)): q=r([(x,y)],-o*.35)[0]; c.put(c.ellm(q[0],q[1],1.4,1.3),'ivory',9)
+    m=half([(33,66),(33,57),(26,50),(16,47),(7,50),(2,56),(10,56),(17,58),(22,62),(25,66)],o*.8,[(28,56),(22,51),(14,49),(6,52)],0)
+    for x,y in((12,57),(17,58.6)): q=r([(x,y)],o*.8)[0]; c.put(c.ellm(q[0],q[1],1.4,1.3),'ivory',9)
+    for x,y in((27,55),(20,51.4)): q=r([(x,y)],o*.8)[0]; knob(c,q[0],q[1],1.5)
+    knob(c,28,65,3.2); c.outline(lit=3.5,dark=1,skip=('gold','ivory')); return c.p
+def angler(i,tail):
+    """An angler fish built as an airship. i opens the mouth, tail turns the fin."""
+    c=Canvas(132,96); J=[3,9,16][i]
+    # tail fin
+    w=(-5,0,5)[tail]; q=[(92,44),(104,42),(126,20+w),(131,17+w),(124,36+w*.6),(118,48+w*.3),(125,62+w*.6),(130,80+w),(124,76+w),(104,58),(92,56)]; m=c.poly(q,'pink',4); c.put(m&(c.Y>50),'pink',3)
+    for a,b in(((102,46),(128,20+w)),((104,48),(122,36+w*.6)),((104,52),(122,60+w*.6)),((102,55),(127,77+w))): c.line(*a,*b,'pink',1,m); c.line(a[0],a[1]-1,b[0],b[1]-1,'pink',6 if a[1]<50 else 5,m)
+    c.path([(104,42),(126,20+w),(131,17+w)],'gold',8); c.path([(104,58),(124,76+w),(130,80+w)],'gold',5)
+    # back sail with gold spines
+    m=c.poly([(50,28),(55,12),(64,18),(68,8),(76,17),(81,9),(87,22),(93,18),(97,40)],'pink',4); c.put(m&(c.X>74),'pink',3); c.put(m&(c.Y<18),'pink',5)
+    for a,b in(((54,28),(55,11)),((64,26),(68,7)),((76,28),(81,8)),((87,34),(93,17))): c.line(*a,*b,'gold',4); c.line(a[0]-1,a[1],b[0]-1,b[1],'gold',9)
+    # hull
+    top=[(18,46),(22,37),(32,29),(46,24),(62,24),(78,29),(92,38),(104,45)]; bot=[(18,52),(26,66),(38,74),(52,78),(68,76),(84,68),(96,59),(104,55)]; m,f=c.span(top,bot)
+    x=(c.X+.5-48)/56; v=f+np.clip(x,0,1)*.22; c.put(m,'violet',steps(v,[(.07,8),(.13,10),(.24,9),(.40,8),(.56,6),(.72,4),(.88,3),(2,2)])); hull=m
+    hl=c.ellm(38,34,9,2.6,-.42)&m; c.put(hl,'violet',11)
+    c.put(m&(f>.90)&(c.X>40),'violet',5)                                   # light from the lake on the keel
+    for r in range(5):
+        for k in range(12):
+            sx=60+k*5+(r%2)*2.5; sy=36+r*7; s=m&(np.abs(np.hypot(c.X+.5-sx,c.Y+.5-sy)-3)<.55)&(c.X+.5>sx+.5)&(c.X>66); c.p=np.where(s&(f>.12)&(f<.9),np.maximum(c.p.astype(int)-2,FIRST['violet']),c.p).astype(np.uint8)
+    for x0,b in((67,5),(80,4),(92,3)):
+        s=m&(np.abs(c.X+.5-x0-b*np.sqrt(np.clip(1-(2*f-1)**2,0,1)))<1.3); c.put(s,'gold',steps(f,[(.12,7),(.3,9),(.5,7),(.72,5),(1,3)])); c.put(np.roll(s,1,1)&~s&m,'violet',1)
+    # mouth: a cavity, the jaw below it turns down
+    up=[(14,48),(24,50),(38,53),(50,54),(58,52)]; jaw=[(12,52+J),(18,60+J*.9),(30,66+J*.7),(44,66+J*.35),(58,56)]
+    c.p[(c.X<59)&(c.Y+.5>np.interp(c.X+.5,*zip(*up)))&hull&(c.Y<78)&(c.X<34)]=0
+    m=c.poly([(17,49)]+up[1:]+[(60,56),(46,64+J*.3),(26,62+J*.6),(18,57+J*.9),(20+i*2,54+J*.4)],'violet',0)
+    if i: d=np.hypot((c.X+.5-52)/(16+i*5),(c.Y+.5-57)/(5+i*2.5)); g=m&(d<1); c.put(g,'fire2',steps(d,[(.4,14 if i==2 else 11),(.62,11 if i==2 else 8),(.82,7),(1,4)]))
+    m2,f2=c.span([(11,51+J),(24,60+J*.75),(44,62+J*.3),(60,55)],[(11,54+J),(20,68+J*.75),(36,min(76,71+J*.4)),(50,78),(60,78)]); m2&=c.Y<78; c.put(m2,'violet',steps(f2,[(.2,7),(.5,5),(.8,3),(1,2)])); 
+    c.path([(12,50+J),(24,59+J*.75),(44,61+J*.3),(59,54)],'gold',8); c.path([(12,51+J),(24,60+J*.75),(44,62+J*.3),(59,55)],'gold',4)
+    c.path([(14,47),(24,49),(38,52),(50,53),(59,52)],'gold',9); c.path([(14,48),(24,50),(38,53),(50,54),(59,53)],'gold',5)
+    for k,x0 in enumerate((16,21,26,31,36,41,46)):
+        y0=np.interp(x0+1.5,*zip(*up))+1; h=5.4-(k%2)*1.6; c.poly([(x0,y0),(x0+3.4,y0+.4),(x0+1.2,y0+h)],'ivory',10); c.line(x0+2,y0,x0+1,y0+h-2,'ivory',7)
+        y1=np.interp(x0,[12,24,44,59],[50+J,59+J*.75,61+J*.3,54]); h=min(5-(k%2)*1.4,max(2.4,y1-y0-1)); c.poly([(x0-2,y1),(x0+1.4,y1+.8),(x0-.6,y1-h)],'ivory',9)
+    # eye in a gold ring
+    c.put(c.ellm(43,38,9.4,9.2),'gold',1); ball(c,43,38,8.4,8.2,'gold',GOLD); c.put(c.ellm(42.6,38,6.2,6.2),'steel',0); ball(c,42.6,38,5.4,5.4,'fire2',[(.2,15),(.4,13),(.65,10),(.85,8),(1,6)]); c.put(c.ellm(40.6,38.6,1.6,3.6),'steel',0); c.put(c.ellm(39.4,35.8,1.2,1.2),'ivory',11); m=c.poly([(33,30),(44,27.6),(52,33),(44,32),(36,35)],'violet',4); c.path([(33,30),(44,28),(51,32)],'violet',8,m)
+    # nostril and cheek plate
+    c.put(c.ellm(24,43,1.8,1.2,-.4),'violet',1); c.path([(56,42),(60,46),(60,51)],'violet',2,hull); c.path([(57,42),(61,46),(61,51)],'violet',9,hull)
+    # chest fin
+    m=c.poly([(66,60),(76,58),(90,70),(96,80),(84,79),(74,72)],'pink',5); c.put(m&(c.Y>72),'pink',4)
+    for a,b in(((69,61),(84,78)),((73,60),(90,79)),((76,59),(94,79))): c.line(*a,*b,'pink',2,m); c.line(a[0]+1,a[1],b[0]+1,b[1],'pink',6,m)
+    c.path([(66,59),(76,57),(90,69),(96,79)],'gold',8); c.path([(66,60),(76,58),(90,70),(95,79)],'gold',4)
+    # gondola
+    c.line(56,77,56,82,'steel',2); c.line(76,73,76,82,'steel',2); c.poly([(46,82),(82,82),(86,85),(80,91),(52,91),(44,86)],'steel',3); c.line(46,82,81,82,'steel',6); c.line(45,83,83,83,'steel',5); c.line(50,89,81,89,'steel',1); c.line(52,90,80,90,'steel',0)
+    for x0 in range(52,80,5): c.poly([(x0,85),(x0+3,85),(x0+3,88),(x0,88)],'fire2',12); c.dot(x0,85,'fire2',15)
+    c.poly([(36,85),(46,84),(46,88),(36,87)],'gold',5); c.line(36,85,45,84,'gold',8)
+    # lure
+    c.path([(46,24),(42,14),(33,7),(22,7),(16,14),(15,22)],'steel',2); c.path([(45,24),(41,14),(33,6),(22,6),(15,14),(14,22)],'steel',6)
+    c.put(c.ellm(15,31,7.4,7.4),'gold',1); ball(c,15,31,6.4,6.4,'fire2',[(.22,15),(.45,14),(.7,12),(.9,10),(1,8)]); c.poly([(11,24),(19,24),(18,27),(12,27)],'gold',5); c.line(11,24,18,24,'gold',9); c.poly([(13,37),(17,37),(15,41)],'gold',6)
+    c.outline(lit=4,dark=1,skip=('gold','ivory','fire2')); return c.p

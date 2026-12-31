@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image
 import scenery as S
 from fx import *
+import ship, foes, bosses, sparks
 OUT=sys.argv[1]; RM=S.RM; RGB=S.palette(0).astype(int)*255//63
 def index(o):
     h,w=o.shape[:2]; r=np.zeros((h,w),np.uint8); m=o[...,3]>0; f=RM['ivory'][0]
@@ -26,32 +27,28 @@ def digit(s):
             if g[y,x]: o[y,x,:3]=c[9-y//2]; o[y,x,3]=255
             elif g[max(0,y-1):y+2,max(0,x-1):x+2].any(): o[y,x,:3]=(10,10,30); o[y,x,3]=255
     return o
-H=lambda f,g=0.:draw(hero(f,g),(64,40),hero_skin,unit=13.6,yaw=-.45,pitch=.36,center=(.12,.12))
-BE=lambda t:draw(beetle(t),(42,36),beetle_skin,unit=11.6,yaw=.38,pitch=.22,center=(-.2,.05)); JE=lambda t:draw(jelly(t),(30,42),jelly_skin,unit=12,pitch=.16,center=(0,-.32))
-DF=lambda t:draw(dragonfly(t),(50,34),fly_skin,unit=11.5,yaw=.42,pitch=.30,center=(.4,.0)); LE=lambda t,r:draw(leaper(t),(46,40),leap_skin,unit=11.5,yaw=.35,pitch=.12,roll=r,center=(.25,.1))
-MA=lambda o:draw(mask(o),(34,40),mask_skin,unit=13,yaw=-.55,pitch=.05,center=(.0,.26))
-CR=lambda t,c:draw(crab(t,c),(118,98),crab_skin,unit=21,yaw=.42,pitch=.2,center=(-.25,.35),over=3); AN=lambda o,s:draw(angler(o,s),(132,96),angler_skin,unit=22,yaw=.5,pitch=.14,center=(.40,.24),over=3)
-MI=lambda i:color(*render(missile(),(22,22),unit=8.5,roll=i*np.pi/6,yaw=-.2,pitch=.2))
-ICONS=(('blue','SKIP'),('fire2','FAN'),('green','LANCE'),('pink','HOMING'),('glass','SHIELD'),('gold','POD'))
+def rgba(p):
+    """A picture made of palette steps as colors, for the mirrors."""
+    o=np.zeros(p.shape+(4,),np.uint8); o[...,:3]=RGB[p]; o[...,3]=(p>0)*255; return o
 # (name, pictures, origin). Origin None is the centre.
-L=[('HERO',[lambda f=f:H(f) for f in(-.30,-.05,.20)],None),('HERO_MIRROR',[lambda:reflect(H(-.05))],None),
- ('FLAME',[lambda q=q:glow(16,9,lambda x,y:np.clip(1.35-abs(y)/3.4*(1.2-x*.06)-np.clip(-x/q,0,2)**1.3,0,1)*(x<7),'fire2') for q in(3.5,5.,7.)],(16,None)),
- ('FLASH',[lambda i=i:flash(i) for i in(0,1)],(2,None)),
- ('BEETLE',[lambda t=t:BE(t) for t in(-1.5,0,1.5)],None),('JELLY',[lambda t=t:JE(t) for t in(0,2.1,4.2)],None),('JELLY_MIRROR',[lambda:reflect(JE(0))],None),
- ('DRAGONFLY',[lambda t=t:DF(t) for t in(-1.5,1.5)],None),('LEAPER',[lambda r=r:LE(0,r) for r in(-.55,0,.55)],None),('MASK',[lambda o=o:MA(o) for o in(0,1)],None),
- ('MISSILE',[lambda i=i:MI(i) for i in range(12)],None),('BOLT',[lambda:bolt('fire2')],None),('BOLT_DOWN',[lambda:rot('blue',.5)],None),('BOLT_UP',[lambda:rot('blue',-.5)],None),
+L=[('HERO',[lambda t=t:ship.ship(t) for t in ship.BANKS],(33,20)),('HERO_MIRROR',[lambda:reflect(rgba(ship.ship(ship.BANKS[2])))],None),
+ ('GUN',[lambda i=i:ship.gun(i) for i in range(3)],(0,3)),('FLAME',[lambda i=i:ship.flame(i) for i in range(6)],(18,4)),('FLASH',[lambda i=i:ship.muzzle(i) for i in(0,1)],(2,5)),
+ ('BEETLE',[lambda i=i:foes.beetle(i) for i in range(3)],None),('JELLY',[lambda i=i:foes.jelly(i) for i in range(3)],None),('JELLY_MIRROR',[lambda:reflect(rgba(foes.jelly(0)))],None),
+ ('DRAGONFLY',[lambda i=i:foes.dragonfly(i) for i in range(2)],None),('LEAPER',[lambda i=i:foes.leaper(i) for i in range(3)],None),('MASK',[lambda i=i:foes.mask(i) for i in range(2)],None),
+ ('MISSILE',[lambda i=i:foes.missile(i) for i in range(12)],None),('BOLT',[lambda:bolt('fire2')],None),('BOLT_DOWN',[lambda:rot('blue',.5)],None),('BOLT_UP',[lambda:rot('blue',-.5)],None),
  ('BEAM',[lambda p=p:beam(32,9,'green',p) for p in(0,3.1)],(0,None)),('ORB',[lambda s=s:orb('pink',s) for s in(9,7)],None),
- ('GEM',[lambda a=a:gem(*a) for a in ICONS],None),('RING',[lambda i=i:gyro(i) for i in range(6)],None),('GLINT',[lambda i=i:glint(i) for i in range(4)],None),
- ('BURST',[lambda i=i:burst(i) for i in range(6)],None),('BUBBLE',[lambda i=i:bubble(i) for i in range(4)],None),('POD',[lambda i=i:pod(i) for i in range(4)],None),
- ('SPLASH',[lambda i=i:splash(i) for i in range(4)],(None,21)),('BOOM',lambda:boom(44),None),('POP',lambda:boom(26,7,4),None),
- ('DIGIT',[lambda c=c:digit(FONT[c]) for c in '0123456789'],(0,0)),('LIFE',[lambda:draw(hero(-.05),(24,16),unit=4.9,yaw=-.45,pitch=.36,center=(.12,.12))],None),('BAR',[lambda n=n:np.hstack([segment(1)]*n) for n in(8,4,2,1)],(0,0)),('BAR_DARK',[lambda n=n:np.hstack([segment(0)]*n) for n in(8,4,2,1)],(0,0)),('FRONT',[lambda i=i:front(i) for i in range(4)],None),
+ ('GEM',[lambda n=n:sparks.gem(n) for n in sparks.ICONS],None),('RING',[lambda i=i:sparks.ring(i) for i in range(6)],None),('GLINT',[lambda i=i:glint(i) for i in range(4)],None),
+ ('BURST',[lambda i=i:burst(i) for i in range(6)],None),('BUBBLE',[lambda i=i:bubble(i) for i in range(4)],None),('POD',[lambda i=i:ship.pod(i) for i in range(4)],None),
+ ('SPLASH',[lambda i=i:splash(i) for i in range(4)],(None,21)),('BOOM',lambda:sparks.boom(44),None),('POP',lambda:sparks.boom(26,7,4),None),
+ ('DIGIT',[lambda c=c:digit(FONT[c]) for c in '0123456789'],(0,0)),('LIFE',[ship.life],None),('BAR',[lambda n=n:np.hstack([segment(1)]*n) for n in(8,4,2,1)],(0,0)),('BAR_DARK',[lambda n=n:np.hstack([segment(0)]*n) for n in(8,4,2,1)],(0,0)),('FRONT',[lambda i=i:front(i) for i in range(4)],None),
  ('TITLE',[lambda t=t:words(t,15) for t in('STAGE 1','WARNING','STAGE CLEAR','GAME OVER')],None),
  ('NAME',[lambda t=t:words(t,8,'gold',False) for t in('SKIP SHOT','FAN SHOT','LANCE','HOMING','SHIELD','POD','POWER UP')],None)]
-def boss(name):
-    """Moving parts are cut out as rectangles, so that a pose is three pictures instead of a full one per pose."""
-    fn,size,rects=dict(CRAB=(CR,(118,98),((0,34,46,84),(46,46,118,98))),ANGLER=(AN,(132,96),((7,24,63,78),(93,8,132,92))))[name]
-    poses=[(0,0.),(2.1,.14),(4.2,.30)] if name=='CRAB' else [(.0,-.32),(.5,0.),(1.,.32)]
-    return [fn,size,rects,poses]
+BOSSES=dict(CRAB=(bosses.crab,46),ANGLER=(bosses.angler,70))        # the picture of a pose, and the column between the front and the back
+def moving(P,split):
+    """The two rectangles, front and back, outside of which the poses P are equal. Only they are stored once per pose."""
+    d=(P[0]!=P[1])|(P[0]!=P[2]); X=np.arange(d.shape[1]); out=[]
+    for half in(X<split,X>=split): y=np.nonzero((d&half).any(1))[0]; x=np.nonzero((d&half).any(0))[0]; out.append((x[0],y[0],x[-1]+1,y[-1]+1))
+    return out
 TASKS=[('sky',k) for k in range(12)]+[(b,i) for b in('CRAB','ANGLER') for i in range(3)]+[(n,i) for n,f,_ in L for i in(range(len(f)) if isinstance(f,list) else [-1])]
 def job(t):
     """Renders one picture. With SKIP_ART_CACHE set to a directory, finished pictures are kept there."""
@@ -63,7 +60,7 @@ def job(t):
 def make(t):
     n,i=t
     if n=='sky': return S.chunk(i)
-    if n in('CRAB','ANGLER'): fn,_,_,p=boss(n); return index(fn(*p[i]))
+    if n in('CRAB','ANGLER'): return BOSSES[n][0](i,i)
     f=dict((a,b) for a,b,_ in L)[n]; r=f() if i<0 else f[i](); ix=lambda o:index(o) if o.ndim==3 else o; return [ix(o) for o in r] if i<0 else ix(r)
 SP=[]; ENDS=[]
 def add(name,p,ox=None,oy=None,box=None):
@@ -102,7 +99,7 @@ if __name__=='__main__':
         P=R[(n,-1)] if not isinstance(f,list) else [R[(n,i)] for i in range(len(f))]
         for i,p in enumerate(P): add(n if i==0 else None,p,*(o or (None,None)))
     for n in('CRAB','ANGLER'):
-        _,(w,h),rects,_=boss(n); P=[R[(n,i)] for i in range(3)]; body=P[0].copy()
+        P=[R[(n,i)] for i in range(3)]; rects=moving(P,BOSSES[n][1]); body=P[0].copy()
         for x0,y0,x1,y1 in rects: body[y0:y1,x0:x1]=0
         first=n
         for q in pieces(body): add(first,q); first=None
@@ -121,7 +118,7 @@ if __name__=='__main__':
     G=S.ground(); w('ground',b''.join(planar(r,85) for r in G)); val,tex,mirror=S.water_tables(); w('water',val.tobytes()+tex.tobytes()); w('palette',b''.join(S.palette(t).tobytes() for t in range(4)))
     seg=[b''];tab=[];names=[];shapes=[0]
     of=[0]*len(SP); at=dict((n,k) for k,(n,*_) in enumerate(SP) if n); at.update(ENDS)
-    for first,end,poses in[(at['HERO'],at['HERO']+3,1),(at['FRONT'],at['FRONT']+4,1)]+[r for n in('CRAB','ANGLER') for r in((at[n],at[n+'_FRONT'],1),(at[n+'_FRONT'],at[n+'_END'],3))]:
+    for first,end,poses in[(at['HERO'],at['HERO']+len(ship.BANKS),1),(at['FRONT'],at['FRONT']+4,1)]+[r for n in('CRAB','ANGLER') for r in((at[n],at[n+'_FRONT'],1),(at[n+'_FRONT'],at[n+'_END'],3))]:
         for k in range(first,end,poses):
             words,saved=shape([SP[k+i][1] for i in range(poses)])
             if saved>=4: of[k:k+poses]=[len(shapes)]*poses; shapes+=words

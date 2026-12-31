@@ -52,7 +52,12 @@ static struct { int16_t x, y; uint8_t name, left; } g_label;
 static uint8_t g_weapon, g_level, g_shield, g_pods, g_lives, g_safe;
 static uint8_t g_beam, g_reload, g_volley, g_next_gift, g_kills;
 static uint8_t g_glow;                  /* frames that the whole shield shows */
-static int16_t g_x, g_y, g_vy;
+static int16_t g_x, g_y;
+static uint8_t g_bank, g_jet;           /* 0 to LEAN: climbs to dives, slow to fast */
+static uint8_t g_kick;                  /* frames left of the gun's recoil */
+#define LEAN 16
+#define LEFT 42                         /* room for the jet, not clipped */
+#define KICK 6
 static uint32_t g_score;
 static uint8_t g_demo;
 
@@ -210,6 +215,7 @@ static void fire(void)
     }
     if (g_reload) return;
     g_volley++;
+    g_kick = KICK;
     shoot(S_BOLT, x, y, 112, 0);
     switch (g_weapon) {
     case G_HOMING:
@@ -632,6 +638,14 @@ static int16_t demo_steer(void)
     return step;
 }
 
+/* Moves a lean one step to where the speed wants it, so that the ship rolls
+ * through all its pictures. */
+static uint8_t lean(uint8_t now, int16_t speed)
+{
+    uint8_t goal = speed < -8 ? 0 : speed > 8 ? LEAN : LEAN / 2;
+    return now < goal ? now + 1 : now > goal ? now - 1 : now;
+}
+
 static void step_player(void)
 {
     uint8_t up = (uint8_t)retro_key_down(KEY_UP);
@@ -639,9 +653,10 @@ static void step_player(void)
     uint8_t left = (uint8_t)retro_key_down(KEY_LEFT);
     uint8_t right = (uint8_t)retro_key_down(KEY_RIGHT);
     uint8_t trigger = (uint8_t)retro_key_down(KEY_CTRL);
-    int16_t old = g_y;
+    int16_t old_x = g_x, old_y = g_y;
 
     if (g_reload) g_reload--;
+    if (g_kick) g_kick--;
     if (g_safe) g_safe--;
     if (g_glow) g_glow--;
     g_beam = 0;
@@ -650,12 +665,12 @@ static void step_player(void)
         g_y += demo_steer();
         g_x += g_x < x - 20 ? 20 : x - g_x;
         trigger = 1;
-    } else if (g_x < F(30)) {
+    } else if (g_x < F(LEFT)) {
         g_x += 30;
     } else {
         g_x += (right - left) * 34;
         g_y += (down - up) * 30;
-        if (g_x < F(30)) g_x = F(30);
+        if (g_x < F(LEFT)) g_x = F(LEFT);
         if (retro_key_pressed(KEY_SPACE)) {
             g_weapon = (g_weapon + 1) % WEAPONS;
             label(g_weapon, g_x, g_y - F(24));
@@ -664,7 +679,8 @@ static void step_player(void)
     if (g_x > F(280)) g_x = F(280);
     if (g_y < F(28)) g_y = F(28);       /* so that nothing is clipped */
     if (g_y > F(154)) g_y = F(154);
-    g_vy = g_y - old;
+    g_bank = lean(g_bank, g_y - old_y);
+    g_jet = lean(g_jet, g_x - old_x);
     if (trigger) fire();
 }
 
@@ -730,6 +746,8 @@ void game_start(uint8_t demo, uint16_t clock)
     g_score = 0;
     g_x = F(-30);
     g_y = F(76);
+    g_bank = g_jet = LEAN / 2;
+    g_kick = 0;
     set_time_of_day(time_of_day());
     music(TUNE_STAGE);
 }
@@ -949,15 +967,16 @@ static void draw_player(void)
         put(SPR_POD + ((g_time >> 2) & 3), px >> 4, py >> 4);
     }
     if (g_safe & 4 && !g_shield) return;        /* blinks after a hit */
-    put(SPR_FLAME + (g_time >> 1) % 3, x - 19, y + 1);
-    put(SPR_HERO + (g_vy < -8 ? 0 : g_vy > 8 ? 2 : 1), x, y);
+    put(SPR_FLAME + (g_jet + 4) / 8 * 2 + (g_time >> 1 & 1), x - 30, y);
+    put(SPR_HERO + (g_bank + 2) / 4, x, y);
+    put(SPR_GUN + (g_kick > 2 ? 1 : g_kick ? 2 : 0), x + 6, y + 6);
     if (g_beam) {
         int16_t at;
         uint16_t beam = SPR_BEAM + ((g_time >> 1) & 1);
-        for (at = x + 30; at < 296; at += 32) put(beam, at, y + 5);
+        for (at = x + 25; at < 296; at += 32) put(beam, at, y + 5);
         put(beam, 296, y + 5);              /* a later one would be clipped */
-    } else if (g_reload > 5) {
-        put(SPR_FLASH + (g_reload & 1), x + 28, y + 5);
+    } else if (g_kick > 2) {
+        put(SPR_FLASH + (g_kick < 5), x + 24, y + 5);
     }
     /* The whole bubble covers many cells. It only shows after a hit or a
      * pick-up. Otherwise a front runs over the bow. The last one flickers. */

@@ -5,11 +5,11 @@ the same remainder when divided by 4, so a short set of chunks makes a long stag
 """
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../tools'))
 import numpy as np, make_dragon_lake_art as A
-from ramps import ramp; from r3 import *; from fxnoise import fbm; from colossi import face, hand
-order=[('sky',40),('far',16),('near',16),('water',32),('ground',22)]+[(k,n) for k,n in dict(ivory=12,teal=10,gold=10,crimson=12,violet=12,steel=8,fire2=16,glass=6,smoke=7,blue=8,green=8,pink=8,stone=10).items()]
+from ramps import ramp, SIZES, FIRST; from r3 import *; from fxnoise import fbm; from colossi import face, hand
+order=[('sky',40),('far',16),('near',16),('water',32),('ground',22)]+[(k,n) for k,n in SIZES.items()]
 RM={};i=1
 for k,n in order: RM[k]=(i,n); i+=n
-RM['star']=(255,1); assert i<=256,i
+RM['star']=(255,1); assert i<=256 and all(RM[k][0]==FIRST[k] for k in FIRST),i
 A.RAMPS=RM; W=512; H=124; A.rng=np.random.default_rng(21); dither=A.dither; ev=A.even
 TIMES=[ # sky from the top to the horizon, far stone, near stone, darkest water, floor
  (['#0b1838','#16405e','#3d8088','#a8b490','#f0b470','#ffd890','#fff4c8'],['#34566c','#5c7a80','#98a088','#e0c890','#fff0c0'],['#081024','#1c3044','#44545c','#8a8068','#dcb87c','#fff0b8'],['#06182a','#1e4450','#5c7468'],['#0a0c20','#2a2a40','#5e5458','#a88a6c','#f0cc90']),
