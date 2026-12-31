@@ -3,11 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "docs:dev": "vitepress dev docs",
-    "docs:build": "vitepress build docs",
+    "docs:dev": "node tools/copy_emulators.mjs && vitepress dev docs",
+    "docs:build": "node tools/copy_emulators.mjs && vitepress build docs",
     "docs:preview": "vitepress preview docs"
   },
   "devDependencies": {
+    "emulators": "8.4.0",
     "vitepress": "1.6.4"
   }
 }

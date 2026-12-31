@@ -4,10 +4,12 @@ build/*
 node_modules/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
+docs/public/play/emulators/
 *.err
 *.log
 *.obj
 *.exe
+!/docs/public/play/skip.exe
 *.dll
 *.lib
 *.pch
