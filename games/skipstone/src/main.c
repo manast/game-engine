@@ -292,7 +292,7 @@ static void update_lake(uint16_t sky_x)
     uint8_t phase, r;
 
     frame++;
-    waves += 2 - calm + g_storm;
+    waves += calm ? 1 : 2 + g_storm;
     phase = (uint8_t)(waves >> 1);
     still_lines(g_lines, g_cells,
                 g_ring.stale + WATER_TOP / RETRO_RING_CELL_ROWS, drawn, start,

@@ -1219,7 +1219,8 @@ static void step_waves(void)
      * leaves: clipped drawing takes longer. */
     for (i = 0; i < FOES; i++) {
         if (!g_foes[i].kind) continue;
-        live += g_foes[i].x > F(304) || g_foes[i].x < F(28) ? MOST_FOES : 1;
+        live += g_foes[i].x > F(304) || g_foes[i].x < F(28) ? MOST_FOES :
+                g_foes[i].kind == K_HARPOONER ? 2 : 1;      /* and its raft */
     }
     s = g_streams;
     for (i = 0; i < STREAMS; i++, s++) {
@@ -1326,7 +1327,7 @@ typedef void (*draw_t)(uint16_t sprite, int16_t x, int16_t y);
 
 /* A boss comes out of the smoke part by part. To fly in from the right would
  * be too much work: clipped sprites take several times as long. */
-static void draw_part(const foe_t *f, uint8_t part, draw_t draw)
+static void draw_part(const foe_t *f, uint16_t part, draw_t draw)
 {
     if (f->vx && left_edge(part) < f->vx * 2 - ENTER_FRAMES) return;
     draw(part, f->x >> 4, f->y >> 4);
@@ -1334,7 +1335,8 @@ static void draw_part(const foe_t *f, uint8_t part, draw_t draw)
 
 static void draw_boss(const foe_t *f, draw_t draw)
 {
-    uint8_t part, pose = boss_pose(f);
+    uint16_t part;
+    uint8_t pose = boss_pose(f);
 
     if (f->kind == K_CRAB) {
         uint8_t step = (uint8_t)((f->age >> 3) % 3);
@@ -1447,9 +1449,12 @@ static void draw_foe(const foe_t *f, uint8_t i)
         break;
     case K_HARPOONER:
         turn = (uint8_t)(f->age % 130);
-        put(SPR_RAFT, x, y + 15);
-        put(SPR_HARPOONER + (turn < 66 ? (f->age >> 3) & 1 :
-                             turn >= 96 && turn < 108 ? 3 : 2), x, y + 15);
+        /* In strips, see make_art.py. */
+        turn = turn < 66 ? (f->age >> 3) & 1 : turn >= 96 && turn < 108 ? 3 : 2;
+        for (step = 0; step < 4; step++) put(SPR_RAFT + step, x, y + 15);
+        for (step = 0; step < 3; step++) {
+            put(SPR_HARPOONER + turn * 3 + step, x, y + 15);
+        }
         break;
     case K_ANCHOR:
         put(SPR_ANCHOR + ((f->age >> 2) & 3), x, y + f->half_h);
@@ -1568,7 +1573,10 @@ void game_draw(void)
     uint8_t i;
 
     clip_rows(WATER_TOP, GROUND_TOP);
-    if (g_y < F(SURFACE) && g_part != P_OVER) {
+    /* The wake of the galleon breaks it, which saves the time of the largest
+     * boss. */
+    if (g_y < F(SURFACE) && g_part != P_OVER &&
+        !(g_boss && g_boss->kind == K_GALLEON)) {
         put(SPR_HERO_MIRROR, (g_x >> 4) + (SIN(g_time * 3) >> 6),
             mirror_y(g_y >> 4));
     }

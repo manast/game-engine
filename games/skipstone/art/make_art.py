@@ -52,7 +52,12 @@ L=[('HERO',[lambda t=t:ship.ship(t) for t in ship.BANKS],(23,15)),('HERO_MIRROR'
  ('DIGIT',[lambda c=c:digit(FONT[c]) for c in '0123456789'],(0,0)),('LIFE',[ship.life],None),('BAR',[lambda n=n:np.hstack([segment(1)]*n) for n in(8,4,2,1)],(0,0)),('BAR_DARK',[lambda n=n:np.hstack([segment(0)]*n) for n in(8,4,2,1)],(0,0)),('FRONT',[lambda i=i:front(i) for i in range(4)],None),
  ('BIG',[lambda c=c:letter(c,15) for c in BIG],(0,None)),('SMALL',[lambda c=c:small(c) for c in SMALL],(0,None)),
  ('LOGO',[logo],None),('KEYS',[lambda i=i:key(i) for i in range(3)],None)]
-L+=storm.SPRITES
+def strips(f,n):
+    """The picture of f as n pictures side by side. Only the one at the border of the screen has to be clipped, which is slow."""
+    def one(i): p=f().copy(); e=np.linspace(0,p.shape[1],n+1).astype(int); p[:,:e[i]]=0; p[:,e[i+1]:]=0; return p
+    return [lambda i=i:one(i) for i in range(n)]
+WIDE=dict(RAFT=4,HARPOONER=3)
+L+=[(n,[g for q in f for g in strips(q,WIDE[n])],o) if n in WIDE else (n,f,o) for n,f,o in storm.SPRITES]
 BOSSES=dict(CRAB=(bosses.crab,46),ANGLER=(bosses.angler,70),GALLEON=(lambda i,_:storm.GALLEON[0](i),storm.GALLEON[1]))        # the picture of a pose, and the column between the front and the back
 def moving(P,split):
     """The two rectangles, front and back, outside of which the poses P are equal. Only they are stored once per pose."""
