@@ -1,0 +1,95 @@
+"""Composes the music of Skipstone: python3 games/skipstone/sound/make_music.py OUT.rad
+
+An original tune, written as a RAD 1.0 module for the engine's OPL2 player.
+A line is a sixteenth note at 150 beats per minute, a pattern has four bars.
+Every channel keeps one instrument, so that a note costs only three or four
+register writes.
+"""
+import sys
+KEY=dict(C=0,D=2,E=4,F=5,G=7,A=9,B=11)
+def midi(n):
+    k=KEY[n[0]]; i=1
+    while n[i] in '#b': k+=1 if n[i]=='#' else -1; i+=1
+    return 12*(int(n[i:])+1)+k
+# RAD order of the registers: carrier, modulator for 20 40 60 80, then C0, E0 carrier, modulator.
+INST=dict(bass=(0x21,0x21,0x02,0x14,0xF4,0xF3,0x47,0x37,0x0C,0,0), lead=(0x61,0x61,0x00,0x17,0xA3,0x92,0x16,0x15,0x0C,0,0), echo=(0x61,0x61,0x12,0x1A,0xA3,0x92,0x16,0x15,0x0A,0,0),
+ pad=(0x21,0x61,0x12,0x1E,0x53,0x42,0x26,0x15,0x08,1,0), pluck=(0x01,0x02,0x0C,0x18,0xF5,0xF6,0xA6,0x95,0x0A,0,0), kick=(0x00,0x00,0x00,0x0A,0xF7,0xF9,0xF8,0xF8,0x08,0,0),
+ snare=(0x02,0x0E,0x03,0x00,0xF7,0xF5,0xF7,0xF5,0x0E,0,2), hat=(0x0C,0x0F,0x10,0x02,0xFA,0xF8,0xFB,0xF8,0x0E,0,3), crash=(0x0C,0x0F,0x0A,0x00,0xF4,0xF2,0xF5,0xF3,0x0E,0,3))
+NAMES=list(INST); CH=dict(bass=0,lead=1,echo=2,pad1=3,pad2=4,pluck=5,kick=6,snare=7,hat=8)
+CHORD=dict(Dm='D F A',Bb='Bb D F',C='C E G',F='F A C',A='A C# E',Gm='G Bb D',Eb='Eb G Bb',Em='E G B',FM='F A C',Dd='D# F# A',D='D F# A',G='G B D',Am='A C E',B='B D# F#')
+def near(n,lo):
+    k=midi(n+'0')%12; return lo+(k-lo)%12
+class Pattern:
+    def __init__(s): s.g=[{} for _ in range(64)]
+    def put(s,line,ch,m,inst=None):
+        if 0<=line<64: s.g[line][CH[ch]]=(m,NAMES.index(inst or ch.rstrip('12'))+1)
+    def tune(s,text,ch='lead',shift=0,oct=0):
+        """Notes like D5:3 and rests like -:4, lengths in sixteenths. Bars are only for the eye."""
+        t=0
+        for w in text.replace('|',' ').split():
+            n,l=w.split(':'); s.put(t+shift,ch,None if n=='-' else midi(n)+12*oct,'lead' if ch=='lead' else 'echo'); t+=int(l)
+        assert t==64,(t,text); return s
+    def echo(s,text,by=3): return s.tune(text,'echo',by)
+    def chords(s,names,bass='gallop',pads=True,arp='up'):
+        for b,n in enumerate(names.split()):
+            c=CHORD[n].split(); r=near(c[0],33 if near(c[0],33)<45 else 33); t=b*16; five=near(c[2],r)
+            pat=dict(gallop='r..rR.r.r..rR.f.',drive='r.rrr.rrr.rrR.f.',long='r.......r.....f.',riff='rr.r.R.rr.r.f.R.',none='')[bass]
+            for i,q in enumerate(pat):
+                if q!='.': s.put(t+i,'bass',dict(r=r,R=r+12,f=five)[q])
+            if pads: s.put(t+1,'pad1',near(c[1],57)); s.put(t+2,'pad2',near(c[2],57))
+            if arp:
+                q=sorted(near(x,69) for x in c); q=q+[q[0]+12]; o=dict(up=(0,1,2,3,2,1,0,1),fall=(3,2,1,0,3,2,1,2),wide=(0,2,1,3,0,2,3,1))[arp]
+                for i in range(8): s.put(t+i*2+(1 if arp=='fall' else 0),'pluck',q[o[i]])
+        return s
+    def drums(s,kick='x...x...x...x...',snare='....x.......x...',hat='x.x.x.x.x.x.x.xx',fill=False,crash=False):
+        for b in range(4):
+            for i in range(16):
+                t=b*16+i; f=fill and b==3 and i>=8
+                if kick and kick[i]=='x' and not(f and i%4): s.put(t,'kick',36)
+                if (snare and snare[i]=='x') or (f and i in(8,10,11,12,13,14,15)): s.put(t,'snare',55 if not f else 62-(i-8)*2)
+                if hat and hat[i]=='x' and not f: s.put(t,'hat',84)
+        if crash: s.put(0,'hat',80,'crash')
+        return s
+    def end(s):
+        """Silence all voices on the first line where they have nothing to play."""
+        for c in range(9): s.g[0].setdefault(c,(None,0))
+        return s
+A1='D5:3 A4:1 D5:2 E5:2 F5:4 E5:2 D5:2 | D5:6 F5:2 Bb5:6 A5:2 | G5:3 E5:1 C5:2 E5:2 G5:4 A5:2 G5:2 | F5:4 E5:2 C5:2 D5:8'
+A2='D5:3 A4:1 D5:2 E5:2 F5:4 E5:2 D5:2 | D5:6 F5:2 Bb5:4 C6:4 | A5:6 F5:2 G5:4 E5:4 | E5:4 A5:4 C#6:6 -:2'
+B1='D6:6 C6:2 Bb5:4 F5:4 | E5:2 G5:2 C6:6 Bb5:2 G5:4 | A5:6 F5:2 D5:4 F5:4 | A5:8 C6:4 A5:4'
+B2='D6:6 C6:2 Bb5:4 D6:4 | E6:6 D6:2 C6:4 G5:4 | A5:4 C#6:4 E6:6 D6:2 | C#6:12 -:4'
+C1='G5:12 A5:2 Bb5:2 | A5:8 F5:8 | G5:6 Eb5:2 Bb5:4 G5:4 | A5:8 C#5:4 E5:4'
+C2='Bb5:6 A5:2 G5:4 D6:4 | F6:6 E6:2 D6:4 A5:4 | Eb6:4 D6:4 Bb5:4 G5:4 | C#6:4 E6:4 A6:6 -:2'
+X1='E5:2 -:2 E5:1 F5:1 E5:2 G5:4 F5:4 | F5:2 -:2 F5:1 G5:1 F5:2 A5:4 G5:4 | E5:2 -:2 E5:1 F5:1 E5:2 B5:4 G5:4 | F#5:4 A5:4 C6:4 D#6:4'
+X2='E6:6 D6:2 B5:4 G5:4 | F6:6 E6:2 C6:4 A5:4 | G6:4 F#6:2 E6:2 D6:4 B5:4 | D#6:8 F#6:8'
+V1='D5:2 D5:1 D5:1 D5:4 F#5:4 A5:4 | G5:4 B5:4 D6:8 | C#6:4 D6:2 E6:2 C#6:4 A5:4 | D6:12 -:4'
+G1='A5:6 G5:2 F5:8 | D5:6 F5:2 E5:8 | C5:4 Bb4:4 A4:8 | D4:12 -:4'
+P=Pattern; P_=[]
+def add(p): P_.append(p); return len(P_)-1
+intro=add(P().chords('Dm Dm Bb A','long',True,'up').drums('x.......x.......','','x...x...x...x...',fill=True,crash=True))
+a0=add(P().chords('Dm Bb C Dm').drums(crash=True).tune(A1).echo(A1)); a1=add(P().chords('Dm Bb F A').drums(fill=True).tune(A2).echo(A2))
+b0=add(P().chords('Bb C Dm F','drive',True,'fall').drums(crash=True).tune(B1).echo(B1)); b1=add(P().chords('Bb C A A','drive',True,'fall').drums(fill=True).tune(B2).echo(B2))
+c0=add(P().chords('Gm Dm Eb A','long',True,'wide').drums('x.......x.x.....','','..x...x...x...x.').tune(C1).echo(C1,4)); c1=add(P().chords('Gm Dm Eb A','gallop',True,'wide').drums('x...x...x...x...','....x.......x...','x.x.x.x.x.x.x.xx',fill=True,crash=True).tune(C2).echo(C2))
+br=add(P().chords('Dm Dm Bb C','riff',False,'fall').drums('x..x..x.x..x..x.','....x.......x..x','x.xxx.xxx.xxx.xx',crash=True).tune('-:64'))
+x0=add(P().chords('Em FM Em Dd','riff',True,None).drums('x..x..x.x..x..x.','....x.......x...','x.x.x.x.x.x.x.x.',crash=True).tune(X1).echo(X1,2)); x1=add(P().chords('Em FM G B','drive',True,'fall').drums('x.x.x.x.x.x.x.x.','....x.......x...','x.x.x.x.x.x.x.x.',fill=True).tune(X2).echo(X2,2))
+v0=add(P().chords('D G A D','long',True,'up').drums('x...x...x...x...','x.xxx...x.xxx...','x.x.x.x.x.x.x.x.',crash=True).tune(V1).echo(V1).end()); g0=add(P().chords('Dm Bb Gm Dm','long',True,None).drums('x...............','','').tune(G1).echo(G1,4).end()); z0=add(P().end())
+order=[]; mark={}
+def part(name,pats,loop):
+    mark[name]=len(order); order.extend(pats); order.append(0x80|(mark[name]+loop))
+part('STAGE',[intro,a0,a1,b0,b1,br,c0,c1,a0,a1,b0,b1,c0,c1,br],1); part('BOSS',[x0,x1,x0,x1],0); part('WIN',[v0,z0],1); part('LOSE',[g0,z0],1); part('QUIET',[z0],0)
+def module():
+    out=bytearray(b'RAD by REALiTY!!\x10'); out.append(5)
+    for i,n in enumerate(NAMES): out.append(i+1); out+=bytes(INST[n])
+    out.append(0); out.append(len(order)); out+=bytes(order); at=len(out); out+=bytes(64)
+    for k,p in enumerate(P_):
+        out[at+2*k:at+2*k+2]=len(out).to_bytes(2,'little'); lines=[t for t in range(64) if p.g[t]]
+        for t in lines:
+            out.append(t|(0x80 if t==lines[-1] else 0)); chans=sorted(p.g[t])
+            for c in chans:
+                m,i=p.g[t][c]; out.append(c|(0x80 if c==chans[-1] else 0))
+                if m is None: out+=bytes([15,0])
+                else: o,n=divmod(m-61,12); out+=bytes([(o+4)<<4|(n+1),i<<4])
+    return bytes(out)
+if __name__=='__main__':
+    m=module(); open(sys.argv[1],'wb').write(m); print(len(m),'bytes,',len(P_),'patterns,',mark)
+    open(sys.argv[2],'w').write('/* Generated by make_music.py */\n#define TUNE_BYTES %d\n'%len(m)+''.join(f'#define TUNE_{k} {v}\n' for k,v in mark.items()))

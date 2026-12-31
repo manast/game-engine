@@ -111,7 +111,7 @@ static uint8_t __far *compile_plane(uint8_t __far *out,
             }
 
             disp = at + col - base;
-            if (disp > 127 &&
+            if ((int16_t)disp > 127 &&
                 writes_until(plane, row_bytes, height, row, col, stride,
                              at + col + 255) >= REBASE_MIN_WRITES) {
                 /* Put this write at -128 so the next 256 bytes fit disp8. */

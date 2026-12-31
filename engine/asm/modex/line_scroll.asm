@@ -33,18 +33,62 @@ CELLS           equ 21
 ALL_CELLS       equ (1 << CELLS) - 1
 ROW_RUNS        equ 7           ; most runs in a line, see .partial
 
-; Store SI as the source for plane %1 and step to the next plane. AX counts
-; source planes: after plane 3 comes plane 0, one byte further on.
-%macro NEXT_SOURCE 1
-    mov SOURCE(%1), si
-    add si, dx
-    inc ax
-    cmp ax, 4
-    jne %%same_byte
-    pop si
+; Store the sources of planes 0 to 3 at %1. In: SI = source of plane 0,
+; AX = x & 3, DX = plane pitch, all kept but SI. After source plane 3 comes
+; plane 0, one byte further on.
+%macro STORE_SOURCES 1
+    cmp al, 2
+    ja %%three
+    je %%two
+    test al, al
+    jnz %%one
+    SOURCES %1, 4
+    jmp %%end
+%%one:
+    SOURCES %1, 3
+    jmp %%end
+%%two:
+    SOURCES %1, 2
+    jmp %%end
+%%three:
+    SOURCES %1, 1
+%%end:
+%endmacro
+
+; The step after %2 planes is the one from source plane 3 to plane 0.
+%macro SOURCES 2
+    mov [%1], si
+%assign plane 1
+%rep 3
+%if plane == %2
+    sub si, dx
+    sub si, dx
+    sub si, dx
     inc si
-    push si
-%%same_byte:
+%else
+    add si, dx
+%endif
+    mov [%1+plane*2], si
+%assign plane plane+1
+%endrep
+%endmacro
+
+; Draw plane %1 of all runs. FS = segment of the runs, GS = their end.
+%macro DRAW_PLANE 1
+    mov dx, 0x3C4
+    mov ax, 0x0002 + (0x100 << %1)
+    out dx, ax
+    mov bx, runs
+    mov dx, gs
+%%run:
+    mov cx, [fs:bx+RN_COUNT]
+    mov di, [fs:bx+RN_DEST]
+    mov si, [fs:bx+RN_SOURCE+%1*2]
+    mov ds, [fs:bx+RN_SEGMENT]
+    add bx, RN_SIZE
+    rep movsd
+    cmp bx, dx
+    jb %%run
 %endmacro
 
 GLOBAL _modex_draw_lines
@@ -59,9 +103,10 @@ modex_draw_lines_:
 _modex_draw_lines:
     push bp
     mov bp, sp
-    sub sp, 10
+    sub sp, 14
 %define SOURCE(plane) [bp-8+(plane)*2]
 %define LINE_SEG      word [bp-10]
+%define LINE_CELLS    [bp-14]
     push ds
     push fs
     push gs
@@ -87,6 +132,7 @@ _modex_draw_lines:
     test ecx, ecx
     jz near .next_line
 .have_mask:
+    mov LINE_CELLS, ecx
 
     ; Source address of the line for each plane.
     mov ax, [fs:bx+LN_ROW+2]
@@ -97,7 +143,6 @@ _modex_draw_lines:
     add si, [fs:bx+LN_ROW]      ; SI = plane 0 of the source, from x on
     and ax, 3
     mov dx, [fs:bx+LN_PITCH]
-    push si
     jz .first_plane
     push ax
 .add_pitch:
@@ -106,29 +151,31 @@ _modex_draw_lines:
     jnz .add_pitch
     pop ax
 .first_plane:
-    NEXT_SOURCE 0
-    NEXT_SOURCE 1
-    NEXT_SOURCE 2
-    mov SOURCE(3), si
-    pop si
-
     cmp ecx, ALL_CELLS
-    jne .partial
+    jne near .partial
 .whole:
-    mov ax, CELLS
-    xor dx, dx
-    call add_run
+    STORE_SOURCES di+RN_SOURCE
+    mov word [di+RN_COUNT], CELLS
+    mov ax, [bp+16]
+    mov [di+RN_DEST], ax
+    mov ax, LINE_SEG
+    mov [di+RN_SEGMENT], ax
+    add di, RN_SIZE
     jmp .next_line
 
 .partial:
     ; Close gaps of one cell: a new run costs more than drawing it. That
     ; leaves at most one run per three cells. Without room for that many,
     ; the line is drawn as a whole.
+    push ax
     mov ax, runs + (RUNS - ROW_RUNS) * RN_SIZE
-    imul dx, [bp+14], RN_SIZE
-    sub ax, dx
+    imul cx, [bp+14], RN_SIZE
+    sub ax, cx
     cmp di, ax
+    pop ax
     ja .whole
+    STORE_SOURCES bp-8
+    mov ecx, LINE_CELLS
     mov eax, ecx
     mov edx, ecx
     add eax, eax
@@ -159,7 +206,7 @@ _modex_draw_lines:
     jc .count
     call add_run
     test ecx, ecx
-    jz .next_line
+    jz near .next_line
     inc ax                      ; past the run and the clear bit after it
     shl ax, 2
     add dx, ax
@@ -179,27 +226,10 @@ _modex_draw_lines:
     mov gs, di                  ; GS = end of the runs, only a number
     mov ax, 0xA000
     mov es, ax
-    xor bp, bp                  ; BP = plane * 2
-    mov ax, 0x0102
-.plane:
-    mov dx, 0x3C4
-    out dx, ax
-    mov bx, runs
-    mov dx, gs
-.run:
-    mov cx, [fs:bx+RN_COUNT]
-    mov di, [fs:bx+RN_DEST]
-    mov ds, [fs:bx+RN_SEGMENT]
-    mov si, bx
-    mov si, [fs:bp+si+RN_SOURCE]
-    rep movsd
-    add bx, RN_SIZE
-    cmp bx, dx
-    jb .run
-    add ah, ah
-    add bp, 2
-    cmp bp, 8
-    jb .plane
+    DRAW_PLANE 0
+    DRAW_PLANE 1
+    DRAW_PLANE 2
+    DRAW_PLANE 3
 
     mov dx, 0x3C4
     mov ax, 0x0F02
@@ -210,7 +240,7 @@ _modex_draw_lines:
     pop gs
     pop fs
     pop ds
-    add sp, 10
+    add sp, 14
     pop bp
     retf
 

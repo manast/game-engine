@@ -1,92 +1,23 @@
 """Generates all artwork of Skipstone: python3 games/skipstone/art/make_art.py games/skipstone
 
-Everything is computed. Needs numpy and Pillow.
+Everything is computed. Needs numpy and Pillow, and the DejaVu fonts for the titles.
 """
-import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../tools'))
-import numpy as np, make_dragon_lake_art as A
+import glob, multiprocessing as mp, os, pickle, sys
+os.environ.setdefault('OMP_NUM_THREADS','1')
+import numpy as np
 from PIL import Image
-from fx import *; from models2 import *
-OUT=sys.argv[1]
-order=[('sky',40),('far',16),('near',16),('water',32),('ground',22)]+[(k,n) for k,n in dict(ivory=12,teal=10,gold=10,crimson=12,violet=12,steel=8,fire2=16,glass=6,smoke=7,blue=8,green=8,pink=8,stone=10).items()]
-RM={};i=1
-for k,n in order: RM[k]=(i,n); i+=n
-RM['star']=(255,1); assert i<=256,i
-A.RAMPS=RM; W=512; H=124; A.rng=np.random.default_rng(21); dither=A.dither
-ev=A.even
-SKYC=[(0,'#0b1838'),(.22,'#16405e'),(.45,'#3d8088'),(.62,'#a8b490'),(.78,'#f0b470'),(.9,'#ffd890'),(1,'#fff4c8')]
-def palette():
-    p=np.zeros((256,3)); put=lambda n,c:p.__setitem__(slice(RM[n][0],RM[n][0]+RM[n][1]),c)
-    sk=A.ramp(SKYC,40); put('sky',sk); wet=np.array([.55,.74,.80])
-    put('far',A.ramp(ev('#34566c','#5c7a80','#98a088','#e0c890','#fff0c0'),16)); put('near',A.ramp(ev('#081024','#1c3044','#44545c','#8a8068','#dcb87c','#fff0b8'),16))
-    mir=sk[::-1][np.linspace(0,39,24).astype(int)]*wet; put('water',np.vstack([mir,A.ramp(ev('#06182a','#1e4450','#5c7468'),8)]))
-    put('ground',A.ramp(ev('#0a0c20','#2a2a40','#5e5458','#a88a6c','#f0cc90'),22))
-    for n in('ivory','teal','gold','crimson','violet','steel','fire2','glass','smoke','blue','green','pink','stone'): put(n,ramp(n,RM[n][1]))
-    p[255]=(255,255,255); return (np.clip(p,0,255)/255*63+.5).astype(np.uint8)
-PAL=palette(); RGB=PAL.astype(int)*255//63
-def index(o,skip=128):
-    h,w=o.shape[:2]; r=np.zeros((h,w),np.uint8); m=o[...,3]>0
-    d=((o[m][:,None,:3].astype(int)-RGB[None,RM['ivory'][0]:])**2*np.array([3,4,2])).sum(-1); r[m]=d.argmin(1)+RM['ivory'][0]; return r
-def sky():
-    t=np.linspace(0,1,H)[:,None]; val=np.repeat(t**1.15*.93,W,1)
-    streak=A.fractal(H*2,W,20,4,5)[:H]; val=val+np.clip((streak-.52)*1.6,-.05,.3)*np.sin(np.pi*t)**1.5*.55
-    rng=np.random.default_rng(11); xs=np.arange(W)
-    for base,sc,n,lo,hi in((112,.55,5,.60,1.0),(118,1.0,4,.40,1.04)):          # cumulus banks, far to near
-        for b in range(n):
-            cx=(b+.5+rng.uniform(-.25,.25))*W/n; ww=rng.uniform(38,62)*sc*1.15; hh=rng.uniform(46,72)*sc; z=np.full((H,W),-1.); 
-            for k in range(170):
-                u=rng.uniform(-.92,.92); lim=(1-abs(u)**1.7); v=rng.uniform(0,1)**.8*lim; r=(rng.uniform(5,13)*(1.1-.5*v))*sc**.7
-                dx=(xs-(cx+u*ww)+W/2)%W-W/2; dy=np.arange(H)-(base-v*hh); rr=(dx[None]**2+dy[:,None]**2)/r**2; z=np.maximum(z,np.where(rr<1,np.sqrt(np.clip(1-rr,0,1))*r+(1-abs(u))*7,-1))
-            n1=A.fractal(H,W,18,60,4); bl=lambda q:(q+np.roll(q,1,0)+np.roll(q,-1,0)+np.roll(q,1,1)+np.roll(q,-1,1))/5
-            z=np.where(z>0,z,0); zz=bl(bl(bl(z)))*.8+z*.2; z2=np.where(z>0,zz*.75+(n1-.5)*7*sc,-1); gx=(np.roll(z2,-1,1)-np.roll(z2,1,1))/2; gy=(np.roll(z2,-1,0)-np.roll(z2,1,0))/2; q=np.sqrt(gx*gx+gy*gy+1)
-            l=np.clip((gx*-.62+gy*.62+.62)/q,0,1); hgt=np.clip((base-np.arange(H))[:,None]/hh,0,1); v=lo+.08+(hi-lo-.08)*l*(.5+.6*hgt)
-            fade=np.clip((base+2-np.arange(H))[:,None]/12,0,1); m=(z2>1.2); val=np.where(m,v*fade+val*(1-fade),val)
-    img=dither(val,'sky',1.0)
-    f=A.fractal(8,W,2,14,6,ridged=True)[0]; top=(H-1-(4+f**1.5*34)).astype(int)                # distant sea cliffs
-    sh=np.clip(.55-(np.roll(f,-1)-np.roll(f,1))*7,0,1); Y=np.arange(H)[:,None]; tex=A.fractal(H,W,30,90,3)
-    col=dither(np.tile(sh,(H,1))*.62+.12+(tex-.5)*.35+.22*(Y>H-9)*((Y-H+9)/9),'far'); m=Y>=top[None]; img[m]=col[m]
-    def stamp(parts,size,x,name,gain,lift,seed,waterfade=10,**k):
-        r=np.random.default_rng(seed); of=r.uniform(0,9,3)
-        def bump(v,p,mats,which):
-            a=fbm(p*3.1+of+8); b=fbm(p*np.array([1.3,7,1.3])+of+20); c=abs(fbm(p*1.9+of+31)-.5); v=v*(.72+.55*a)*(.86+.28*b); return np.where(c<.022,v*.45,v)
-        om,ov=render(parts,size,bump=bump,rim=.55,**k); w,h=size; s=np.array([[q is not None for q in l] for l in om])
-        yy=np.arange(h)[:,None]; v=ov*gain+lift; v=v+np.clip((yy-(h-waterfade))/waterfade,0,1)*(.30 if name=='far' else .12)
-        c=np.zeros((h,w),np.uint8); pat=dither(np.pad(v,((0,(4-h%4)%4),(0,(4-w%4)%4))),name,.8)[:h,:w]; c[s]=pat[s]
-        p=np.pad(s,1); edge=s&~(p[:-2,1:-1]&p[1:-1,:-2]&p[1:-1,2:]); lo=RM[name][0]
-        if name=='near': c[edge&(v<.45)]=lo+1
-        for yy_ in range(h):
-            for xx in range(w):
-                if c[yy_,xx]: img[H-h+yy_,(x+xx)%W]=c[yy_,xx]
-    arch=lambda n:[(cut(box((0,0,0),(n*.62,1.25,.3)),lambda p:np.maximum(np.where(p[...,1]>.35,np.hypot((p[...,0]+n*.62)%1.24-.62,p[...,1]-.35)-.43,abs((p[...,0]+n*.62)%1.24-.62)-.43),-9.)*.9),'stone'),(box((0,1.28,0),(n*.62+.05,.07,.40)),'stone'),(box((0,.86,0),(n*.62,.035,.36)),'stone')]
-    stamp(arch(6),(150,44),372,'far',.80,.16,1,unit=19.5,yaw=-.22,pitch=.02,center=(0,.18)); stamp(arch(4),(104,36),20,'far',.80,.16,2,unit=19.5,yaw=.25,center=(0,.38))
-    stamp(face(),(64,62),130,'far',.85,.16,3,unit=22,yaw=.75,roll=-.32,center=(.05,.05))
-    stamp(hand(),(66,88),44,'near',.92,.03,4,unit=25,yaw=.45,roll=.10,center=(.05,-.05))
-    stamp(face(),(104,110),214,'near',.95,.03,5,unit=39,yaw=-.80,pitch=-.06,roll=.10,center=(.05,.0),waterfade=14)
-    stamp(face(),(70,46),420,'near',.92,.03,6,unit=31,yaw=.6,pitch=.30,roll=1.05,center=(.0,.42))
-    return img
-def ground():
-    n=512; ys,xs=np.mgrid[0:n,0:n]; r1=A.fractal(n,n,20,20,5); cr=A.fractal(n,n,10,10,5,ridged=True); sl=64
-    row=ys//sl; off=(row%2)*32; ex=(xs+off)%sl; ey=ys%sl; rnd=A.rng.random((8,9))[row,((xs+off)//sl)%8]
-    v=.40+.22*(rnd-.5)+(r1-.5)*.34-np.clip(cr-.8,0,1)*1.6; v[(ex<3)|(ey<3)]=.06; v[((ex==3)|(ey==3)|(ex==4))&(ex>2)&(ey>2)]+=.24
-    rows=[];sc=[]
-    for r in range(28):
-        if r<5:
-            s=.40; w=int(round(n*s/4))*4; u=(np.arange(w)/w*n).astype(int); m=(u//16)%4; key=np.where((r==2)&(m<2)|(r==3)&(m!=3)|(r==1)&(m==2),.80,.34)
-            l=[1.,None,None,None,.10][r]; q=(key if l is None else np.full(w,l))+(r1[(r*9)%n][u]-.5)*.3
-        else:
-            t=(r-5)/22; s=.40+.60*t; w=int(round(n*s/4))*4; u=(np.arange(w)/w*n).astype(int); d=330/s; q=np.mean([v[int(d+k*3)%n] for k in(0,.3,.6)],0)[u]*(.60+.48*t)
-        rows.append(dither(np.tile(q,(4,1)),'ground',.9)[r%4]); sc.append(s)
-    return rows,sc
-SP=[]
-def add(name,o,ox=None,oy=None):
-    p=index(o) if o.ndim==3 else o; h,w=p.shape; ox=w//2 if ox is None else ox; oy=h//2 if oy is None else oy
-    y=np.nonzero(p.any(1))[0]; x=np.nonzero(p.any(0))[0]; p=p[y[0]:y[-1]+1,x[0]:x[-1]+1]; ox-=x[0]; oy-=y[0]; p=np.pad(p,((0,0),(0,-p.shape[1]%4))); SP.append((name,p,int(ox),int(oy)))
-def many(n,L,**k):
-    for i,o in enumerate(L): add(n if i==0 else None,o,**k)
+import scenery as S
+from fx import *
+OUT=sys.argv[1]; RM=S.RM; RGB=S.palette(0).astype(int)*255//63
+def index(o):
+    h,w=o.shape[:2]; r=np.zeros((h,w),np.uint8); m=o[...,3]>0; f=RM['ivory'][0]
+    if m.any(): d=((o[m][:,None,:3].astype(int)-RGB[None,f:])**2*np.array([3,4,2])).sum(-1); r[m]=d.argmin(1)+f
+    return r
 def rot(ram,a,w=20,h=6):
     c,s=np.cos(a),np.sin(a); return glow(20,20,lambda x,y:np.clip(1.25-abs(-x*s+y*c)/(h*.5)*1.1-np.clip(-(x*c+y*s)/(w*.5),0,1)**1.5*.9-np.clip((x*c+y*s)/(w*.5)-.55,0,1)*2.2,0,1),ram)
 def reflect(o):
-    s=Image.fromarray(o).transpose(Image.FLIP_TOP_BOTTOM); s=np.array(s.resize((s.width,s.height*2//5),Image.NEAREST)); p=np.zeros(s.shape[:2],np.uint8)
-    q=s.copy(); q[...,:3]=(s[...,:3]*np.array([.42,.62,.70])+np.array([4,18,34])).astype(np.uint8); p=index(q); p[1::3]=np.roll(p[1::3],1,1); return p
+    s=Image.fromarray(o).transpose(Image.FLIP_TOP_BOTTOM); q=np.array(s.resize((s.width,s.height*2//5),Image.NEAREST))
+    q[...,:3]=(q[...,:3]*np.array([.42,.62,.70])+np.array([4,18,34])).astype(np.uint8); p=index(q); p[1::3]=np.roll(p[1::3],1,1); return p
 FONT={'0':'01110100011001110101110011000101110','1':'00100011000010000100001000010001110','2':'01110100010000100010001000100011111','3':'11110000010000101110000010000111110','4':'00010001100101010010111110001000010','5':'11111100001111000001000011000101110','6':'00110010001000011110100011000101110','7':'11111000010001000100010000100001000','8':'01110100011000101110100011000101110','9':'01110100011000101111000010001001100'}
 def digit(s):
     o=np.zeros((9,7,4),np.uint8); c=ramp('gold',10); b=np.array([int(q) for q in s]).reshape(7,5); g=np.pad(b,1)
@@ -95,33 +26,129 @@ def digit(s):
             if g[y,x]: o[y,x,:3]=c[9-y//2]; o[y,x,3]=255
             elif g[max(0,y-1):y+2,max(0,x-1):x+2].any(): o[y,x,:3]=(10,10,30); o[y,x,3]=255
     return o
-def sprites():
-    C=[color(*render(craft(f),(56,28),unit=13.2,yaw=-.42,pitch=.30,center=(.05,.1),amb=.13)) for f in(-.35,0,.4)]; many('CRAFT',C); add('CRAFT_MIRROR',reflect(C[1]))
-    many('FLAME',[glow(14,8,lambda x,y,q=q:np.clip(1.35-abs(y)/3.*(1.2-x*.06)-np.clip(-x/q,0,2)**1.3,0,1)*(x<6),'fire2') for q in(3.5,6.5)],ox=14)
-    many('BEETLE',[color(*render(beetle(t),(34,28),unit=11,yaw=.35,pitch=.22)) for t in(0,1.2,2.4)]); many('JELLY',[color(*render(jelly(t),(24,34),unit=11,pitch=.2,center=(0,-.35))) for t in(0,2.1,4.2)])
-    add('JELLY_MIRROR',reflect(color(*render(jelly(0),(24,34),unit=11,pitch=.2,center=(0,-.35)))))
-    many('MISSILE',[color(*render(missile(),(22,22),unit=8.5,roll=i*np.pi/6,yaw=-.2,pitch=.2)) for i in range(12)])
-    add('BOLT',bolt('fire2')); add('BOLT_DOWN',rot('blue',.5)); add('BOLT_UP',rot('blue',-.5)); many('BEAM',[beam(32,9,'green',p) for p in(0,3.1)],ox=0); add('ORB',orb('pink'))
-    many('CAPSULE',[capsule(r,c) for r,c in(('blue','S'),('fire2','W'),('green','L'),('pink','M'),('blue','O'),('green','B'))]); many('SPLASH',[splash(i) for i in range(4)],oy=21)
-    many('BOOM',boom(44)); many('POP',boom(26,7,4)); many('DIGIT',[digit(FONT[c]) for c in '0123456789'],ox=0,oy=0)
-def bosses():
-    add('CRAB',color(*render(crab(0),(118,98),unit=21,yaw=.42,pitch=.2,center=(-.25,.35)))); add('ANGLER',color(*render(angler(.4),(116,92),unit=22,yaw=.5,pitch=.16,center=(.2,.28))))
-import multiprocessing as mp
-def job(k):
-    if k==0: return sky()
-    SP.clear(); (sprites if k==1 else bosses)(); return list(SP)
-with mp.get_context('fork').Pool(3) as pool: S,s1,s2=pool.map(job,range(3),1)
-SP=s1+s2; Wt=A.make_water(S); G,sc=ground(); EX=85
-D=OUT+'/data/'; open(D+'palette.bin','wb').write(PAL.tobytes())
-planar=lambda row,ex:b''.join(np.concatenate([row,np.tile(row,3)])[p::4][:len(row)//4+ex].tobytes() for p in range(4))
-open(D+'sky0.bin','wb').write(b''.join(planar(r,0) for r in S[:62])); open(D+'sky1.bin','wb').write(b''.join(planar(r,0) for r in S[62:]))
-open(D+'water.bin','wb').write(b''.join(planar(r,EX) for r in Wt)); open(D+'ground.bin','wb').write(b''.join(planar(r,EX) for r in G))
-seg=[b'',b''];tab=[];names=[]
-for k,(n,p,ox,oy) in enumerate(SP):
-    b=b''.join(r[q::4].tobytes() for r in p for q in range(4)); s=0 if len(seg[0])+len(b)<65000 else 1; tab.append((s,len(seg[s]),p.shape[1],p.shape[0],ox,oy)); seg[s]+=b
-    if n: names.append((n,k))
-for i in(0,1): open(D+f'sprite{i}.bin','wb').write(seg[i] or b'\0')
-h='/* Generated by make_art.py */\n#ifndef ART_H\n#define ART_H\n#include <stdint.h>\n#define ART_SKY_ROWS 124\n#define ART_WATER_ROWS 48\n#define ART_GROUND_ROWS 28\n#define ART_WORLD_WIDTH 512\n#define ART_LINE_EXTRA 85\n#define ART_SPRITE_COUNT %d\n'%len(SP)
-h+=''.join(f'#define SPR_{n} {k}\n' for n,k in names)+'typedef struct { uint8_t segment; uint16_t offset; uint8_t width, height; int8_t origin_x, origin_y; } art_sprite_t;\nstatic const art_sprite_t art_sprites[ART_SPRITE_COUNT] = {\n'+''.join('  {%d,%d,%d,%d,%d,%d},\n'%t for t in tab)+'};\nstatic const uint16_t art_ground_rows[ART_GROUND_ROWS] = {'+','.join(str(len(r)) for r in G)+'};\nstatic const int8_t art_sine[256] = {'+','.join(str(int(round(127*np.sin(i*np.pi/128)))) for i in range(256))+'};\n#endif\n'
-open(OUT+'/src/art.h','w').write(h); print(len(SP),[len(s) for s in seg],i)
-gr=np.stack([np.tile(r,4)[:W] for r in G])
+H=lambda f,g=0.:draw(hero(f,g),(64,40),hero_skin,unit=13.6,yaw=-.45,pitch=.36,center=(.12,.12))
+BE=lambda t:draw(beetle(t),(42,36),beetle_skin,unit=11.6,yaw=.38,pitch=.22,center=(-.2,.05)); JE=lambda t:draw(jelly(t),(30,42),jelly_skin,unit=12,pitch=.16,center=(0,-.32))
+DF=lambda t:draw(dragonfly(t),(50,34),fly_skin,unit=11.5,yaw=.42,pitch=.30,center=(.4,.0)); LE=lambda t,r:draw(leaper(t),(46,40),leap_skin,unit=11.5,yaw=.35,pitch=.12,roll=r,center=(.25,.1))
+MA=lambda o:draw(mask(o),(34,40),mask_skin,unit=13,yaw=-.55,pitch=.05,center=(.0,.26))
+CR=lambda t,c:draw(crab(t,c),(118,98),crab_skin,unit=21,yaw=.42,pitch=.2,center=(-.25,.35),over=3); AN=lambda o,s:draw(angler(o,s),(132,96),angler_skin,unit=22,yaw=.5,pitch=.14,center=(.40,.24),over=3)
+MI=lambda i:color(*render(missile(),(22,22),unit=8.5,roll=i*np.pi/6,yaw=-.2,pitch=.2))
+ICONS=(('blue','SKIP'),('fire2','FAN'),('green','LANCE'),('pink','HOMING'),('glass','SHIELD'),('gold','POD'))
+# (name, pictures, origin). Origin None is the centre.
+L=[('HERO',[lambda f=f:H(f) for f in(-.30,-.05,.20)],None),('HERO_MIRROR',[lambda:reflect(H(-.05))],None),
+ ('FLAME',[lambda q=q:glow(16,9,lambda x,y:np.clip(1.35-abs(y)/3.4*(1.2-x*.06)-np.clip(-x/q,0,2)**1.3,0,1)*(x<7),'fire2') for q in(3.5,5.,7.)],(16,None)),
+ ('FLASH',[lambda i=i:flash(i) for i in(0,1)],(2,None)),
+ ('BEETLE',[lambda t=t:BE(t) for t in(-1.5,0,1.5)],None),('JELLY',[lambda t=t:JE(t) for t in(0,2.1,4.2)],None),('JELLY_MIRROR',[lambda:reflect(JE(0))],None),
+ ('DRAGONFLY',[lambda t=t:DF(t) for t in(-1.5,1.5)],None),('LEAPER',[lambda r=r:LE(0,r) for r in(-.55,0,.55)],None),('MASK',[lambda o=o:MA(o) for o in(0,1)],None),
+ ('MISSILE',[lambda i=i:MI(i) for i in range(12)],None),('BOLT',[lambda:bolt('fire2')],None),('BOLT_DOWN',[lambda:rot('blue',.5)],None),('BOLT_UP',[lambda:rot('blue',-.5)],None),
+ ('BEAM',[lambda p=p:beam(32,9,'green',p) for p in(0,3.1)],(0,None)),('ORB',[lambda s=s:orb('pink',s) for s in(9,7)],None),
+ ('GEM',[lambda a=a:gem(*a) for a in ICONS],None),('RING',[lambda i=i:gyro(i) for i in range(6)],None),('GLINT',[lambda i=i:glint(i) for i in range(4)],None),
+ ('BURST',[lambda i=i:burst(i) for i in range(6)],None),('BUBBLE',[lambda i=i:bubble(i) for i in range(4)],None),('POD',[lambda i=i:pod(i) for i in range(4)],None),
+ ('SPLASH',[lambda i=i:splash(i) for i in range(4)],(None,21)),('BOOM',lambda:boom(44),None),('POP',lambda:boom(26,7,4),None),
+ ('DIGIT',[lambda c=c:digit(FONT[c]) for c in '0123456789'],(0,0)),('LIFE',[lambda:draw(hero(-.05),(24,16),unit=4.9,yaw=-.45,pitch=.36,center=(.12,.12))],None),('BAR',[lambda n=n:np.hstack([segment(1)]*n) for n in(8,4,2,1)],(0,0)),('BAR_DARK',[lambda n=n:np.hstack([segment(0)]*n) for n in(8,4,2,1)],(0,0)),('FRONT',[lambda i=i:front(i) for i in range(4)],None),
+ ('TITLE',[lambda t=t:words(t,15) for t in('STAGE 1','WARNING','STAGE CLEAR','GAME OVER')],None),
+ ('NAME',[lambda t=t:words(t,8,'gold',False) for t in('SKIP SHOT','FAN SHOT','LANCE','HOMING','SHIELD','POD','POWER UP')],None)]
+def boss(name):
+    """Moving parts are cut out as rectangles, so that a pose is three pictures instead of a full one per pose."""
+    fn,size,rects=dict(CRAB=(CR,(118,98),((0,34,46,84),(46,46,118,98))),ANGLER=(AN,(132,96),((7,24,63,78),(93,8,132,92))))[name]
+    poses=[(0,0.),(2.1,.14),(4.2,.30)] if name=='CRAB' else [(.0,-.32),(.5,0.),(1.,.32)]
+    return [fn,size,rects,poses]
+TASKS=[('sky',k) for k in range(12)]+[(b,i) for b in('CRAB','ANGLER') for i in range(3)]+[(n,i) for n,f,_ in L for i in(range(len(f)) if isinstance(f,list) else [-1])]
+def job(t):
+    """Renders one picture. With SKIP_ART_CACHE set to a directory, finished pictures are kept there."""
+    c=os.environ.get('SKIP_ART_CACHE'); f=c and os.path.join(c,'%s.%d'%t)
+    if c and os.path.exists(f): return pickle.load(open(f,'rb'))
+    r=make(t)
+    if c: pickle.dump(r,open(f,'wb'))
+    return r
+def make(t):
+    n,i=t
+    if n=='sky': return S.chunk(i)
+    if n in('CRAB','ANGLER'): fn,_,_,p=boss(n); return index(fn(*p[i]))
+    f=dict((a,b) for a,b,_ in L)[n]; r=f() if i<0 else f[i](); ix=lambda o:index(o) if o.ndim==3 else o; return [ix(o) for o in r] if i<0 else ix(r)
+SP=[]; ENDS=[]
+def add(name,p,ox=None,oy=None,box=None):
+    """Cuts the empty border off, or keeps what is in the mask `box`, which the poses of one part share."""
+    h,w=p.shape; ox=w//2 if ox is None else ox; oy=h//2 if oy is None else oy
+    q=p if box is None else box; y=np.nonzero(q.any(1))[0]; x=np.nonzero(q.any(0))[0]; p=p[y[0]:y[-1]+1,x[0]:x[-1]+1]; ox-=x[0]; oy-=y[0]; p=np.pad(p,((0,0),(0,-p.shape[1]%4))); SP.append((name,p,int(ox),int(oy)))
+def pieces(p):
+    """Splits a picture with large holes into its connected parts: fewer background cells to clean."""
+    left=p>0; out=[]
+    while left.any():
+        q=np.zeros_like(left); q[tuple(np.argwhere(left)[0])]=True
+        while True:
+            g=np.pad(q,1); g=(g[1:-1,1:-1]|g[:-2,1:-1]|g[2:,1:-1]|g[1:-1,:-2]|g[1:-1,2:]|g[:-2,:-2]|g[2:,2:]|g[:-2,2:]|g[2:,:-2])&left
+            if (g==q).all(): break
+            q=g
+        left&=~q
+        if q.sum()>3: out.append(np.where(q,p,0).astype(np.uint8))
+    return out
+# A shape takes about 1 KB, so only what is on the screen when there is most to draw has one.
+def shape(P):
+    """The cells that all the pictures P, the poses of one part, touch or hide at 16 offsets (see retro_ring_add_shaped), and how many cells that saves on average."""
+    h,w=P[0].shape; n=(h+6)//4; m=(w+15+15)//16; out=[n]; saved=0
+    for x in range(0,16,4):
+        for y in range(4):
+            touch=np.zeros((n,m),bool); hide=np.ones((n,m),bool); box=np.zeros((n,m),bool)
+            for s in range(4):
+                for p in P: a=np.zeros((n*4,m*16),bool); a[y:y+h,x+s:x+s+w]=p>0; c=a.reshape(n,4,m,16); touch|=c.any((1,3)); hide&=c.all((1,3))
+                a[y:y+h,x+s:x+s+w]=True; box|=a.reshape(n,4,m,16).any((1,3))
+            saved+=int(box.sum()-touch.sum()+hide.sum()); bits=(1<<np.arange(m)).astype(int)
+            for t,o in zip(touch,hide): out+=[int((bits*t).sum()),int((bits*o).sum())]
+    return out,saved/16
+if __name__=='__main__':
+    S._B.append(S.base()); order=sorted(range(len(TASKS)),key=lambda k:TASKS[k][0] not in('CRAB','ANGLER'))
+    with mp.get_context('fork').Pool(4) as pool: R=dict(zip([TASKS[k] for k in order],pool.map(job,[TASKS[k] for k in order],1)))
+    for n,f,o in L:
+        P=R[(n,-1)] if not isinstance(f,list) else [R[(n,i)] for i in range(len(f))]
+        for i,p in enumerate(P): add(n if i==0 else None,p,*(o or (None,None)))
+    for n in('CRAB','ANGLER'):
+        _,(w,h),rects,_=boss(n); P=[R[(n,i)] for i in range(3)]; body=P[0].copy()
+        for x0,y0,x1,y1 in rects: body[y0:y1,x0:x1]=0
+        first=n
+        for q in pieces(body): add(first,q); first=None
+        # A moving part has its three poses one after the other.
+        for part,(x0,y0,x1,y1) in zip(('_FRONT','_BACK'),rects):
+            poses=[]
+            for i in range(3): q=np.zeros_like(body); q[y0:y1,x0:x1]=P[i][y0:y1,x0:x1]; poses.append(q)
+            for i,q in enumerate(poses): add(None if i else n+part,q,box=sum((q>0).astype(int) for q in poses))
+        ENDS.append((n+'_END',len(SP)))
+    D=OUT+'/data/'; [os.remove(f) for f in glob.glob(D+'*.bin')]; w=lambda n,b:open(D+n+'.bin','wb').write(b)
+    planar=lambda row,ex:b''.join(np.concatenate([row,np.tile(row,3)])[p::4][:len(row)//4+ex].tobytes() for p in range(4))
+    # Chunks of the same place share every row that is equal, mostly the sky above the ruins.
+    pool={}; rows=[[pool.setdefault((k%4,R[('sky',k)][y].tobytes()),len(pool)) for y in range(S.H)] for k in range(12)]; data=[planar(np.frombuffer(b,np.uint8),0) for _,b in pool]
+    nsky=0
+    while data[nsky*500:]: w(f'sky{nsky}',b''.join(data[nsky*500:nsky*500+500])); nsky+=1
+    G=S.ground(); w('ground',b''.join(planar(r,85) for r in G)); val,tex,mirror=S.water_tables(); w('water',val.tobytes()+tex.tobytes()); w('palette',b''.join(S.palette(t).tobytes() for t in range(4)))
+    seg=[b''];tab=[];names=[];shapes=[0]
+    of=[0]*len(SP); at=dict((n,k) for k,(n,*_) in enumerate(SP) if n); at.update(ENDS)
+    for first,end,poses in[(at['HERO'],at['HERO']+3,1),(at['FRONT'],at['FRONT']+4,1)]+[r for n in('CRAB','ANGLER') for r in((at[n],at[n+'_FRONT'],1),(at[n+'_FRONT'],at[n+'_END'],3))]:
+        for k in range(first,end,poses):
+            words,saved=shape([SP[k+i][1] for i in range(poses)])
+            if saved>=4: of[k:k+poses]=[len(shapes)]*poses; shapes+=words
+    for k,(n,p,ox,oy) in enumerate(SP):
+        b=b''.join(r[q::4].tobytes() for r in p for q in range(4))
+        if len(seg[-1])+len(b)>40000: seg.append(b'')
+        tab.append((len(seg)-1,len(seg[-1]),p.shape[1],p.shape[0],ox,oy,of[k])); seg[-1]+=b
+        if n: names.append((n,k))
+    w('sprites',b''.join(seg))
+    li=lambda v:','.join(map(str,v)); ex=[f'art_sky{i}' for i in range(nsky)]
+    d=lambda n,v:f'#define ART_{n} {v}\n'
+    h='/* Generated by make_art.py */\n#ifndef ART_H\n#define ART_H\n#include <stdint.h>\n'+''.join(d(a,b) for a,b in dict(SKY_ROWS=124,WATER_ROWS=52,GROUND_ROWS=24,CHUNKS=12,PLACES=4,CHUNK_BYTES=32,LINE_EXTRA=85,PALETTES=4,WATER_FIRST=RM['water'][0],SPRITE_COUNT=len(SP),SHEETS=len(seg)).items())
+    h+=''.join(f'#define SPR_{n} {k}\n' for n,k in names+ENDS)+f'static const int8_t art_sine[256] = {{{li(int(round(127*np.sin(i*np.pi/128))) for i in range(256))}}};\n#ifdef ART_TABLES\n'
+    h+=''.join(f'extern const uint8_t __far {e}[];\n' for e in ex)+f'static const uint8_t __far * const art_skies[] = {{{li(ex[:nsky])}}};\nstatic const uint16_t art_sheet_bytes[ART_SHEETS] = {{{li(map(len,seg))}}};\n'
+    h+='typedef struct { uint8_t sheet; uint16_t offset; uint8_t width, height; int8_t origin_x, origin_y; uint16_t shape; } art_sprite_t;\nstatic const art_sprite_t art_sprites[ART_SPRITE_COUNT] = {\n'+''.join('  {%d,%d,%d,%d,%d,%d,%d},\n'%t for t in tab)+'};\n'
+    h+='static const uint16_t __far art_shapes[] = {%s};\n'%li(shapes); h+='static const uint16_t __far art_sky_rows[ART_CHUNKS][ART_SKY_ROWS] = {\n'+''.join('  {%s},\n'%li(r) for r in rows)+'};\n'
+    h+=f'static const uint8_t art_mirror_rows[ART_WATER_ROWS] = {{{li(mirror)}}};\nstatic const uint16_t art_ground_rows[ART_GROUND_ROWS] = {{{li(len(r) for r in G)}}};\n#endif\n#endif\n'
+    open(OUT+'/src/art.h','w').write(h)
+    a='; Generated by make_art.py: artwork and sound, one far segment per file.\n\n%macro ART 2\nGLOBAL _art_%1\nSEGMENT %1_DATA PUBLIC ALIGN=16 CLASS=FAR_DATA USE16\n_art_%1: incbin %2\n%endmacro\n\n'
+    open(OUT+'/src/data.asm','w').write(a+''.join('ART %s, "games/skipstone/data/%s"\n'%(n.split('.')[0],n) for n in[e[4:]+'.bin' for e in ex]+['ground.bin','water.bin','palette.bin','effects.pcm','tune.rad']))
+    print(len(shapes)*2,'bytes of shapes',sum(t[-1]>0 for t in tab),'with one, of',len(SP),'sprites',[len(s) for s in seg],'opaque',sum(int((p>0).sum()) for _,p,_,_ in SP),'sky rows',len(data))
+    by={}; cur=None
+    for n,p,_,_ in SP: cur=n or cur; by[cur]=by.get(cur,0)+int((p>0).sum())
+    print(by)
+    # Contact sheet for a look at the result.
+    sh=Image.new('P',(640,560),0); x=y=2; hh=0; sh.putpalette((RGB.astype(np.uint8)).tobytes()); 
+    for _,p,_,_ in SP:
+        if x+p.shape[1]>638: x=2; y+=hh+2; hh=0
+        sh.paste(Image.fromarray(np.where(p==0,26,p).astype(np.uint8)),(x,y)); x+=p.shape[1]+2; hh=max(hh,p.shape[0])
+    sh.convert('RGB').save(os.environ.get('SHEET','/tmp/sheet.png'))

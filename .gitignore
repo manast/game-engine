@@ -34,3 +34,4 @@ Thumbs.db
 /demos/blacktiger
 /demos/shmup_pack/assets
 /engine/src/jpeg
+__pycache__/

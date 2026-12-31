@@ -1,18 +1,7 @@
+"""Explosions, shots, power-ups and lettering."""
 import numpy as np
-from ramps import *
-rng=np.random.default_rng(5)
-def noise3(n):
-    g=rng.random((n,n,n))
-    def f(p):
-        i=np.floor(p).astype(int); u=p-i; u=u*u*(3-2*u); r=0
-        for a in(0,1):
-            for b in(0,1):
-                for c in(0,1):
-                    r=r+g[(i[...,0]+a)%n,(i[...,1]+b)%n,(i[...,2]+c)%n]*np.where(a,u[...,0],1-u[...,0])*np.where(b,u[...,1],1-u[...,1])*np.where(c,u[...,2],1-u[...,2])
-        return r
-    return f
-N3=noise3(16)
-def fbm(p): return (N3(p)+.5*N3(p*2.1+3)+.25*N3(p*4.3+7)+.12*N3(p*8.7+1))/1.87
+from PIL import Image, ImageDraw, ImageFont
+from ramps import *; from actors import *; from fxnoise import fbm
 def boom(size,frames=9,seed=0,over=3):
     """Billowing fireball: turbulent spheres that cool from white to smoke."""
     r=np.random.default_rng(seed); out=[]; n=over; R=size/2
@@ -42,7 +31,6 @@ def boom(size,frames=9,seed=0,over=3):
                 o[y,x,:3]=c; o[y,x,3]=255
         out.append(o)
     return out
-R['fire2']=['#3a0818','#8c1420','#d83a18','#ff8420','#ffcc40','#fff4a0','#ffffff']; R['smoke']=['#0c0a1a','#241c34','#443450','#745c70','#a88c90']
 def glow(w,h,fn,ram,k=12):
     o=np.zeros((h,w,4),np.uint8); c=ramp(ram,k)
     for y in range(h):
@@ -50,28 +38,77 @@ def glow(w,h,fn,ram,k=12):
             v=np.mean([fn((x+a)-w/2,(y+b)-h/2) for a in(.25,.75) for b in(.25,.75)])
             if v>.08: o[y,x,:3]=c[int(np.clip(v*k,0,k-1))]; o[y,x,3]=255
     return o
-R['blue']=['#0a1050','#1440b0','#2090f0','#80e0ff','#ffffff']; R['green']=['#043028','#0a8050','#30e078','#c0ffb0','#ffffff']; R['pink']=['#30084a','#a01890','#ff50b0','#ffc0e0','#ffffff']
 bolt=lambda ram,w=18,h=6:glow(w,h,lambda x,y:np.clip(1.25-abs(y)/(h*.5)*(1.1)-(np.clip(-x/(w*.5),0,1)**1.5)*.9-np.clip(x/(w*.5)-.55,0,1)*2.2,0,1),ram)
 orb=lambda ram,s=9:glow(s,s,lambda x,y:np.clip(1.35-np.hypot(x,y)/(s*.5)*1.25,0,1),ram)
 def beam(w,h,ram,ph=0): return glow(w,h,lambda x,y:np.clip(1.2-abs(y)/(h*.5)*(1.05+.25*np.sin(x*.5+ph)),0,1),ram)
-def capsule(ram,icon,t=0):
-    o=np.array(Image.fromarray(color(*render([(torus((0,0,0),.80,.17,2),'gold'),(ell((0,0,0),(.66,.66,.5)),'glass')],(18,18),unit=8.8,yaw=.35*np.sin(t),pitch=.15),k=12)))
-    c=ramp(ram,8); G={'S':["..#..",".###.","#.#.#","..#..","..#.."],'M':["..#..",".###.",".###.",".###.","#.#.#"],'L':["#....",".#...","#####",".#...","#...."],'W':["#...#",".#.#.","..#..",".#.#.","#...#"],'O':[".###.","#...#","#.#.#","#...#",".###."],'B':["....#",".##.#","####.","####.",".##.."]}[icon]
-    for y in range(18):
-        for x in range(18):
-            r=np.hypot(x-8.5,y-8.5)
-            if r<5.4: o[y,x,:3]=c[int(np.clip(5-r*.6-(y-8)*.25,0,7))]; o[y,x,3]=255
-    for y,l in enumerate(G):
-        for x,ch in enumerate(l):
-            if ch=='#': o[6+y+1,6+x+1,:3]=c[0]; 
-    for y,l in enumerate(G):
-        for x,ch in enumerate(l):
-            if ch=='#': o[6+y,6+x,:3]=(255,255,255)
-    return o
 def splash(k):
     r=np.random.default_rng(3); o=np.zeros((22,20,4),np.uint8); c=ramp('blue',8)
     for i in range(70):
         vx=r.uniform(-1,1); vy=r.uniform(1.6,5)*(1-abs(vx)*.6); t=k*.75+.5; x=10+vx*t*2.2; y=21-(vy*t-.62*t*t)
         for dx in(0,1):
             if 0<=int(x+dx)<20 and 0<=int(y)<22: o[int(y),int(x+dx),:3]=c[int(r.integers(4,8))]; o[int(y),int(x+dx),3]=255
+    return o
+
+ICON={'SKIP':["..#..",".###.","#.#.#","..#..","..#.."],'FAN':["#....",".#..#","..##.",".#..#","#...."],'LANCE':["....#","...#.","#####","...#.","....#"],'HOMING':["..#..",".###.",".###.","#####","#.#.#"],'SHIELD':["#####","#...#","#...#",".#.#.","..#.."],'POD':[".###.","#...#","#.#.#","#...#",".###."]}
+def gem(ram,icon):
+    o=np.zeros((14,14,4),np.uint8); c=ramp(ram,10)
+    for y in range(14):
+        for x in range(14):
+            r=np.hypot(x-6.5,y-6.5); q=np.hypot(x-4.6,y-4.2)
+            if r<6.9: o[y,x,:3]=c[0 if r>6.0 else int(np.clip(7.6-q*.95+(2.2 if r>4.6 and x+y>15 else 0),1,9))]; o[y,x,3]=255
+    for d,col in((1,c[0]),(0,(255,255,255))):
+        for y,l in enumerate(ICON[icon]):
+            for x,ch in enumerate(l):
+                if ch=='#': o[5+y+d-(1-d)*0,5+x+d-(1-d)*0,:3]=col
+    return o
+def gyro(i):
+    a=i*np.pi/6; om,ov=tone(*render([(lambda p:torus((0,0,0),1.0,.13,2)(p@ry(a)@rx(.35)),'gold'),(ell((0,0,0),(.66,)*3),'dark')],(26,26),unit=10.4,spec=1.)); om[om=='dark']=None; return color(om,ov)
+def glint(i):
+    o=np.zeros((15,15,4),np.uint8); L=[2,5,7,4][i]
+    for y in range(15):
+        for x in range(15):
+            a,b=abs(x-7),abs(y-7)
+            if (min(a,b)==0 and max(a,b)<=L) or (a==b and a<=L//3): o[y,x]=(255,255,255,255) if max(a,b)<=L//2 else (128,224,255,255)
+    return o
+def burst(i,s=48):
+    o=np.zeros((s,s,4),np.uint8); c=ramp('blue',8); g=ramp('gold',10); R=[7,12,16,19,21,23][i]; T=[4,3.2,2.4,1.7,1.2,.8][i]; r=np.random.default_rng(4)
+    for y in range(s):
+        for x in range(s):
+            d=np.hypot(x+.5-s/2,y+.5-s/2); a=np.arctan2(y+.5-s/2,x+.5-s/2)
+            if abs(d-R)<T/2*(1+.5*np.sin(a*8)): o[y,x,:3]=c[int(np.clip(8-abs(d-R)*3-i*.7,2,7))]; o[y,x,3]=255
+    for k in range(14):
+        a=k*2*np.pi/14+.2; q=R*(.55 if k%2 else .85); x,y=int(s/2+np.cos(a)*q),int(s/2+np.sin(a)*q)
+        for dx,dy in((0,0),(1,0),(0,1),(-1,0),(0,-1)) if i<4 else((0,0),): 
+            if 0<=x+dx<s and 0<=y+dy<s: o[y+dy,x+dx,:3]=g[9 if dx==dy==0 else 7]; o[y+dy,x+dx,3]=255
+    return o
+def bubble(i,w=80,h=52):
+    o=np.zeros((h,w,4),np.uint8); c=ramp('blue',10)
+    for y in range(h):
+        for x in range(w):
+            u,v=(x+.5-w/2)/(w/2),(y+.5-h/2)/(h/2); d=np.hypot(u,v); a=np.arctan2(v,u); q=(np.cos(a-(-2.2+i*np.pi/2))+1)/2
+            if .92+.05*(1-q)<d<1: o[y,x,:3]=c[int(np.clip(2+q*7.5,2,9))]; o[y,x,3]=255
+            elif .80<d<=.92 and (x+y)%3==0 and (x-y)%3==0 and q>.45: o[y,x,:3]=c[int(3+q*4)]; o[y,x,3]=255
+    return o
+def pod(i): return draw([(ell((0,0,0),(.62,)*3),'glass'),(ell((.45,0,0),(.28,.25,.25)),'fire'),(lambda p:torus((0,0,0),.88,.14,0)(p@rx(i*np.pi/8)@rz(.5)),'gold'),(cap((-.6,0,0),(-1.05,0,0),.2,.08),'steel')],(20,20),unit=8.2,yaw=-.5,pitch=.3)
+def words(text,size,ram='gold',serif=True):
+    f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVu%s-Bold.ttf'%('Serif' if serif else 'Sans'),size); l,t,r,b=f.getbbox(text); m=Image.new('1',(r-l+4,b-t+4)); ImageDraw.Draw(m).text((2-l,2-t),text,1,font=f); g=np.array(m); h,w=g.shape; o=np.zeros((h,w,4),np.uint8); c=ramp(ram,12)
+    for y in range(h):
+        for x in range(w):
+            if g[y,x]:
+                q=1-(y-2)/max(1,h-4); v=4+7*q if q>.5 else 5.5-1.5*q*0+4.5*(.5-q)*1.2; v=11 if not g[y-1,x] else v; o[y,x,:3]=c[int(np.clip(v,2,11))]; o[y,x,3]=255
+            elif g[max(0,y-1):y+2,max(0,x-1):x+2].any() or g[max(0,y-2):y,max(0,x-2):x].any() and size>10: o[y,x]=(10,10,30,255)
+    return o
+def flash(i): return glow(18,14,lambda x,y:np.clip(1.35-np.hypot((x+6)*(.09+.03*i),y*.22)-abs(np.sin(np.arctan2(y,x+7)*4))*.35,0,1),'fire2')
+def segment(full):
+    o=np.zeros((7,8,4),np.uint8); c=ramp('fire2' if full else 'steel',12); o[...,3]=255; o[...,:3]=(10,10,30)
+    for y in range(1,6): o[y,1:8,:3]=c[(10-y if full else 3-y//2)]
+    return o
+def front(i,w=16,h=44):
+    """The shield as it runs over the bow: a bright crescent with a light that moves down."""
+    o=np.zeros((h,w,4),np.uint8); c=ramp('blue',10)
+    for y in range(h):
+        for x in range(w):
+            u,v=(x+22.5)/38,(y+.5-h/2)/23; d=np.hypot(u,v); q=1-abs(((y/h-i/4+.5)%1)-.5)*2
+            if .93<d<1: o[y,x,:3]=c[int(np.clip(3+q*6.5,2,9))]; o[y,x,3]=255
+            elif .84<d<=.93 and (x+y)%2==0 and q>.35: o[y,x,:3]=c[int(2+q*4)]; o[y,x,3]=255
     return o

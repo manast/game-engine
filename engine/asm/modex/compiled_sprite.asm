@@ -205,6 +205,8 @@ modex_draw_clipped:
     sub al, [ss:si+CR_XOFF]
     adc di, 0
     and al, 3                   ; AL = source plane
+    cmp word [es:bx+CS_PIXELS+2], 0
+    je near clipped_from_code
     mov cl, [es:bx+CS_ROW_BYTES]
     mul cl
     mov dx, ax                  ; start of that plane in a row
@@ -257,6 +259,7 @@ modex_draw_clipped:
     dec ah
     jnz .row
 .done:
+.finish:
     pop gs
     pop es
     popa
@@ -286,3 +289,160 @@ modex_draw_clipped:
     NARROW_ROWS 2
 .narrow3:
     NARROW_ROWS 3
+
+; ----------------------------------------------------------------------------
+; The same for a sprite without its pixels: they are in the compiled code. This
+; reads the instructions that compile_plane() writes and copies the visible
+; bytes of each one.
+; In: DI = destination, AL = source plane, SS:SI = record, ES:BX = sprite.
+; Offsets count from the first byte of the sprite, with the screen's stride.
+; ----------------------------------------------------------------------------
+%define LEFT     word [bp]      ; first visible offset of this row
+%define ROW_END  word [bp+2]
+%define FIRST    word [bp+4]    ; offset of the first visible row
+%define END      word [bp+6]    ; and of the row after the last one
+%define COLS     word [bp+8]
+%define STRIDE   word [bp+10]
+
+clipped_from_code:
+    cbw
+    add ax, ax
+    push bx
+    add bx, ax
+    mov cx, [es:bx+CS_ENTRY]
+    pop bx
+    mov dx, [es:bx+CS_STRIDE]
+    movzx ax, byte [ss:si+CR_SKIP_ROWS]
+    imul ax, dx                 ; AX = first visible row
+    movzx bp, byte [ss:si+CR_SKIP_COLS]
+    sub di, ax
+    sub di, bp                  ; DI = destination of offset 0
+    add bp, ax
+    movzx bx, byte [ss:si+CR_ROWS]
+    imul bx, dx
+    add bx, ax
+    movzx si, byte [ss:si+CR_COLS]
+    push dx
+    push si
+    push bx
+    push ax
+    add ax, dx
+    push ax
+    push bp
+    mov bp, sp
+    mov si, cx                  ; ES:SI = code
+    xor dx, dx                  ; DX = offset that DI stands for
+
+.next:
+    mov eax, [es:si]            ; first the usual forms, [DI+disp8]
+    mov cl, 1                   ; CL = bytes in this write
+    cmp ax, 0x45C6
+    je .near
+    inc cx
+    cmp ax, 0x45C7
+    je .near
+    cmp ax, 0xC766
+    jne .other
+    shr eax, 8
+    cmp ah, 0x45
+    jne .other
+    inc si
+    mov cl, 4
+.near:
+    shr eax, 16
+    movsx bx, al
+    add si, 3
+    mov ax, dx
+    add ax, bx
+    cmp ax, FIRST
+    jae .row
+    jmp .skip
+.other:
+    mov al, [es:si]
+    inc si
+    mov cl, 1
+    cmp al, 0xC6
+    je .write
+    inc cx
+    cmp al, 0xC7
+    je .write
+    cmp al, 0x66
+    je .wide
+    cmp al, 0x81
+    jne .done                   ; POP DI
+    mov ax, [es:si+1]           ; ADD DI, imm16
+    add si, 3
+    add dx, ax
+    add di, ax
+    jmp .next
+.wide:
+    inc si
+    mov cl, 4
+.write:
+    xor bx, bx                  ; BX = displacement
+    mov al, [es:si]
+    inc si
+    test al, 0xC0
+    jz .placed
+    js .disp16
+    movsx bx, byte [es:si]
+    inc si
+    jmp .placed
+.disp16:
+    mov bx, [es:si]
+    add si, 2
+.placed:
+    mov ax, dx
+    add ax, bx
+    cmp ax, FIRST
+    jb .skip
+.row:
+    cmp ax, ROW_END
+    jae .next_row
+    sub ax, LEFT
+    cmp ax, COLS
+    jge near .skip              ; all of it is right of the visible part
+    add bx, di
+    test ax, ax
+    js .byte
+    cmp cl, 4
+    jne .byte
+    add ax, 4
+    cmp ax, COLS
+    jg .not_whole
+    cmp bx, 0xFFFC
+    ja .not_whole
+    mov eax, [es:si]
+    mov [bx], eax
+    add si, 4
+    jmp .next
+.not_whole:
+    sub ax, 4
+.byte:
+    cmp ax, COLS
+    jae .hidden
+    mov ch, [es:si]
+    mov [bx], ch
+.hidden:
+    inc ax
+    inc bx
+    inc si
+    dec cl
+    jnz .byte
+    jmp .next
+.next_row:
+    cmp ax, END
+    jae .done
+    push ax
+    mov ax, STRIDE
+    add LEFT, ax
+    add ROW_END, ax
+    pop ax
+    jmp .row
+.skip:
+    xor ch, ch
+    add si, cx
+    jmp .next
+.done:
+    add sp, 12
+    jmp modex_draw_clipped.finish
