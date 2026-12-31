@@ -1,16 +1,19 @@
 """The 1.44 Entertainment logo as a 320x200 picture with a palette of its own.
 
 Drawn by hand after assets/144-logo-320x200.png: whole palette steps, no
-anti-aliasing, gradients dithered. Run it to write a picture and look at it:
+anti-aliasing, gradients dithered. Color 0
+is black for the border. The figures and the steel of the shutter have their
+colors once per slanted band (SHINE and GLINT), so that light can travel over
+them when only the palette changes. Run it to write a picture and look at it:
 
     python3 label.py out.png
 """
 import sys
 import numpy as np
 W,H=320,200
-# Each ramp goes from dark to light. Color 0 is the background.
+# Each ramp goes from dark to light.
 RAMPS=dict(
- back=['#02030d'],
+ back=['#000000','#02030d'],
  chrome=['#04093c','#06125c','#081e84','#0a30ac','#0c48cc','#0e66e4','#1488f4','#26a8fa','#4cc6fc','#84e0fe','#bcf2fe','#ecfeff'],
  silver=['#14141e','#2c2c3a','#4c4c5c','#747482','#9c9ca8','#c4c6cc','#e4e6e8','#ffffff'],
  plastic=['#06070f','#0c0c18','#141420','#1c1c2a','#252534','#2f2f40','#3c3c4e','#50505f','#6e6e7a','#9a9aa0'],
@@ -20,6 +23,13 @@ RAMPS=dict(
  neon=['#050a1c','#08142e','#0c2146','#123266','#1a488c','#2464b4','#3084d8','#50a8f0','#8cd0fc'])
 FIRST={}; PALETTE=[]
 for _k,_v in RAMPS.items(): FIRST[_k]=len(PALETTE); PALETTE+=[tuple(int(c[i:i+2],16) for i in(1,3,5)) for c in _v]
+# (first color, tones, bands): the color of a tone in a band is first + band * tones + tone.
+SHINE=(len(PALETTE),len(RAMPS['chrome']),12); PALETTE+=PALETTE[FIRST['chrome']:FIRST['chrome']+SHINE[1]]*SHINE[2]
+GLINT=(len(PALETTE),len(RAMPS['steel']),6); PALETTE+=PALETTE[FIRST['steel']:FIRST['steel']+GLINT[1]]*GLINT[2]
+def bands(m,ram,run):
+    """Moves the colors of a ramp inside the mask to the bands of a run, from left to right."""
+    first,tones,n=run; m=m&(P>=FIRST[ram])&(P<FIRST[ram]+tones); t=X+.5*(H-Y); lo,hi=t[m].min(),t[m].max()+1
+    b=np.clip(np.floor((t-lo)/(hi-lo)*n),0,n-1).astype(int); P[m]=(first+b*tones+P.astype(int)-FIRST[ram])[m]
 B4=(np.array([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]])+.5)/16-.5
 Y,X=np.mgrid[0:H,0:W]; BAYER=B4[Y%4,X%4]
 P=np.zeros((H,W),np.uint8)
@@ -101,7 +111,7 @@ FOUR=[(131,96),(148,96),(148,117),(169,117),(169,96),(186,96),(186,117),(189,117
 def figures():
     m=np.zeros(P.shape,bool)
     for p in(ONE,DOT,FOUR,[(x+63,y) for x,y in FOUR]): m|=poly(p)
-    a=grow(m,True); b=grow(a); c=grow(b,True); put(c&~b,'plastic',ramp_at(Y,[(92,6.6),(120,5),(150,7)])); put(b&~m,'back',0)
+    a=grow(m,True); b=grow(a); c=grow(b,True); put(c&~b,'plastic',ramp_at(Y,[(92,6.6),(120,5),(150,7)])); put(b&~m,'back',1,False)
     sky=ramp_at(Y,[(97,1.2),(100,1.6),(106,4.2),(112,7),(116,9.2),(118,10.6),(119,10.8),(119.5,7.6),(123,6.6),(128,4.6),(133,2),(136,1),(139,1.4),(145,4.6)])
     put(m,'chrome',sky)
     up,lf,dn,rt=[m&~shift(m,*d) for d in((0,1),(1,0),(0,-1),(-1,0))]; rim=up|lf|dn|rt; inner=m&~rim&grow(rim)
@@ -131,7 +141,7 @@ def word():
                 xx=62-k if f>0 else W-1-62+k; q=k/n
                 for j in range(h if q<.5 else 1): put(rect(xx,yy+j,xx+1,yy+j+1),'silver' if q<.4 else 'copper',(6.6-q*5-j*1.4) if q<.4 else 5.2-(q-.4)*8.6-j)
 def draw():
-    P[:]=0; frame(); disk(); figures(); word(); return P
+    P[:]=1; frame(); disk(); figures(); bands(rect(121,21,200,72),'steel',GLINT); bands(rect(66,94,256,148),'chrome',SHINE); word(); return P
 if __name__=='__main__':
     from PIL import Image
-    im=Image.fromarray(draw(),'P'); im.putpalette(sum(PALETTE,())+(0,0,0)*(256-len(PALETTE))); im.save(sys.argv[1]); print(len(PALETTE),'colors, used',len(np.unique(P)))
+    print('shine',SHINE,'glint',GLINT); im=Image.fromarray(draw(),'P'); im.putpalette(sum(PALETTE,())+(0,0,0)*(256-len(PALETTE))); im.save(sys.argv[1]); print(len(PALETTE),'colors, used',len(np.unique(P)))
