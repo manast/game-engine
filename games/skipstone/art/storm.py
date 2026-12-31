@@ -97,6 +97,20 @@ def harpooner(i):
     leg(33,2,0); leg(26,1,0); leg(20,0,0)
     q=(0,-1,-3,1)[i]; limb(c,[(11,27+b),(7,28+b+q*.3)],[2,1.8],'crimson',[(.5,8),(1,5)],1); m=c.poly([(8,25+b+q),(3,23+b+q),(0,26+b+q),(4,27+b+q),(1,30+b+q),(6,31+b+q),(9,29+b+q)],'crimson',8); c.line(2,24+b+q,6,24+b+q,'crimson',11); c.line(3,30+b+q,7,30+b+q,'crimson',4)
     c.outline(lit=4,dark=1,skip=('ivory','fire2')); return c.p
+def raft():
+    """A piece of a ship's deck that floats: planks with torn ends on two beams, a mooring post and a tied barrel."""
+    c=Canvas(58,18)
+    for y,x0,x1 in((9,6,50),(13,3,54)): spar=c.limb([(x0,y+1.5),(x1,y+1.5)],[2.2,2.2]); c.put(spar[0],'gold',steps((spar[1]+1)/2,[(.3,4),(.6,2),(1,1)]))
+    for k,(a,b,l) in enumerate(((9,50,5),(5,53,4),(7,55,5),(2,51,4))):                                   # planks, far to near
+        y=5+k*2; m=c.polym([(a,y),(b,y),(b+2,y+1),(b-1,y+2),(a+1,y+2),(a-2,y+1)]); c.shade(m,'gold',l-(c.X-a)/50*1.6); c.line(a,y+1,b,y+1,'gold',1,m)
+        for x in range(a+5+k*3,b-2,13): c.dot(x,y,'gold',7)
+    c.line(9,5,50,5,'gold',7); c.path([(1,12),(52,12)],'gold',6); c.path([(1,13),(52,13)],'gold',2)
+    for x in(15,40): c.line(x,5,x-2,13,'ivory',7); c.line(x+1,5,x-1,13,'ivory',4)                       # lashings
+    m,u=c.limb([(48,8),(48,2)],[2.2,2.2]); c.put(m,'gold',steps((u+1)/2,[(.3,6),(.6,4),(1,2)])); c.put(c.ellm(48,2,2.4,1.2),'gold',7); c.line(46,5,50,5,'ivory',7)
+    barnacles(c,((8,15),(27,15),(35,16),(47,15))); c.outline(lit=3.4,dark=.8)
+    for x in range(1,57): 
+        if np.sin(x*.9)+np.sin(x*.37)>.1: c.dot(x,17,'ivory',9)
+    return c.p
 def anchor(i):
     """An anchor that walks on its flukes and whirls its chain. It takes one step in four pictures."""
     c=Canvas(44,44); t=(-.12,0,.12,0)[i]; T=turn(t,22,40); up=(0,1,0,1)[i]; T0=T; T=lambda p:T0([(x,y-up) for x,y in p])
@@ -237,10 +251,8 @@ def galleon(i):
     c.put(c.ellm(hx-9.6,hy+.6,1.6,1.1)&m,'ivory',0); c.path([(hx+4,hy),(hx+2,hy+2),(hx-3,hy+2)],'ivory',4); c.path([(hx+5,hy-6),(hx+7,hy-4)],'ivory',3)
     for x in(-11,-8,-5,-2,1): c.line(hx+x,hy+4,hx+x,hy+6-(x>-2),'ivory',11); c.dot(hx+x+1,hy+4,'ivory',1)
     c.outline(lit=4,dark=1,skip=('ivory','fire2','steel','glass')); return c.p
-def raft():
-    """Wreckage. A stand-in."""
-    c=Canvas(56,14); m=c.polym([(1,2),(55,1),(50,9),(8,11)]); c.shade(m,'gold',5-c.Y*.4); c.outline(lit=4,dark=1); return c.p
 SPRITES=[('PETREL',[lambda i=i:petrel(i) for i in range(3)],None),('RAY',[lambda i=i:ray(i) for i in range(3)],None),('BUOY',[lambda i=i:buoy(i) for i in range(3)],(17,34)),('SQUALL',[lambda i=i:squall(i) for i in range(3)],None),
- ('HARPOONER',[lambda i=i:harpooner(i) for i in range(4)],(21,33)),('RAFT',[raft],(28,2)),('ANCHOR',[lambda i=i:anchor(i) for i in range(4)],(22,40)),
+ ('HARPOONER',[lambda i=i:harpooner(i) for i in range(4)],(21,33)),('ANCHOR',[lambda i=i:anchor(i) for i in range(4)],(22,40)),
+ ('RAFT',[raft],(28,8)),
  ('EEL_HEAD',[lambda i=i:eel_head(i) for i in range(6)],(27,23)),('EEL_BODY',[lambda i=i:eel_body(i) for i in range(3)],None),('EEL_TAIL',[eel_tail],(10,10))]
 GALLEON=(galleon,48)        # as in BOSSES of make_art.py: the picture of a pose, and the column between the front and the back

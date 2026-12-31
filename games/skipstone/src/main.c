@@ -357,7 +357,8 @@ void set_time_of_day(uint8_t palette)
 /* Lightning goes on at once and fades with a flicker, while the time of day
  * waits. Its light is the palette after those of the four times. */
 #define FLASH_LIGHT   4
-#define FLASH_CHUNKS  2             /* sent per frame, but twice as many first */
+#define FLASH_CHUNKS  2             /* sent per frame, one in a crowded scene, but
+                                     * twice as many first */
 
 static const uint8_t g_flicker[] = { 64, 64, 28, 54, 40, 28, 18, 10, 4, 0 };
 static uint8_t g_flash;             /* the step, from 1 on */
@@ -369,6 +370,7 @@ void lightning(void)
     g_chunk = 0;
 }
 
+static uint8_t g_flash_count;
 static uint8_t g_flash_colors[FLASH_CHUNKS * CHUNK * 3];
 
 static void flash_colors(void)
@@ -380,7 +382,8 @@ static void flash_colors(void)
     uint8_t i;
 
     if (g_flash == 1) return;
-    for (i = 0; i < sizeof(g_flash_colors); i++) {
+    g_flash_count = g_crowded || (g_chunk & 1) ? 1 : FLASH_CHUNKS;
+    for (i = 0; i < g_flash_count * CHUNK * 3; i++) {
         g_flash_colors[i] = (uint8_t)((day[i] * (uint16_t)(64 - part) +
                                        flash[i] * (uint16_t)part) >> 6);
     }
@@ -393,12 +396,12 @@ static void send_flash(void)
         retro_modex_palette_set_range(g_chunk * CHUNK, 2 * FLASH_CHUNKS * CHUNK,
                                       g_scene->colors + FLASH_LIGHT * 768U +
                                       g_chunk * 48U);
-        g_chunk += FLASH_CHUNKS;
+        g_chunk += 2 * FLASH_CHUNKS;
     } else {
-        retro_modex_palette_set_range(g_chunk * CHUNK, FLASH_CHUNKS * CHUNK,
+        retro_modex_palette_set_range(g_chunk * CHUNK, g_flash_count * CHUNK,
                                       g_flash_colors);
+        g_chunk += g_flash_count;
     }
-    g_chunk += FLASH_CHUNKS;
     if (g_chunk < SCENERY) return;
     g_chunk = 0;
     if (++g_flash > sizeof(g_flicker)) g_flash = 0;
