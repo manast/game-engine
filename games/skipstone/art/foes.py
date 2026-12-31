@@ -6,13 +6,13 @@ def beetle(i):
     """Rhinoceros beetle: hard crimson shell above, a glowing belly below."""
     c=Canvas(44,34)
     # wings behind the opened shell: up, level, down
-    w=[[(22,12),(27,2),(34,0),(38,1),(38,6),(31,16)],[(23,11),(33,3),(41,2),(44,5),(42,10),(30,17)],[(24,12),(36,9),(43,11),(44,16),(40,19),(29,18)]][i]
+    w=[[(22,12),(27,3),(33,1),(37,2),(37,6),(31,16)],[(23,11),(33,4),(39,3),(41,6),(39,10),(30,17)],[(24,12),(35,9),(40,11),(41,15),(38,18),(29,18)]][i]
     m=c.poly(w,'glass',3); a=np.array(w); c.line(*w[0],*a[2],'glass',5,m); c.line(*w[0],*a[3],'glass',4,m); c.line(*w[0],*a[4],'glass',1,m); c.path(w[1:4],'glass',5)
     # legs of the far side, then the belly
-    m,f=c.span([(12,17),(35,17)],[(12,21),(18,25),(27,25.6),(35,20)]); c.put(m,'fire2',steps(f,[(.3,9),(.55,12),(.75,10),(1,6)]))
+    m,f=c.span([(12,17),(34,17)],[(12,20),(18,24),(26,24.6),(34,19)]); c.put(m,'fire2',steps(f,[(.3,9),(.55,12),(.75,10),(1,6)]))
     for x in(17,22,27,32): c.line(x,17,x-1,26,'crimson',2,m)
     # shell
-    m=c.ellm(24,17.6,13.6,12.6)&(c.Y<18); x,y=(c.X+.5-24)/13.6,(c.Y+.5-17.6)/12.6; c.put(m,'crimson',steps(np.hypot(x+.35,y+.72)/1.35,[(.13,11),(.28,9),(.5,7),(.72,5),(1.4,3)]))
+    m=c.ellm(23.5,17.6,13,11.8)&(c.Y<18); x,y=(c.X+.5-23.5)/13,(c.Y+.5-17.6)/11.8; c.put(m,'crimson',steps(np.hypot(x+.35,y+.72)/1.35,[(.13,11),(.28,9),(.5,7),(.72,5),(1.4,3)]))
     s=c.linem(19,5,21,17)&m; c.put(s,'crimson',1); c.put(np.roll(s,1,1)&m,'crimson',9)                            # where it splits
     for q in((27,8),(31,12),(26,13)): c.put(c.ellm(*q,1.7,1.4)&m,'crimson',2)
     r=m&(c.Y>=16); c.put(r,'gold',steps(x,[(-.5,8),(0,7),(.5,5),(2,3)])); c.put(m&(c.Y==17),'gold',2)
@@ -22,7 +22,7 @@ def beetle(i):
     m,u=c.limb([(7,13),(4,10),(2.4,6),(3.4,2)],[2.2,1.7,1.2,.5]); c.put(m,'gold',steps((u+1)/2,[(.35,9),(.6,7),(1,4)])); m,u=c.limb([(4,10),(.6,8.4)],[1.1,.5]); c.put(m,'gold',7)
     c.put(c.ellm(7.5,16,1.7,1.7),'fire2',10); c.dot(7,15,'fire2',15); c.path([(6,20),(3,21),(2,19)],'gold',6)
     # legs: a thick thigh, a gold joint and a claw
-    for x,k in((14,0),(22,1),(30,0)):
+    for x,k in((14,0),(22,1),(29,0)):
         c.path([(x,21),(x-3,24)],'steel',5); c.path([(x+1,21),(x-2,24)],'steel',3); c.path([(x+1,22),(x-1,24)],'steel',1); c.path([(x-3,25),(x-1,28),(x-3,30-k)],'steel',3); c.path([(x-2,25),(x,28)],'steel',1); c.dot(x-3,24,'gold',8); c.dot(x-2,24,'gold',5)
     c.outline(lit=4,dark=1,skip=('glass','gold')); return c.p
 def jelly(i):

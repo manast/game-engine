@@ -54,6 +54,7 @@ static uint8_t g_beam, g_reload, g_volley, g_next_gift, g_kills;
 static uint8_t g_glow;                  /* frames that the whole shield shows */
 static int16_t g_x, g_y;
 static uint8_t g_bank, g_jet;           /* 0 to LEAN: climbs to dives, slow to fast */
+static uint8_t g_burst;                 /* frames left of a pick-up's burst */
 static uint8_t g_kick;                  /* frames left of the gun's recoil */
 #define LEAN 16
 #define LEFT 42                         /* room for the jet, not clipped */
@@ -569,6 +570,7 @@ static void take_gift(void)
     g_gift.live = 0;
     effect(FX_PICKUP);
     blast(SPR_BURST, 6, 2, B_FOLLOW, g_x, g_y);
+    g_burst = 24;
     g_score += 500;
     if (kind == G_SHIELD) {
         g_shield = MAX_SHIELD;
@@ -658,7 +660,8 @@ static void step_player(void)
     if (g_reload) g_reload--;
     if (g_kick) g_kick--;
     if (g_safe) g_safe--;
-    if (g_glow) g_glow--;
+    if (g_burst) g_burst--;
+    else if (g_glow) g_glow--;
     g_beam = 0;
     if (g_demo) {
         int16_t x = F(76) + SIN(g_time >> 1) * 3;
@@ -681,7 +684,7 @@ static void step_player(void)
     if (g_y > F(154)) g_y = F(154);
     g_bank = lean(g_bank, g_y - old_y);
     g_jet = lean(g_jet, g_x - old_x);
-    if (trigger) fire();
+    if (trigger && g_x >= F(LEFT)) fire();  /* not while it flies in */
 }
 
 static void step_dangers(void)
@@ -925,6 +928,8 @@ static void draw_foe(const foe_t *f, uint8_t i)
     int16_t x = f->x >> 4, y = f->y >> 4;
     uint8_t step = (uint8_t)((g_time >> 2) + i);
 
+    /* Clipped drawing is slow, so the last few pixels at the border wait. */
+    if (f->kind < K_CRAB && (x < -12 || x > 332)) return;
     switch (f->kind) {
     case K_BEETLE:
         put(SPR_BEETLE + step % 3, x, y);
@@ -972,7 +977,8 @@ static void draw_player(void)
         put(SPR_POD + ((g_time >> 2) & 3), px >> 4, py >> 4);
     }
     if (g_safe & 4 && !g_shield) return;        /* blinks after a hit */
-    put(SPR_FLAME + (g_jet + 4) / 8 * 2 + (g_time >> 1 & 1), x - 30, y);
+    if (x >= LEFT) put(SPR_FLAME + (g_jet + 4) / 8 * 2 + (g_time >> 1 & 1),
+                       x - 30, y);
     put(SPR_HERO + (g_bank + 2) / 4, x, y);
     put(SPR_GUN + (g_kick > 2 ? 1 : g_kick ? 2 : 0), x + 6, y + 6);
     if (g_beam) {
@@ -985,7 +991,7 @@ static void draw_player(void)
     }
     /* The whole bubble covers many cells. It only shows after a hit or a
      * pick-up. Otherwise a front runs over the bow. The last one flickers. */
-    if (g_glow) {
+    if (g_glow && !g_burst) {
         put(SPR_BUBBLE + ((g_time >> 2) & 3), x, y);
     } else if (g_shield > 1 || (g_shield && g_time & 2)) {
         put(SPR_FRONT + ((g_time >> 2) & 3), x + 34, y);
@@ -1016,10 +1022,10 @@ static void draw_status(void)
     uint8_t i;
 
     put(SPR_GEM + g_weapon, 12, 187);
-    draw_bar(22, 184, g_level, MAX_LEVEL);
+    draw_bar(22, 185, g_level, MAX_LEVEL);
     if (g_shield) {
         put(SPR_GEM + G_SHIELD, 64, 187);
-        draw_bar(74, 184, g_shield, MAX_SHIELD);
+        draw_bar(74, 185, g_shield, MAX_SHIELD);
     }
     for (i = 0; i < g_lives; i++) put(SPR_LIFE, 122 + i * 26, 187);
     for (i = 0; i < 6 && (score || !i); i++, score /= 10) {
@@ -1027,7 +1033,7 @@ static void draw_status(void)
     }
     if (g_boss && !g_boss->dying && g_boss->x < F(300)) {
         uint8_t segment = g_boss->kind == K_CRAB ? 36 : 48;
-        draw_bar(164, 184, (uint8_t)(g_boss->hp / segment) + 1, 12);
+        draw_bar(164, 185, (uint8_t)(g_boss->hp / segment) + 1, 12);
     }
 }
 
@@ -1073,7 +1079,8 @@ void game_draw(void)
         }
     }
     if (g_label.left > 20 || g_label.left & 2) {
-        put(SPR_NAME + g_label.name, g_label.x >> 4, g_label.y >> 4);
+        int16_t y = g_label.y >> 4;
+        put(SPR_NAME + g_label.name, g_label.x >> 4, y < 5 ? 5 : y);
     }
     draw_status();
     if (g_part == P_FLY && g_clock > 20 && g_clock < 140) {

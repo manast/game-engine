@@ -10,10 +10,8 @@ def crab(i,claw):
     """A hermit crab that carries a drowned shrine. i is the step of the legs, claw how far the claw opens."""
     c=Canvas(118,98); L=[(0,0,0),(-4,3,0),(0,-3,-4)][i]; F=[(0,0,0),(3,-4,0),(-4,0,2)][i]
     # far legs, dark
-    for k,x in enumerate((58,74,90)):
+    for k,x in ((0,58),(2,90)):
         l=L[2-k]; f=F[2-k]; arm(c,[(x,64),(x+9+k*2,54+l),(x+14+k*3+f,72+l*.5),(x+11+k*3+f,90+min(l,0))],[2.6,2.4,1.8,.5],'crimson',[(.4,4),(1,2)])
-    # far claw
-    d=0; arm(c,[(44,62),(34,56),(30,50-d)],[3.4,3.2,3.6],'crimson',DIM); m=c.poly([(32,54-d),(24,53-d),(16,46-d),(19,40-d),(23,46-d),(28,45-d),(24,39-d),(30,40-d),(35,47-d)],'crimson',4); c.path([(24,40-d),(30,41-d),(34,47-d)],'crimson',7,m); c.path([(17,46-d),(24,52-d),(32,53-d)],'crimson',1,m)
     c0,c=c,Canvas(118,98)
     # shrine: steps, dark hall with the idol, columns, beam, roof
     S=lambda x0,y0,x1,y1,v:(c.poly([(x0,y0),(x1,y0),(x1,y1),(x0,y1)],'stone',v),c.line(x0,y0,x1-1,y0,'stone',min(v+3,9)),c.line(x0,y1-1,x1-1,y1-1,'stone',1),c.poly([(x1-5,y0),(x1,y0),(x1,y1),(x1-5,y1)],'stone',max(v-3,1)))

@@ -55,8 +55,9 @@ def words(text,size,ram='gold',serif=True):
             elif g[max(0,y-1):y+2,max(0,x-1):x+2].any() or g[max(0,y-2):y,max(0,x-2):x].any() and size>10: o[y,x]=(10,10,30,255)
     return o
 def segment(full):
-    o=np.zeros((7,8,4),np.uint8); c=ramp('fire2' if full else 'steel',12); o[...,3]=255; o[...,:3]=(10,10,30)
-    for y in range(1,6): o[y,1:8,:3]=c[(10-y if full else 3-y//2)]
+    """One unit of a bar: a lit block, or an empty slot. Low, because a boss bar is drawn in the slowest frames."""
+    o=np.zeros((5,8,4),np.uint8); c=ramp('fire2' if full else 'steel',12); o[...,3]=255; o[...,:3]=(10,10,30)
+    for y in range(5): o[y,1:8,:3]=c[(10-y if full else 2-y//3)]
     return o
 def front(i,w=16,h=44):
     """The shield as it runs over the bow: a bright crescent with a light that moves down."""
