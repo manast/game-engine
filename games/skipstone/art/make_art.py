@@ -47,7 +47,7 @@ L=[('HERO',[lambda t=t:ship.ship(t) for t in ship.BANKS],(23,15)),('HERO_MIRROR'
  ('BEAM',[lambda p=p:beam(32,7,'green',p) for p in(0,3.1)],(0,None)),('ORB',[lambda s=s:orb('pink',s) for s in(9,7)],None),
  ('GEM',[lambda n=n:sparks.gem(n) for n in sparks.ICONS],None),('RING',[lambda i=i:sparks.ring(i) for i in range(6)],None),('GLINT',[lambda i=i:glint(i) for i in range(4)],None),
  ('BURST',[lambda i=i:burst(i) for i in range(6)],None),('BUBBLE',[lambda i=i:bubble(i) for i in range(4)],None),('POD',[lambda i=i:ship.pod(i) for i in range(4)],None),
- ('SPLASH',[lambda i=i:splash(i) for i in range(4)],(None,21)),('BOOM',lambda:sparks.boom(40),None),('POP',lambda:sparks.boom(26,7,4),None),
+ ('SPLASH',[lambda i=i:splash(i) for i in range(4)],(None,21)),('BOOM',lambda:sparks.boom(40),None),('POP',lambda:sparks.boom(26,7,4),None),('PUFF',[lambda i=i:sparks.puff(i) for i in range(3)],None),
  ('DIGIT',[lambda c=c:digit(FONT[c]) for c in '0123456789'],(0,0)),('LIFE',[ship.life],None),('BAR',[lambda n=n:np.hstack([segment(1)]*n) for n in(8,4,2,1)],(0,0)),('BAR_DARK',[lambda n=n:np.hstack([segment(0)]*n) for n in(8,4,2,1)],(0,0)),('FRONT',[lambda i=i:front(i) for i in range(4)],None),
  ('BIG',[lambda c=c:letter(c,15) for c in BIG],(0,None)),('SMALL',[lambda c=c:small(c) for c in SMALL],(0,None)),
  ('LOGO',[logo],None),('KEYS',[lambda i=i:key(i) for i in range(3)],None)]
