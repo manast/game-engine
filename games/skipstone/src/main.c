@@ -6,12 +6,13 @@
  *   Lake and causeway   one source row and pixel offset per screen line
  *   Everything else     compiled sprites in a single four-plane pass
  *
- * Arrows steer, Ctrl fires, Space changes the weapon, Esc quits. The stage
- * plays by itself until a key is pressed.
+ * Arrows steer, Z fires, X changes the weapon, Esc quits. front.c has the title
+ * screens that run until fire is pressed.
  *
  *   SKIP                    play
  *   SKIP /N                 play without sound
  *   SKIP /T [first [n]]     time n frames from frame `first`, write SKIP.LOG
+ *                           60000 is the title, 60001 to 60004 are the demos
  *   SKIP /P [first [n]]     the same, but music runs in the main loop, for the
  *                           timing model in tools
  */
@@ -19,7 +20,6 @@
 #include <conio.h>
 #include <dos.h>
 #include <i86.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -39,6 +39,7 @@
 #define FULL_CLOCKS   12200U        /* 10.2 ms: no new enemies for now */
 #define FRONT_SPEED   (4 * 256)
 #define SKY_SHIFT     10
+#define FRONT_SCENE   60000U        /* for /T and /P: the title screens */
 #define PLACES        16            /* of the chunk map: a power of 2 */
 #define CHUNK_WIDTH   (ART_CHUNK_BYTES * 4)
 
@@ -372,10 +373,36 @@ static uint8_t g_day, g_next_day;
 static uint8_t g_blend, g_fade, g_chunk;
 static uint8_t g_busy = 1;
 
+static uint8_t g_dim;
+static uint8_t g_wanted;            /* waits until a change is complete */
+
 void set_time_of_day(uint8_t palette)
 {
-    if (palette == g_day || g_blend) return;
+    g_wanted = palette;
+    if (g_blend || g_day != g_next_day) return;
     g_next_day = palette;
+    g_busy = 1;
+}
+
+static void send_black(void)
+{
+    static uint8_t black[96];
+    uint8_t i;
+
+    for (i = 0; i < 8; i++) {
+        retro_modex_palette_set_range((uint8_t)(i * 32), 32, black);
+    }
+}
+
+/* Takes effect at once and lasts until the next frame at least. */
+void blackout(uint8_t palette, uint8_t dim)
+{
+    g_dim = dim;
+    while (inp(0x3DA) & 8) {}
+    while (!(inp(0x3DA) & 8)) {}
+    send_black();
+    g_day = g_next_day = g_wanted = palette;
+    g_fade = g_chunk = g_blend = 0;
     g_busy = 1;
 }
 
@@ -383,12 +410,13 @@ static void blend_colors(void)
 {
     const uint8_t __far *from = art_palette + g_day * 768U + g_chunk * 48U;
     const uint8_t __far *to = art_palette + g_next_day * 768U + g_chunk * 48U;
+    uint8_t light = g_dim && g_chunk < SCENERY ? g_fade >> 1 : g_fade;
     uint8_t i;
 
     for (i = 0; i < CHUNK * 3; i++) {
         uint16_t color = (from[i] * (uint16_t)(BLEND_STEPS - g_blend) +
                           to[i] * (uint16_t)g_blend) >> 6;
-        g_colors[i] = (uint8_t)((color * g_fade) >> 6);
+        g_colors[i] = (uint8_t)((color * light) >> 6);
     }
 }
 
@@ -407,6 +435,7 @@ static void send_colors(void)
     } else if (++g_blend > BLEND_STEPS) {
         g_blend = 0;
         g_day = g_next_day;
+        g_next_day = g_wanted;
     }
 }
 
@@ -440,6 +469,14 @@ static uint32_t flip(uint32_t last)
 }
 
 
+static char g_log[128];
+
+static void note(uint32_t number, const char *text)
+{
+    ultoa(number, g_log + strlen(g_log), 10);
+    strcat(g_log, text);
+}
+
 static void run(uint16_t limit)
 {
     uint32_t last = clock_read(), total = 0, longest = 0;
@@ -451,7 +488,7 @@ static void run(uint16_t limit)
         uint8_t blending;
 
         retro_keyboard_update();
-        if (retro_key_down(KEY_ESC)) break;
+        if (!front_step()) break;
         g_time++;
         g_travel += FRONT_SPEED;
         x = (uint16_t)(g_travel >> SKY_SHIFT);
@@ -492,25 +529,29 @@ static void run(uint16_t limit)
         if (++frames == limit) break;
     }
     if (limit) {
-        FILE *log = fopen("SKIP.LOG", "w");
-        unsigned free_memory = 0;
-        if (!log) return;
+        unsigned free_memory = 0, done;
+        int file;
         _dos_allocmem(0xFFFF, &free_memory);
-        fprintf(log, "%u frames, %u late, average %lu us, longest %lu us in "
-                "frame %u, scene %u, %u KB left\n", frames, late,
-                total / frames * 838 / 1000, longest * 838 / 1000, worst,
-                game_scene(), free_memory >> 6);
-        fclose(log);
+        g_log[0] = 0;
+        note(frames, " frames, ");
+        note(late, " late, average ");
+        note(total / frames * 838 / 1000, " us, longest ");
+        note(longest * 838 / 1000, " us in frame ");
+        note(worst, ", scene ");
+        note(game_scene(), ", ");
+        note(free_memory >> 6, " KB left\r\n");
+        if (_dos_creat("SKIP.LOG", _A_NORMAL, &file)) return;
+        _dos_write(file, g_log, strlen(g_log), &done);
+        _dos_close(file);
     }
 }
 
 int main(int argc, char **argv)
 {
-    static uint8_t black[96];
     retro_modex_state_t state;
     retro_ring_chunks_t chunks;
     char option = 0;
-    uint16_t i, first = 0, limit = 0;
+    uint16_t first = 0, limit = 0;
 
     if (!retro_require_386()) return 1;
     if (argc > 1 && argv[1][0] == '/') option = argv[1][1] | 32;
@@ -518,17 +559,15 @@ int main(int argc, char **argv)
         if (argc > 2) first = (uint16_t)strtoul(argv[2], 0, 10);
         limit = argc > 3 ? (uint16_t)strtoul(argv[3], 0, 10) : 2400;
     }
-    printf("Skipstone: compiling %u sprites...\n", (unsigned)ART_SPRITE_COUNT);
+    cputs("Skipstone: compiling sprites...\r\n");
     if (!load_sprites(argv[0])) {
-        printf("Not enough memory, or SKIP.EXE is incomplete.\n");
+        cputs("Not enough memory, or SKIP.EXE is incomplete.\r\n");
         return 1;
     }
     init_background();
     if (retro_modex_init_ex(ROWS, RETRO_RING_STRIDE, &state) != RETRO_MODEX_OK)
         return 1;
-    for (i = 0; i < 8; i++) {
-        retro_modex_palette_set_range((uint8_t)(i * 32), 32, black);
-    }
+    send_black();
     chunks.rows = g_sky_rows;
     chunks.columns = ART_CHUNK_BYTES;
     chunks.map = g_map;
@@ -537,7 +576,8 @@ int main(int argc, char **argv)
                            MAX_ITEMS);
     clock_start(sound_start(option == 'n', option == 'p'));
     retro_keyboard_init();
-    game_start(1, first);
+    if (limit && first < FRONT_SCENE) game_start(1, first);
+    else front_start(limit ? (uint8_t)(first - FRONT_SCENE) : 0);
     run(limit);
     retro_keyboard_shutdown();
     clock_stop();

@@ -20,7 +20,7 @@ uint16_t sound_start(uint8_t quiet, uint8_t by_hand)
     if (quiet) return 0;
     retro_pcm_init();
     if (retro_rad_init(0x388) != RAD_OK) return 0;
-    if (retro_rad_load_mem(art_tune, TUNE_BYTES) != RAD_OK) {
+    if (retro_rad_use((uint8_t *)art_tune, TUNE_BYTES, 0) != RAD_OK) {
         retro_rad_shutdown();
         return 0;
     }

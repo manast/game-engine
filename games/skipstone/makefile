@@ -6,8 +6,8 @@ ROOT = .
 OBJDIR_DEMO = $(OBJDIR)/games/skipstone
 ENGINE_LIB = $(LIBDIR)/retro_sprite.lib
 BINARY = $(BINDIR_OUT)/skip.exe
-OBJS = $(OBJDIR_DEMO)/main.obj $(OBJDIR_DEMO)/game.obj $(OBJDIR_DEMO)/sound.obj &
-	$(OBJDIR_DEMO)/lake.obj $(OBJDIR_DEMO)/data.obj
+OBJS = $(OBJDIR_DEMO)/main.obj $(OBJDIR_DEMO)/game.obj $(OBJDIR_DEMO)/front.obj &
+	$(OBJDIR_DEMO)/sound.obj $(OBJDIR_DEMO)/lake.obj $(OBJDIR_DEMO)/data.obj
 SRC = games/skipstone/src
 SHARED = $(SRC)/skip.h $(SRC)/art.h $(SRC)/effects.h $(SRC)/tune.h
 
@@ -24,6 +24,9 @@ $(OBJDIR_DEMO)/main.obj: $(SRC)/main.c $(SHARED) &
 
 $(OBJDIR_DEMO)/game.obj: $(SRC)/game.c $(SHARED)
 	$(CC) $(CFLAGS_386) -fo=$@ $(SRC)/game.c
+
+$(OBJDIR_DEMO)/front.obj: $(SRC)/front.c $(SHARED)
+	$(CC) $(CFLAGS_386) -fo=$@ $(SRC)/front.c
 
 $(OBJDIR_DEMO)/sound.obj: $(SRC)/sound.c $(SHARED) engine/include/retro/pcm_stream.h
 	$(CC) $(CFLAGS_386) -fo=$@ $(SRC)/sound.c

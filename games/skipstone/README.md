@@ -7,7 +7,10 @@ kinds of enemies and two bosses.
 - Build: `./build.sh skip`, then run `build/bin/skip.exe`. It needs about 595 KB
   of free conventional memory.
 - Arrows steer, Z fires and X changes the weapon (Ctrl and Space work too). Esc
-  quits. Until you press a key the game plays by itself.
+  goes back to the title, and from there it quits.
+- It starts like an arcade machine: title, how to play, a demo and the high
+  scores take turns until you press fire. A good score asks for three letters.
+  The table is kept in `SKIP.HI`, next to where you started the game.
 - Plain shots that hit the lake skip off it and hit enemies from below, where
   beetles have no shell. Bosses take more damage while they open to attack.
 - Take the gyroscopes that enemies leave. Taking the same weapon again makes it
@@ -15,7 +18,7 @@ kinds of enemies and two bosses.
 - Music needs an AdLib or Sound Blaster, effects need a Sound Blaster
   (`BLASTER` must be set). `SKIP /N` is silent.
 - `SKIP /T [first [n]]` times `n` frames from a place in the stage and writes
-  `SKIP.LOG`. `/P` is the same for a profiler: it plays the music
+  `SKIP.LOG`. A `first` of 60000 is the title, 60001 to 60004 are the demos. `/P` is the same for a profiler: it plays the music
   from the main loop, so that its cost is counted.
 
 ## Where things are
@@ -24,9 +27,10 @@ kinds of enemies and two bosses.
 |------|------|
 | `src/main.c` | Scroll, lake, floor, colors, clock and the main loop |
 | `src/game.c` | Player, weapons, enemies, bosses and the order of the waves |
+| `src/front.c` | Title, how to play, high scores, and the order of these screens |
 | `src/sound.c` | Music and effects |
 | `art/make_art.py` | Computes all pictures. Needs Python 3 with NumPy and Pillow: `python3 games/skipstone/art/make_art.py games/skipstone` |
-| `art/ship.py`, `art/foes.py`, `art/ground.py`, `art/letters.py`, `art/bosses.py`, `art/sparks.py` | The sprites, drawn at their final size with the tools in `art/pixels.py` |
+| `art/ship.py`, `art/foes.py`, `art/ground.py`, `art/letters.py`, `art/bosses.py`, `art/sparks.py`, `art/letters.py` | The sprites, drawn at their final size with the tools in `art/pixels.py` |
 | `sound/make_music.py`, `sound/make_effects.py` | Compute the tune and the effects |
 
 Everything in `data/`, and `art.h`, `data.asm`, `tune.h` and `effects.h`, is

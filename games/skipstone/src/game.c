@@ -6,8 +6,6 @@
 
 /*--- things in the air ----------------------------------------------------*/
 
-enum { G_SKIP, G_FAN, G_LANCE, G_HOMING, G_SHIELD, G_POD, GIFTS };
-#define WEAPONS  (G_HOMING + 1)
 #define G_POWER  GIFTS              /* label for a stronger weapon */
 
 enum { S_NONE, S_BOLT, S_SKIP, S_MISSILE };
@@ -66,11 +64,14 @@ static uint8_t g_kick;                  /* frames left of the gun's recoil */
 #define LEFT 36                         /* room for the jet, not clipped */
 #define KICK 6
 static uint32_t g_score;
-static uint8_t g_demo;
+
+enum { BY_KEYS, BY_DEMO, BY_SCRIPT };   /* who steers */
+static uint8_t g_pilot;
+struct script g_script;
 
 /*--- the stage ------------------------------------------------------------*/
 
-enum { P_FLY, P_BOSS, P_CLEAR, P_OVER };
+enum { P_FLY, P_BOSS, P_CLEAR, P_OVER, P_FRONT };
 
 static uint8_t g_part;
 static uint16_t g_clock;                /* stands still during a boss */
@@ -132,6 +133,11 @@ static uint8_t time_of_day(void)
 uint16_t game_scene(void)
 {
     return g_clock;
+}
+
+uint8_t game_boss(void)
+{
+    return g_boss != 0;
 }
 
 static uint16_t g_seed = 0xACE1;
@@ -702,7 +708,7 @@ static void hit_player(void)
     BIG_BLAST(g_x, g_y);
     effect(FX_BLAST);
     g_safe = SAFE_FRAMES;
-    if (g_demo) return;
+    if (g_pilot != BY_KEYS) return;
     if (g_level > 1) g_level--;
     if (g_pods) g_pods--;
     if (g_lives) {
@@ -771,7 +777,12 @@ static void step_player(void)
     if (g_burst) g_burst--;
     else if (g_glow) g_glow--;
     g_beam = 0;
-    if (g_demo) {
+    if (g_pilot == BY_SCRIPT) {
+        int16_t x = (g_script.x - g_x) >> 3, y = (g_script.y - g_y) >> 3;
+        g_x += x > 40 ? 40 : x < -34 ? -34 : x;
+        g_y += y > 30 ? 30 : y < -30 ? -30 : y;
+        trigger = g_script.fire;
+    } else if (g_pilot == BY_DEMO) {
         int16_t x = F(76) + SIN(g_time >> 1) * 3;
         g_y += demo_steer();
         g_x += g_x < x - 20 ? 20 : x - g_x;
@@ -787,7 +798,7 @@ static void step_player(void)
             label(g_weapon, g_x, g_y - F(24));
         }
     }
-    if (g_x > F(280)) g_x = F(280);
+    if (g_x > F(280) && g_pilot != BY_SCRIPT) g_x = F(280);
     if (g_y < F(28)) g_y = F(28);       /* so that nothing is clipped */
     if (g_y > F(154)) g_y = F(154);
     g_bank = lean(g_bank, g_y - old_y);
@@ -833,18 +844,31 @@ static void step_dangers(void)
 
 /*--- course of the stage --------------------------------------------------*/
 
-void game_start(uint8_t demo, uint16_t clock)
+static void clear_sky(void)
 {
     memset(g_shots, 0, sizeof(g_shots));
     memset(g_foes, 0, sizeof(g_foes));
     memset(g_orbs, 0, sizeof(g_orbs));
     memset(g_streams, 0, sizeof(g_streams));
     g_gift.live = 0;
+    g_label.left = 0;
     g_boss = 0;
-    g_demo = demo;
+    g_part_time = 0;
+    g_kills = 0;
+    g_next_gift = 0;
+    g_score = 0;
+    g_x = F(-30);
+    g_y = F(76);
+    g_bank = g_jet = LEAN / 2;
+    g_kick = 0;
+}
+
+void game_start(uint8_t demo, uint16_t clock)
+{
+    clear_sky();
+    g_pilot = demo ? BY_DEMO : BY_KEYS;
     g_clock = clock;
     g_part = P_FLY;
-    g_part_time = 0;
     for (g_wave_at = 0; g_wave_at < WAVES && waves[g_wave_at].at < clock;
          g_wave_at++) {}
     g_weapon = clock ? (clock >> 9) & 3 : G_SKIP;
@@ -853,15 +877,42 @@ void game_start(uint8_t demo, uint16_t clock)
     g_shield = clock ? MAX_SHIELD : 0;
     g_lives = 2;
     g_safe = SAFE_FRAMES;
-    g_kills = 0;
-    g_next_gift = 0;
-    g_score = 0;
-    g_x = F(-30);
-    g_y = F(76);
-    g_bank = g_jet = LEAN / 2;
-    g_kick = 0;
-    set_time_of_day(time_of_day());
+    blackout(time_of_day(), 0);
     music(TUNE_STAGE);
+}
+
+void game_front(uint8_t ship)
+{
+    clear_sky();
+    if (!ship) g_x = F(380);
+    g_pilot = BY_SCRIPT;
+    g_part = P_FRONT;
+    g_weapon = G_SKIP;
+    g_level = 2;
+    g_pods = g_shield = g_safe = 0;
+}
+
+void game_weapon(uint8_t weapon)
+{
+    g_weapon = weapon;
+    label(weapon, g_x, g_y - F(24));
+}
+
+void game_enemy(uint8_t kind, uint8_t y)
+{
+    spawn(kind, y);
+}
+
+void game_gift(uint8_t kind, int16_t x, int16_t y)
+{
+    g_gift.live = 1 + kind;
+    g_gift.x = x;
+    g_gift.y = y;
+}
+
+int16_t game_gift_y(int16_t otherwise)
+{
+    return g_gift.live ? g_gift.y : otherwise;
 }
 
 static void step_waves(void)
@@ -907,20 +958,8 @@ static void step_waves(void)
     }
 }
 
-static uint8_t any_control(void)
-{
-    return retro_key_down(KEY_UP) || retro_key_down(KEY_DOWN) ||
-           retro_key_down(KEY_LEFT) || retro_key_down(KEY_RIGHT) ||
-           retro_key_down(KEY_Z) || retro_key_down(KEY_X) ||
-           retro_key_down(KEY_CTRL) || retro_key_down(KEY_SPACE);
-}
-
 static void step_stage(void)
 {
-    if (g_demo && any_control()) {
-        game_start(0, 0);
-        return;
-    }
     g_part_time++;
     switch (g_part) {
     case P_FLY:
@@ -951,7 +990,11 @@ static void step_stage(void)
         break;
     case P_CLEAR:
     case P_OVER:
-        if (g_part_time > 560) game_start(1, 0);
+        if (g_part_time > 560 || (g_part_time > 120 && g_pilot == BY_KEYS &&
+                                  retro_key_pressed(KEY_Z))) {
+            if (g_pilot == BY_DEMO && front_game()) game_start(1, 0);
+            else front_over(g_pilot == BY_DEMO ? 0 : g_score);
+        }
         break;
     }
 }
@@ -1151,7 +1194,6 @@ static void draw_bar(int16_t x, int16_t y, uint8_t lit, uint8_t all)
 
 static void draw_status(void)
 {
-    uint32_t score = g_score / 10;
     uint8_t i;
 
     put(SPR_GEM + g_weapon, 12, 187);
@@ -1161,9 +1203,7 @@ static void draw_status(void)
         draw_bar(74, 185, g_shield, MAX_SHIELD);
     }
     for (i = 0; i < g_lives; i++) put(SPR_LIFE, 122 + i * 26, 187);
-    for (i = 0; i < 6 && (score || !i); i++, score /= 10) {
-        put(SPR_DIGIT + (uint8_t)(score % 10), 306 - i * 8, 183);
-    }
+    put_number(g_score / 10, 306, 183);
     if (g_boss && !g_boss->dying && g_boss->x < F(300)) {
         uint8_t segment = g_boss->kind == K_CRAB ? 36 : 48;
         draw_bar(164, 185, (uint8_t)(g_boss->hp / segment) + 1, 12);
@@ -1172,6 +1212,9 @@ static void draw_status(void)
 
 void game_draw(void)
 {
+    static const char * const names[GIFTS + 1] = {
+        "SKIP SHOT", "FAN SHOT", "LANCE", "HOMING", "SHIELD", "POD", "POWER UP"
+    };
     uint8_t i;
 
     clip_rows(WATER_TOP, GROUND_TOP);
@@ -1215,17 +1258,18 @@ void game_draw(void)
     }
     if (g_label.left > 20 || g_label.left & 2) {
         int16_t y = g_label.y >> 4;
-        put_text(ART_NAMES + g_label.name, g_label.x >> 4, y < 5 ? 5 : y);
+        put_string(names[g_label.name], g_label.x >> 4, y < 5 ? 5 : y, 1);
     }
-    draw_status();
+    if (g_part != P_FRONT) draw_status();
+    front_draw();
     if (g_part == P_FLY && g_clock > 20 && g_clock < 140) {
-        put_text(0, 160, 70);
+        put_text(TEXT_STAGE_1, 160, 70);
     } else if (g_part == P_BOSS && g_part_time < WARNING_FRAMES &&
                g_part_time % 45 < 32) {
-        put_text(1, 160, 70);
+        put_text(TEXT_WARNING, 160, 70);
     } else if (g_part == P_CLEAR && g_part_time > 40) {
-        put_text(2, 160, 70);
+        put_text(TEXT_STAGE_CLEAR, 160, 70);
     } else if (g_part == P_OVER) {
-        put_text(3, 160, 70);
+        put_text(TEXT_GAME_OVER, 160, 70);
     }
 }

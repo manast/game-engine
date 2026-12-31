@@ -24,7 +24,7 @@ OBJS = $(OBJDIR_ENGINE)/vga.obj $(OBJDIR_ENGINE)/debug_serial.obj $(OBJDIR_ENGIN
 	$(OBJDIR_ENGINE)/mod_player.obj $(OBJDIR_ENGINE)/mod_mixer.obj $(OBJDIR_ENGINE)/mod_tracker.obj &
 	$(OBJDIR_ENGINE)/gus.obj $(OBJDIR_ENGINE)/gus_update.obj $(OBJDIR_ENGINE)/opl.obj &
 	$(OBJDIR_ENGINE)/lzh.obj $(OBJDIR_ENGINE)/apack.obj $(OBJDIR_ENGINE)/a2m_loader.obj &
-	$(OBJDIR_ENGINE)/a2m_player.obj $(OBJDIR_ENGINE)/pcm_stream.obj $(OBJDIR_ENGINE)/pcm_mix.obj $(OBJDIR_ENGINE)/rad_player.obj $(OBJDIR_ENGINE)/splitscreen.obj &
+	$(OBJDIR_ENGINE)/a2m_player.obj $(OBJDIR_ENGINE)/pcm_stream.obj $(OBJDIR_ENGINE)/pcm_mix.obj $(OBJDIR_ENGINE)/rad_player.obj $(OBJDIR_ENGINE)/rad_file.obj $(OBJDIR_ENGINE)/splitscreen.obj &
 	$(OBJDIR_ENGINE)/modex_vram.obj $(OBJDIR_ENGINE)/ring_scroll.obj $(OBJDIR_ENGINE)/ring_scroll_asm.obj $(OBJDIR_ENGINE)/line_scroll_asm.obj
 
 all: .SYMBOLIC prebuild $(LIB_NAME)
@@ -248,6 +248,9 @@ $(OBJDIR_ENGINE)/pcm_mix.obj: engine/asm/audio/pcm_mix.asm
 
 $(OBJDIR_ENGINE)/rad_player.obj: engine/src/audio/rad_player.c
 	$(CC) $(CFLAGS_FAST) -fo=$@ engine/src/audio/rad_player.c
+
+$(OBJDIR_ENGINE)/rad_file.obj: engine/src/audio/rad_file.c
+	$(CC) $(CFLAGS) -fo=$@ engine/src/audio/rad_file.c
 
 $(LIB_NAME): $(OBJS)
 	$(LIBTOOL) -q -n -b $@ $(OBJS)
