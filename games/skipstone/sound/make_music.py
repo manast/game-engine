@@ -19,7 +19,7 @@ INST=dict(bass=(0x21,0x21,0x02,0x14,0xF4,0xF3,0x47,0x37,0x0C,0,0), lead=(0x61,0x
  pad=(0x21,0x61,0x12,0x1E,0x53,0x42,0x26,0x15,0x08,1,0), pluck=(0x01,0x02,0x0C,0x18,0xF5,0xF6,0xA6,0x95,0x0A,0,0), kick=(0x00,0x00,0x00,0x0A,0xF7,0xF9,0xF8,0xF8,0x08,0,0),
  snare=(0x02,0x0E,0x03,0x00,0xF7,0xF5,0xF7,0xF5,0x0E,0,2), hat=(0x0C,0x0F,0x10,0x02,0xFA,0xF8,0xFB,0xF8,0x0E,0,3), crash=(0x0C,0x0F,0x0A,0x00,0xF4,0xF2,0xF5,0xF3,0x0E,0,3))
 NAMES=list(INST); CH=dict(bass=0,lead=1,echo=2,pad1=3,pad2=4,pluck=5,kick=6,snare=7,hat=8)
-CHORD=dict(Dm='D F A',Bb='Bb D F',C='C E G',F='F A C',A='A C# E',Gm='G Bb D',Eb='Eb G Bb',Em='E G B',FM='F A C',Dd='D# F# A',D='D F# A',G='G B D',Am='A C E',E='E G# B',B='B D# F#')
+CHORD=dict(Dm='D F A',Bb='Bb D F',C='C E G',F='F A C',A='A C# E',Gm='G Bb D',Eb='Eb G Bb',Em='E G B',FM='F A C',Dd='D# F# A',D='D F# A',G='G B D',Am='A C E',Cm='C Eb G',Ab='Ab C Eb',Db='Db F Ab',Fm='F Ab C',E='E G# B',B='B D# F#')
 def near(n,lo):
     k=midi(n+'0')%12; return lo+(k-lo)%12
 class Pattern:
@@ -106,7 +106,25 @@ def storm():
     br=add(P().chords('Em Em C D','riff',False,'fall').drums(row,'....x..x....x..x',sea,crash=True).tune('-:64'))
     x0=add(P().chords('Am Bb Am E','riff',True,None).drums(row,oar,'x.x.x.x.x.x.x.x.',crash=True).tune(SX1).echo(SX1,2)); x1=add(P().chords('Am Bb FM E','drive',True,'fall').drums('x.x.x.x.x.x.x.x.',oar,'x.x.x.x.x.x.x.x.',fill=True).tune(SX2).echo(SX2,2))
     parts([intro,a0,a1,b0,b1,br,c0,c1,a0,a1,b0,b1,c0,c1,br],[x0,x1,x0,x1])
-TUNES=[city,storm]
+FA1='C5:2 C5:1 C5:1 Eb5:2 C5:2 G5:4 F5:2 Eb5:2 | Db5:4 F5:4 Ab5:6 G5:2 | C5:2 C5:1 C5:1 Eb5:2 G5:2 C6:4 Bb5:2 G5:2 | Ab5:4 G5:4 F5:4 D5:4'
+FA2='C5:2 C5:1 C5:1 Eb5:2 C5:2 G5:4 Ab5:2 Bb5:2 | C6:6 Bb5:2 Ab5:4 Eb5:4 | F5:4 Ab5:4 C6:4 F6:4 | D6:4 B5:4 G5:6 -:2'
+FB1='Eb6:6 D6:2 C6:4 Ab5:4 | F6:6 Eb6:2 Db6:4 Ab5:4 | G5:4 C6:4 Eb6:6 D6:2 | C6:12 -:4'
+FB2='Eb6:4 C6:2 Eb6:2 Ab6:6 G6:2 | F6:4 Db6:2 F6:2 Ab6:6 F6:2 | G6:6 F6:2 Eb6:4 C6:4 | D6:4 B5:4 G5:8'
+FC1='C5:8 Eb5:4 G5:4 | Ab5:12 G5:4 | F5:8 Ab5:4 C6:4 | B5:8 D5:4 G5:4'
+FC2='G5:3 Ab5:3 G5:2 Eb5:4 C5:4 | Ab5:3 Bb5:3 Ab5:2 C6:4 Eb6:4 | Ab5:3 C6:3 F6:2 Eb6:4 C6:4 | D6:4 G6:4 B6:6 -:2'
+FX1='C5:1 C5:1 C6:2 B5:2 C6:2 Eb6:4 D6:4 | Db6:1 Db6:1 Ab5:2 F5:2 Ab5:2 Db6:4 C6:4 | C5:1 C5:1 C6:2 B5:2 C6:2 G6:4 F6:4 | Eb6:4 D6:4 B5:4 G5:4'
+FX2='Ab5:6 C6:2 Eb6:4 Ab6:4 | G6:6 Eb6:2 C6:4 G5:4 | Db6:6 F6:2 Ab6:4 F6:4 | G6:4 D6:4 B6:6 -:2'
+def forge():
+    """A slow march in C minor with the flat second, for hammers: the anvil answers the kick."""
+    march='x.....x.x.......'; anvil='....x.......x.x.'; tick='x...x...x...x...'; chain='x.x.xxx.x.x.xxx.'
+    intro=add(P().chords('Cm Cm Db G','riff',True,'fall').drums(march,anvil,tick,fill=True,crash=True))
+    a0=add(P().chords('Cm Db Cm G','riff').drums(march,anvil,chain,crash=True).tune(FA1).echo(FA1)); a1=add(P().chords('Cm Ab Fm G','riff').drums(march,anvil,chain,fill=True).tune(FA2).echo(FA2))
+    b0=add(P().chords('Ab Db Cm Cm','gallop',True,'fall').drums('x...x...x...x...',anvil,crash=True).tune(FB1).echo(FB1)); b1=add(P().chords('Ab Db Cm G','gallop',True,'fall').drums('x...x...x...x...',anvil,fill=True).tune(FB2).echo(FB2))
+    c0=add(P().chords('Cm Ab Fm G','long',True,'wide').drums('x...............','............x...',tick).tune(FC1).echo(FC1,4)); c1=add(P().chords('Cm Ab Fm G','gallop',True,'wide').drums(march,anvil,chain,fill=True,crash=True).tune(FC2).echo(FC2))
+    br=add(P().chords('Cm Db Cm Db','drive',False,'up').drums('x..x..x.x..x..x.',anvil,chain,crash=True).tune('-:64'))
+    x0=add(P().chords('Cm Db Cm G','drive',True,None).drums('x.x...x.x.x...x.','....x.......x..x',chain,crash=True).tune(FX1).echo(FX1,2)); x1=add(P().chords('Ab Cm Db G','drive',True,'up').drums('x.x.x.x.x.x.x.x.',anvil,'x.x.x.x.x.x.x.x.',fill=True).tune(FX2).echo(FX2,2))
+    parts([intro,a0,a1,b0,b1,br,c0,c1,a0,a1,b0,b1,c0,c1,br],[x0,x1,x0,x1])
+TUNES=[city,storm,forge]
 def module():
     out=bytearray(b'RAD by REALiTY!!\x10'); out.append(5)
     for i,n in enumerate(NAMES): out.append(i+1); out+=bytes(INST[n])
