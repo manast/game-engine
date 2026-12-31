@@ -20,6 +20,10 @@
  *   retro_compiled_sprite_t __far *ship =
  *       retro_sprite_pool_compile(&pool, pixels, 16, 16, SCREEN_STRIDE);
  *
+ * To save memory, set `pixels` of a compiled sprite to a null pointer and drop
+ * the source. The draw list then takes clipped sprites from the code itself, at
+ * about the same speed.
+ *
  * The stride is part of the code: a sprite compiled for one stride cannot be
  * drawn on a screen with another.
  */

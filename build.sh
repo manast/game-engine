@@ -5,6 +5,7 @@
 # Targets:
 #   engine      - Build the engine library
 #   dragon      - Build the Dragon Lake showcase demo
+#   skip        - Build the Skipstone shooter
 #   starter     - Build the minimal starter game
 #   filetest    - Build the file-loader demo
 #   tilescrl    - Build the file-backed tilemap demo
@@ -48,6 +49,11 @@ case "$TARGET" in
         echo "Building the Dragon Lake demo..."
         wmake -f engine/makefile
         wmake -f demos/dragon_lake/makefile
+        ;;
+    skip)
+        echo "Building Skipstone..."
+        wmake -f engine/makefile
+        wmake -f games/skipstone/makefile
         ;;
     starter)
         echo "Building starter game..."

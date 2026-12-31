@@ -75,6 +75,7 @@ Each command writes a program to `build/bin`.
 | Build | Program | What it shows |
 |-------|---------|---------------|
 | `./build.sh dragon` | `dragon.exe` | [Dragon Lake](demos/dragon_lake/src/main.c): compiled sprites, ring scroll and per-line scroll together |
+| `./build.sh skip` | `skip.exe` | [Skipstone](games/skipstone/README.md): a side-scrolling shooter with one stage and two bosses |
 | `./build.sh starter` | `starter.exe` | [Smallest game](demos/starter_game/src/main.c): a square you move with the arrow keys. Copy this one to start your own |
 | `./build.sh demo1942` | `demo1942.exe` | [Vertical shooter](demos/modex_demo/src/demo_1942.c) with waves, bullets, collisions and sound effects |
 | `./build.sh rpg` | `rpgdepth.exe` | [Top-down RPG](demos/modex_demo/src/topdown_depth.c) with rooms, characters and depth ordering |
@@ -137,6 +138,8 @@ included. `dragon /T` runs a timing test and writes `DRAGON.LOG`.
   Sound Blaster FM
 - [MOD](docs/MOD_PLAYER.md) music on Gravis Ultrasound or Sound Blaster, and
   sampled sound effects on Sound Blaster
+- [PCM stream](engine/include/retro/pcm_stream.h): three voices of sampled
+  effects, mixed once per frame, that leave the FM chip free for music
 
 ## Write Your Own Game
 

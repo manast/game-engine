@@ -107,6 +107,49 @@ _modex_ring_copy_cells:
     pop bp
     retf
 
+; Mark or clear cells for the bands of a shape.
+; void modex_ring_mark(uint32_t __far *bands,           [bp+6]
+;                      const uint16_t __far *masks,     [bp+10]
+;                      uint16_t count,                  [bp+14]
+;                      uint16_t shift)                  [bp+16]
+%macro SHAPE_LOOP 1
+    push bp
+    mov bp, sp
+    push ds
+    push si
+    push di
+    les di, [bp+6]
+    lds si, [bp+10]
+    mov dx, [bp+14]
+    mov cx, [bp+16]
+%%band:
+    movzx eax, word [si]
+    add si, 4
+    shl eax, cl
+%if %1
+    and eax, (1 << (RING_STRIDE / 4)) - 1
+    or [es:di], eax
+%else
+    not eax
+    and [es:di], eax
+%endif
+    add di, 4
+    dec dx
+    jnz %%band
+    pop di
+    pop si
+    pop ds
+    pop bp
+    retf
+%endmacro
+
+GLOBAL modex_ring_mark_
+GLOBAL modex_ring_unmark_
+modex_ring_mark_:
+    SHAPE_LOOP 1
+modex_ring_unmark_:
+    SHAPE_LOOP 0
+
 ; void modex_ring_copy_columns(uint16_t dest,     [bp+6]
 ;                              uint16_t src,      [bp+8]
 ;                              uint16_t columns,  [bp+10]
