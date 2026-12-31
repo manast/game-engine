@@ -126,5 +126,50 @@ def anchor(i):
     q=T([(0,-28)])[0]; o=c.ellm(*q,3.8,3.8)&~c.ellm(*q,2,2); c.put(o,'steel',np.where(c.X<q[0],6,3))
     for x,y in((-1,-15),(8,-6),(-9,-9)): q=T([(x,y)])[0]; barnacles(c,[(int(q[0]),int(q[1]))])
     chain(1); c.p[41:]=0; c.outline(lit=4.5,dark=1,skip=('ivory','fire2','gold')); return c.p[:41]
+EEL=[(.12,9),(.3,7),(.52,5),(.76,3),(1,1)]
+def eel_head(i):
+    """The thunder eel. 0 to 2 with the mouth shut, 3 to 5 open; each to the left, up and down to the left."""
+    o=i>2; a=(0,.55,-.55)[i%3]; c=Canvas(52,46); cx,cy=27,23; T=turn(a,cx,cy); L=lambda x,y:T([(x,y)])[0]
+    X=(c.X+.5-cx)*np.cos(a)+(c.Y+.5-cy)*np.sin(a); Y=(c.Y+.5-cy)*np.cos(a)-(c.X+.5-cx)*np.sin(a); J=5 if o else 0
+    sh=lambda lo,hi:np.clip((Y-lo)/(hi-lo),0,1)
+    # crest: spines of brass with a skin of light between them
+    m=c.polym(T([(-4,-10),(3,-18),(6,-12),(13,-17),(13,-10),(19,-11),(16,-5)])); c.shade(m,'glass',4.4-(Y+17)*.22)
+    for x0,y0,x1,y1 in((-3,-9,3,-18),(5,-9,13,-17),(12,-7,19,-11)): c.line(*L(x0,y0),*L(x1,y1),'gold',8 if x0<8 else 6); c.line(*L(x0+1,y0),*L(x1+1,y1),'gold',4,m)
+    if o:                                                                                     # the open throat, full of light
+        m=c.poly(T([(-19,-1),(4,-2),(8,4),(4,10),(-15,10)]),'crimson',1); g=np.hypot(X-1,(Y-3)*1.3); c.shade(m&(g<11),'glass',5.4-g*.42)
+        m=c.polym(T([(-15,8),(-8,8),(0,6),(7,1),(12,4),(9,11),(0,14),(-10,13.4),(-17,11)])); c.put(m,'teal',steps(sh(5,14),[(.3,7),(.6,5),(1,3)])); c.path(T([(-16,8.6),(-8,8),(0,6)]),'ivory',8)
+        for x,y in((-14,8),(-9.6,8),(-5,7)): c.poly(T([(x-1.2,y+.6),(x+.2,y-4.4),(x+1.6,y+.6)]),'ivory',10)
+    # skull
+    top=np.interp(X,[-20,-14,-6,2,10,17],[-3,-6,-8.6,-10.6,-10,-7.6]); bot=np.interp(X,[-20,-14,-4,4,10,17],[1.4,1.6,1.4,3 if o else 7,8.6,7.6]) if o else np.interp(X,[-20,-14,-4,4,10,17],[4,6,8,9.4,9,7.6])
+    m=(X>-20)&(X<17)&(Y>top)&(Y<bot); f=np.clip((Y-top)/np.maximum(bot-top,.1),0,1); c.put(m,'teal',steps(f,EEL))
+    if not o:
+        j=m&(Y>1.6-(X+20)*.0+np.clip(X+2,0,9)*.3); c.put(j,'teal',steps(f,[(.62,7),(.8,5),(1,2)])); s=m&(np.abs(Y-1.6-np.clip(X+2,0,9)*.3)<.7)&(X<7); c.put(s,'teal',0)
+        for x in(-17,-13,-9,-5): c.poly(T([(x-1.2,1),(x+.2,5),(x+1.6,1)]),'ivory',10)
+        for x in(-15,-11,-7): c.poly(T([(x-1,3.6),(x+.2,-.4),(x+1.4,3.6)]),'ivory',8)
+    else:
+        for x in(-17,-12.6,-8,-3.6): c.poly(T([(x-1.4,.6),(x,6),(x+1.8,.6)]),'ivory',11)
+    # brass plate over the brow, nostril, gills
+    b=c.polym(T([(-9,-7),(1,-10.6),(9,-10),(5,-6.4),(-3,-4.6)])); c.shade(b,'gold',8.6-(Y+10)*.6); c.path(T([(-9,-5.6),(-3,-4),(6,-6)]),'gold',2)
+    q=L(-16,-2.4); c.put(c.ellm(*q,1.3,1),'teal',0)
+    for x in(8,11,14): s=(np.abs(X-x-np.abs(Y-1)*.25)<.7)&(np.abs(Y-1)<5-(x-8)*.3)&m; c.put(s,'glass',5 if o else 3); c.put(shift1(s)&m&~s,'teal',1)
+    # eye
+    q=L(-3,-2.4); c.put(c.ellm(*q,4.2,3.7),'steel',0); ball(c,*q,3.3,2.9,'fire2',[(.3,15),(.55,13),(.8,10),(1,7)]); e=L(-4.2,-2.4); c.put(c.ellm(*e,.8,2),'steel',0)
+    c.outline(lit=5,dark=1,skip=('glass','ivory','fire2')); return c.p
+def shift1(m): return np.roll(m,1,1)
+def eel_body(i):
+    """A round segment that joins at any angle: scales, a brass spine on the back, and a pale belly below."""
+    d=(21,18,16)[i]; r=d/2-.1; c=Canvas(d,d+10); h=d/2; v=h+5; m=c.ellm(h,v,r,r); y=(c.Y+.5-v)/r; x=(c.X+.5-h)/r; n=np.hypot(x+.4,y+.55)/1.68
+    p=[(h-3.4,7),(h+1.6,0),(h+3.4,7)]; w=c.poly(p,'gold',6); c.line(h-3,6,h+1,1,'gold',9,w); c.line(h+2,2,h+3,6,'gold',3,w)
+    c.put(m,'teal',steps(n,[(.16,9),(.34,7),(.55,5),(.76,3),(1,1)])); q=c.X+.5-h; t=c.Y+.5-v+r             # t: rows from the top
+    for k in range(5): z=(q+(k%2)*2.5+50)%5-2.5; e=m&(np.abs(t-3.4-k*3.4+np.abs(z)*.8)<.6)&(y<.36); c.put(e,'teal',steps(n,[(.34,5),(.55,3),(.76,2),(1,0)],0))
+    b=m&(y>.46-x*x*.2); c.shade(b,'ivory',7.6-(x+.6)*2.6-(y-.46)*3); c.put(b&(np.abs((q+50)%4-2)<.5),'ivory',2); c.put(m&~b&np.roll(b,-1,0),'teal',1)
+    c.outline(lit=5,dark=1,skip=('gold',)); return c.p
+def eel_tail():
+    """The end of the eel, to the right: a brass fork that sparks."""
+    c=Canvas(26,20); m,u=c.limb([(6,10),(14,10),(20,10)],[5.4,3.6,1.6]); c.put(m,'teal',steps((u+1)/2,EEL))
+    for x in(8,12,16): c.line(x,5,x+1,15,'teal',1,m)
+    for s in(-1,1): p=[(13,10+s*1.5),(19,10+s*8.6),(25,10+s*9),(21,10+s*4),(20,10)]; w=c.polym(p); c.shade(w,'glass',4.6-(c.X-13)*.2-(s>0)); c.line(*p[0],*p[1],'gold',8 if s<0 else 5); c.line(*p[1],*p[2],'gold',7 if s<0 else 4); c.line(17,10+s*2,23,10+s*7,'gold',5,w)
+    c.outline(lit=5,dark=1,skip=('glass',)); return c.p
 SPRITES=[('PETREL',[lambda i=i:petrel(i) for i in range(3)],None),('RAY',[lambda i=i:ray(i) for i in range(3)],None),('BUOY',[lambda i=i:buoy(i) for i in range(3)],(17,34)),('SQUALL',[lambda i=i:squall(i) for i in range(3)],None),
- ('HARPOONER',[lambda i=i:harpooner(i) for i in range(4)],(21,33)),('ANCHOR',[lambda i=i:anchor(i) for i in range(4)],(22,40))]
+ ('HARPOONER',[lambda i=i:harpooner(i) for i in range(4)],(21,33)),('ANCHOR',[lambda i=i:anchor(i) for i in range(4)],(22,40)),
+ ('EEL_HEAD',[lambda i=i:eel_head(i) for i in range(6)],(27,23)),('EEL_BODY',[lambda i=i:eel_body(i) for i in range(3)],None),('EEL_TAIL',[eel_tail],(10,10))]
