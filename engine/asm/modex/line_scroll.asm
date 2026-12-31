@@ -103,16 +103,23 @@ modex_draw_lines_:
 _modex_draw_lines:
     push bp
     mov bp, sp
-    sub sp, 14
+    sub sp, 26
 %define SOURCE(plane) [bp-8+(plane)*2]
 %define LINE_SEG      word [bp-10]
 %define LINE_CELLS    [bp-14]
+; The last line that was drawn in part: most lines have the same cells as the
+; line before, so its runs are taken over, moved to the new line.
+%define LAST_CELLS    [bp-18]
+%define LAST_RUNS     word [bp-20]
+%define LAST_END      word [bp-22]
+%define LAST_DEST     word [bp-24]
     push ds
     push fs
     push gs
     push si
     push di
     cld
+    mov dword LAST_CELLS, 0
 
     cmp word [bp+14], 0
     je near .done
@@ -176,6 +183,12 @@ _modex_draw_lines:
     ja .whole
     STORE_SOURCES bp-8
     mov ecx, LINE_CELLS
+    cmp ecx, LAST_CELLS
+    je near .same
+    mov LAST_CELLS, ecx
+    mov LAST_RUNS, di
+    mov ax, [bp+16]
+    mov LAST_DEST, ax
     mov eax, ecx
     mov edx, ecx
     add eax, eax
@@ -194,10 +207,15 @@ _modex_draw_lines:
     shr ecx, 8
     add dx, 32
 .near8:
+    test cl, 15
+    jnz .near4
+    shr ecx, 4
+    add dx, 16
+.near4:
     shr ecx, 1
     jc .found
     add dx, 4
-    jmp .near8
+    jmp .near4
 .found:
     xor ax, ax
 .count:
@@ -206,11 +224,13 @@ _modex_draw_lines:
     jc .count
     call add_run
     test ecx, ecx
-    jz near .next_line
+    jz .ended
     inc ax                      ; past the run and the clear bit after it
     shl ax, 2
     add dx, ax
     jmp .find
+.ended:
+    mov LAST_END, di
 
 .next_line:
     mov ax, [bp+18]
@@ -240,9 +260,37 @@ _modex_draw_lines:
     pop gs
     pop fs
     pop ds
-    add sp, 14
+    add sp, 26
     pop bp
     retf
+
+; The runs of the last partial line again, for this line.
+.same:
+    push bx
+    mov bx, LAST_RUNS
+.same_run:
+    mov ax, [bx+RN_COUNT]
+    mov [di+RN_COUNT], ax
+    mov dx, [bx+RN_DEST]
+    sub dx, LAST_DEST           ; DX = byte offset in the line
+    mov ax, [bp+16]
+    add ax, dx
+    mov [di+RN_DEST], ax
+    mov ax, LINE_SEG
+    mov [di+RN_SEGMENT], ax
+%assign plane 0
+%rep 4
+    mov ax, SOURCE(plane)
+    add ax, dx
+    mov [di+RN_SOURCE+plane*2], ax
+%assign plane plane+1
+%endrep
+    add bx, RN_SIZE
+    add di, RN_SIZE
+    cmp bx, LAST_END
+    jne .same_run
+    pop bx
+    jmp .next_line
 
 ; Append AX dwords at byte DX of the line. DS:DI = run, keeps the rest.
 add_run:

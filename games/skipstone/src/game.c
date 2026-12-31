@@ -529,7 +529,8 @@ static void step_shots(void)
             splash(s->x);
             effect(FX_SKIP);
         }
-        if (s->x > F(312) || s->x < F(-10) || s->y < F(5) ||
+        /* Gone when they touch the border: clipped drawing takes longer. */
+        if (s->x > F(309) || s->x < F(9) || s->y < F(9) ||
             s->y > F(180)) {
             s->kind = S_NONE;
             continue;
@@ -698,7 +699,7 @@ static void step_dangers(void)
         if (!o->live) continue;
         o->x += o->vx;
         o->y += o->vy;
-        if (o->x < F(-8) || o->x > F(328) || o->y > F(182) || o->y < 0) {
+        if (o->x < F(4) || o->x > F(312) || o->y > F(182) || o->y < F(4)) {
             o->live = 0;
             continue;
         }

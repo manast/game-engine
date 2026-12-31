@@ -317,7 +317,6 @@ static void update_lake(uint16_t sky_x)
     static uint16_t waves;
     int8_t *drawn = g_wave[g_ring.hidden];
     uint8_t calm = g_crowded != 0;
-    uint8_t every = calm ? 8 : 4;
     int16_t start = (int16_t)(sky_x - g_ring.lead);
     uint8_t phase, r;
 
@@ -327,7 +326,15 @@ static void update_lake(uint16_t sky_x)
     still_lines(g_lines, g_cells,
                 g_ring.stale + WATER_TOP / RETRO_RING_CELL_ROWS, drawn, start,
                 ART_WATER_ROWS);
-    for (r = (frame >> 1) & (every - 1); r < ART_WATER_ROWS; r += every) {
+    /* Two frames of four draw the strip that scrolls in at the right. In a
+     * crowded scene the waves are left to the other two. */
+    if (calm) {
+        if (!(sky_x & 2)) return;
+        r = (uint8_t)(sky_x >> 2) & 3;
+    } else {
+        r = (frame >> 1) & 3;
+    }
+    for (; r < ART_WATER_ROWS; r += 4) {
         int8_t wave = (int8_t)((SIN(phase + g_ripple[r]) * (int16_t)((r >> 1) + 8) +
                                 SIN(phase + r * 9) * (int16_t)((r >> 1) + 3)) >> 10);
         if (wave != drawn[r]) {
