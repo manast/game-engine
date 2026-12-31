@@ -199,7 +199,8 @@ static void fire(void)
     if (g_weapon == G_LANCE) {
         g_beam = 1;
         if (!(g_time & 7)) effect(FX_LANCE);
-        if (g_pods && !(g_time % 20)) {
+        /* Beside the beam and a boss there is no time for more shots. */
+        if (g_pods && !g_boss && !(g_time % 20)) {
             for (i = 0; i < g_pods; i++) {
                 pod_place(i, &x, &y);
                 shoot(S_BOLT, x, y, 112, 0);
@@ -952,9 +953,9 @@ static void draw_player(void)
     put(SPR_HERO + (g_vy < -8 ? 0 : g_vy > 8 ? 2 : 1), x, y);
     if (g_beam) {
         int16_t at;
-        for (at = x + 30; at < 320; at += 32) {
-            put(SPR_BEAM + ((g_time >> 1) & 1), at, y + 5);
-        }
+        uint16_t beam = SPR_BEAM + ((g_time >> 1) & 1);
+        for (at = x + 30; at < 296; at += 32) put(beam, at, y + 5);
+        put(beam, 296, y + 5);              /* a later one would be clipped */
     } else if (g_reload > 5) {
         put(SPR_FLASH + (g_reload & 1), x + 28, y + 5);
     }
