@@ -18,6 +18,7 @@ OBJS = $(OBJDIR_ENGINE)/vga.obj $(OBJDIR_ENGINE)/debug_serial.obj $(OBJDIR_ENGIN
 	$(OBJDIR_ENGINE)/vram_cache.obj $(OBJDIR_ENGINE)/composite_actor.obj $(OBJDIR_ENGINE)/path.obj &
 	$(OBJDIR_ENGINE)/spawn.obj $(OBJDIR_ENGINE)/sprite_batch.obj $(OBJDIR_ENGINE)/sprite_batch_asm.obj &
 	$(OBJDIR_ENGINE)/sprite_batch_386_asm.obj $(OBJDIR_ENGINE)/file_loader.obj $(OBJDIR_ENGINE)/cpu.obj &
+	$(OBJDIR_ENGINE)/pack.obj $(OBJDIR_ENGINE)/unpack.obj &
 	$(OBJDIR_ENGINE)/cpu_detect.obj $(OBJDIR_ENGINE)/compiled_sprite.obj $(OBJDIR_ENGINE)/compiled_sprite_asm.obj &
 	$(OBJDIR_ENGINE)/pageflip.obj $(OBJDIR_ENGINE)/pageflip_layout.obj $(OBJDIR_ENGINE)/pageflip_sprite.obj &
 	$(OBJDIR_ENGINE)/depth_scene.obj $(OBJDIR_ENGINE)/depth_sprite.obj $(OBJDIR_ENGINE)/sprite_load.obj &
@@ -35,6 +36,12 @@ prebuild: .SYMBOLIC
 
 $(OBJDIR_ENGINE)/sprite_load.obj: engine/src/sprite/sprite_load.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/sprite/sprite_load.c
+
+$(OBJDIR_ENGINE)/pack.obj: engine/src/file/pack.c engine/include/retro/pack.h
+	$(CC) $(CFLAGS_386) -fo=$@ engine/src/file/pack.c
+
+$(OBJDIR_ENGINE)/unpack.obj: engine/asm/file/unpack.asm
+	$(NASM) $(ASMFLAGS) -o $@ engine/asm/file/unpack.asm
 
 $(OBJDIR_ENGINE)/vga.obj: engine/src/vga/vga.c
 	$(CC) $(CFLAGS) -fo=$@ engine/src/vga/vga.c

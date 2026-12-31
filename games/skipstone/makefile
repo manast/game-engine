@@ -6,10 +6,11 @@ ROOT = .
 OBJDIR_DEMO = $(OBJDIR)/games/skipstone
 ENGINE_LIB = $(LIBDIR)/retro_sprite.lib
 BINARY = $(BINDIR_OUT)/skip.exe
-OBJS = $(OBJDIR_DEMO)/main.obj $(OBJDIR_DEMO)/game.obj $(OBJDIR_DEMO)/front.obj &
-	$(OBJDIR_DEMO)/sound.obj $(OBJDIR_DEMO)/lake.obj $(OBJDIR_DEMO)/data.obj
+OBJS = $(OBJDIR_DEMO)/main.obj $(OBJDIR_DEMO)/game.obj $(OBJDIR_DEMO)/front.obj $(OBJDIR_DEMO)/label.obj &
+	$(OBJDIR_DEMO)/sound.obj $(OBJDIR_DEMO)/lake.obj $(OBJDIR_DEMO)/stage.obj
 SRC = games/skipstone/src
-SHARED = $(SRC)/skip.h $(SRC)/art.h $(SRC)/effects.h $(SRC)/tune.h
+SHARED = $(SRC)/skip.h $(SRC)/art.h $(SRC)/effects.h $(SRC)/tune.h $(SRC)/packed.h
+PACK = games/skipstone/data/skip.pak
 
 all: .SYMBOLIC prebuild $(BINARY)
 
@@ -34,14 +35,16 @@ $(OBJDIR_DEMO)/sound.obj: $(SRC)/sound.c $(SHARED) engine/include/retro/pcm_stre
 $(OBJDIR_DEMO)/lake.obj: $(SRC)/lake.asm
 	$(NASM) $(ASMFLAGS) -o $@ $(SRC)/lake.asm
 
-# data.asm names the files in games/skipstone/data
-$(OBJDIR_DEMO)/data.obj: $(SRC)/data.asm $(SRC)/art.h $(SRC)/tune.h $(SRC)/effects.h
-	$(NASM) $(ASMFLAGS) -o $@ $(SRC)/data.asm
+$(OBJDIR_DEMO)/label.obj: $(SRC)/label.c $(SHARED)
+	$(CC) $(CFLAGS_386) -fo=$@ $(SRC)/label.c
 
-# main.c reads the sprites from the end of the program file
-$(BINARY): $(OBJS) $(ENGINE_LIB) games/skipstone/data/sprites.bin
+$(OBJDIR_DEMO)/stage.obj: $(SRC)/stage.c $(SHARED) engine/include/retro/pack.h
+	$(CC) $(CFLAGS_386) -fo=$@ $(SRC)/stage.c
+
+# stage.c reads the pack from the end of the program file. make_pack.py makes it.
+$(BINARY): $(OBJS) $(ENGINE_LIB) $(PACK)
 	$(LD) name $(BINARY) system dos file {$(OBJS)} library $(ENGINE_LIB) libpath $(WATCOM)/lib286/dos libpath $(WATCOM)/lib286 library clibl option quiet
-	cat games/skipstone/data/sprites.bin >> $(BINARY)
+	cat $(PACK) >> $(BINARY)
 
 clean: .SYMBOLIC
 	$(RM) $(OBJS) $(BINARY)

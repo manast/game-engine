@@ -57,7 +57,8 @@ export default defineConfig({
       { text: 'Guide', link: '/QUICK_START' },
       { text: 'Architecture', link: '/ARCHITECTURE' },
       { text: 'Systems', link: '/#build-a-game-by-system' },
-      { text: 'Demos', link: '/DEMO_GUIDE' }
+      { text: 'Demos', link: '/DEMO_GUIDE' },
+      { text: 'Play Skipstone', link: '/play/', target: '_self' }
     ],
     sidebar: [
       {

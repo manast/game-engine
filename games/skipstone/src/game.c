@@ -362,7 +362,7 @@ static void orb_at_player(int16_t x, int16_t y)
 /* Its head swims from point to point, and the body follows on the same way.
  * It is only in the air when it swims to the left. */
 #define EEL_PARTS  10
-#define EEL_STEP   6                    /* frames from one part to the next */
+#define EEL_STEP   5                    /* frames from one part to the next */
 #define EEL_PATH   64                   /* a power of 2, > PARTS * STEP */
 #define EEL_DEEP   F(SURFACE + 6)       /* below this it is under water */
 #define EEL_SPEED  5                    /* x 127/4 sixteenths per frame / 2 */
@@ -1106,13 +1106,13 @@ static void clear_sky(void)
     g_kick = 0;
 }
 
-/* Loads the stage if it is another one. The screen is black meanwhile. */
+/* Loads the stage if it is another one. The picture stands still meanwhile. */
 static void use_stage(uint8_t stage)
 {
     if (stage == g_stage) return;
-    blackout(0, 0);
     g_stage = stage;
-    if (!stage_load(stage)) fail();
+    if (!stage_load(stage + 1)) fail();
+    stage_enter();
     storm(stages[stage].storm);
 }
 
@@ -1384,7 +1384,8 @@ void game_cover(void)
     if (g_boss->vx) {
         draw_boss(g_boss, cover);           /* not all parts are there yet */
     } else {
-        cover_boss(g_boss->kind == K_GALLEON ? 2 : g_boss->kind == K_ANGLER, g_boss->x >> 4, g_boss->y >> 4);
+        cover_boss(g_boss->kind == K_GALLEON ? BOSS_GALLEON :
+               g_boss->kind == K_ANGLER ? BOSS_ANGLER : BOSS_CRAB, g_boss->x >> 4, g_boss->y >> 4);
     }
 }
 
