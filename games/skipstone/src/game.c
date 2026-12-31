@@ -518,8 +518,9 @@ static void step_shots(void)
         if (!s->kind) continue;
         if (s->kind == S_MISSILE) {
             steer(s);
-            if (!((g_time + i) & (g_boss ? 31 : 15))) {
-                blast(SPR_POP + 5, 2, 3, B_DRIFT, s->x, s->y);
+            /* A trail of smoke, but not over the ship. */
+            if (!((g_time + i) & (g_boss ? 31 : 15)) && s->x > g_x + F(30)) {
+                blast(SPR_POP + 6, 1, 6, B_DRIFT, s->x, s->y);
             }
         }
         s->x += s->vx;
