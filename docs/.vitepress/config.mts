@@ -94,6 +94,7 @@ export default defineConfig({
         text: 'Assets and Color',
         collapsed: true,
         items: [
+          { text: 'Asset Packs', link: '/ASSET_PACKS' },
           { text: 'VRAM Assets', link: '/VRAM_ASSETS' },
           { text: 'VRAM Cache', link: '/VRAM_CACHE' },
           { text: 'Palette System', link: '/PALETTE_SYSTEM' },

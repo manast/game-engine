@@ -63,7 +63,7 @@ def moving(P,split):
 STAGES=[(S,'BEETLE JELLY JELLY_MIRROR DRAGONFLY LEAPER MASK TORTOISE COBRA LION SHELL CRAB ANGLER'.split())]
 FOES=sorted({n for _,g in STAGES for n in g}); L.sort(key=lambda e:e[0] in FOES)      # what all stages share comes first
 SHAPED=dict(HERO=len(ship.BANKS),FRONT=4)       # sprites with a shape, beside the bosses
-SHEET=23000                                     # bytes; see stage.c
+SHEET=20600                                     # bytes; see stage.c
 TASKS=[('sky%d'%s,k) for s in range(len(STAGES)) for k in range(12)]+[(b,i) for b in('CRAB','ANGLER') for i in range(3)]+[(n,i) for n,f,_ in L for i in(range(len(f)) if isinstance(f,list) else [-1])]
 def job(t):
     """Renders one picture. With SKIP_ART_CACHE set to a directory, finished pictures are kept there."""

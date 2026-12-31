@@ -18,6 +18,7 @@ For detailed architecture documentation, see:
 | [docs/PARALLAX_DEMO.md](docs/PARALLAX_DEMO.md) | Hybrid page-flipped/split-screen parallax demo and frame order |
 | [docs/MODEX_BAND_SCROLLER.md](docs/MODEX_BAND_SCROLLER.md) | Configurable 1-4 band split-screen scroller API |
 | [docs/VRAM_ASSETS.md](docs/VRAM_ASSETS.md) | VRAM asset manager with sheets, level integration |
+| [docs/ASSET_PACKS.md](docs/ASSET_PACKS.md) | Compressed asset packs and loading from a diskette |
 | [docs/PALETTE_SYSTEM.md](docs/PALETTE_SYSTEM.md) | Palette cycling, fade, and flash effects |
 | [docs/COLLISION_SYSTEM.md](docs/COLLISION_SYSTEM.md) | Collision detection API and physics |
 | [docs/CAMERA_SYSTEM.md](docs/CAMERA_SYSTEM.md) | Camera follow modes, shake effects, auto-scroll |
