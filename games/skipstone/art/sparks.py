@@ -8,6 +8,11 @@ def gem(name):
     c=Canvas(14,14); r=ICONS[name]; n=SIZES[r]; c.put(c.ellm(7,7,7,7),r,0); k=lambda v:max(1,round(v*(n-1)))
     ball(c,7,7,6,6,r,[(.2,n-1),(.34,k(.72)),(.6,k(.52)),(.84,k(.34)),(1,k(.2))]); m=c.ellm(7,7,6,6)&~c.ellm(5.6,5.4,6.2,6.2); c.put(m,r,k(.6))
     g=np.array([[ch=='#' for ch in row] for row in _G[name]]); y,x=(14-g.shape[0]+1)//2,(14-g.shape[1])//2; s=np.zeros((14,14),bool); s[y:y+g.shape[0],x:x+g.shape[1]]=g; c.put(np.roll(np.roll(s,1,0),1,1),r,0); c.put(s,'ivory',11); return c.p
+def puff(i):
+    """Smoke behind a missile: thick at first, then darker and smaller."""
+    n=(8,7,5)[i]; c=Canvas(n,n); r=n/2; m=c.ellm(r,r,r,r); q=np.hypot(c.X+.5-r*.7,c.Y+.5-r*.6)/n
+    c.shade(m,'smoke',np.interp(q,[0,.8],[(6.5,4),(6,3),(5,2)][i]))
+    return c.p
 def ring(i):
     """A gold hoop that spins around the ball. The near side is brighter than the far one."""
     c=Canvas(26,26); a=i*np.pi/6; w=abs(np.cos(a)); t=.35 if np.cos(a)>=0 else -.35; x,y=c.X+.5-13,c.Y+.5-13; u,v=x*np.cos(t)+y*np.sin(t),y*np.cos(t)-x*np.sin(t); R=max(11.6*w,1.9); r=max(R-2.4,0) if w>.3 else max(R-2,0)

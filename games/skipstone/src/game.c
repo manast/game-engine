@@ -30,7 +30,12 @@ enum { B_STAY, B_DRIFT, B_FOLLOW };     /* how a blast moves */
 #define MAX_SHIELD  3
 #define SAFE_FRAMES 130
 
-typedef struct { int16_t x, y, vx, vy; uint8_t kind, angle; } shot_t;
+#define PUFFS    3          /* of smoke behind a missile */
+typedef struct {
+    int16_t x, y, vx, vy;
+    uint8_t kind, angle;
+    struct { int16_t x, y; } trail[PUFFS];  /* where a missile was, last first */
+} shot_t;
 typedef struct {
     int16_t x, y, home, vx, vy;
     uint16_t hp, age;
@@ -210,6 +215,7 @@ static void shoot(uint8_t kind, int16_t x, int16_t y, int16_t vx, int16_t vy)
         s->vx = vx;
         s->vy = vy;
         s->angle = vy < 0 ? 24 : 232;   /* 1/256 turns, up is + */
+        s->trail[0].x = s->trail[1].x = s->trail[2].x = 0;      /* no smoke */
         return;
     }
 }
@@ -621,11 +627,11 @@ static void step_shots(void)
 
         if (!s->kind) continue;
         if (s->kind == S_MISSILE) {
+            s->trail[2] = s->trail[1];
+            s->trail[1] = s->trail[0];
+            s->trail[0].x = s->x - s->vx;       /* behind its fins */
+            s->trail[0].y = s->y - s->vy;
             steer(s);
-            /* A trail of smoke, but not over the ship. */
-            if (!((g_time + i) & (g_boss ? 31 : 15)) && s->x > g_x + F(30)) {
-                blast(SPR_POP + 6, 1, 6, B_DRIFT, s->x, s->y);
-            }
         }
         s->x += s->vx;
         s->y += s->vy;
@@ -1210,6 +1216,20 @@ static void draw_status(void)
     }
 }
 
+/* The puffs shrink with their age. There are none over the ship, which a
+ * missile leaves from, nor across the border. */
+static void draw_smoke(const shot_t *s)
+{
+    uint8_t i, puffs = g_boss ? PUFFS - 1 : PUFFS;
+
+    for (i = 0; i < puffs; i++) {
+        int16_t x = s->trail[i].x, y = s->trail[i].y;
+        if (x < F(8) || y < F(8)) continue;
+        if (within(x, g_x, 28) && within(y, g_y, 16)) continue;
+        put(SPR_PUFF + i, x >> 4, y >> 4);
+    }
+}
+
 void game_draw(void)
 {
     static const char * const names[GIFTS + 1] = {
@@ -1241,6 +1261,7 @@ void game_draw(void)
         else if (s->kind == S_SKIP) {
             put(s->vy > 0 ? SPR_BOLT_DOWN : SPR_BOLT_UP, x, y);
         } else if (s->kind == S_MISSILE) {
+            draw_smoke(s);
             put(SPR_MISSILE + (uint8_t)(((uint8_t)(s->angle + 10) * 12) >> 8),
                 x, y);
         }
