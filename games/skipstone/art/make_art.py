@@ -110,7 +110,7 @@ def shape(P):
             for t,o in zip(touch,hide): out+=[int((bits*t).sum()),int((bits*o).sum())]
     return out,saved/16
 if __name__=='__main__':
-    [m._B.append(m.base()) for m,_ in STAGES]; order=sorted(range(len(TASKS)),key=lambda k:TASKS[k][0] not in BOSSES)
+    [m._B.append(m.base()) for m,_ in STAGES if hasattr(m,"_B")]; order=sorted(range(len(TASKS)),key=lambda k:TASKS[k][0] not in BOSSES)
     with mp.get_context('fork').Pool(4) as pool: R=dict(zip([TASKS[k] for k in order],pool.map(job,[TASKS[k] for k in order],1)))
     for n,f,o in L:
         P=R[(n,-1)] if not isinstance(f,list) else [R[(n,i)] for i in range(len(f))]

@@ -60,8 +60,8 @@
 #define SPR_BUOY 201
 #define SPR_SQUALL 204
 #define SPR_HARPOONER 207
-#define SPR_RAFT 211
-#define SPR_ANCHOR 212
+#define SPR_ANCHOR 211
+#define SPR_RAFT 215
 #define SPR_EEL_HEAD 216
 #define SPR_EEL_BODY 222
 #define SPR_EEL_TAIL 225
