@@ -48,11 +48,11 @@ static retro_ring_t g_ring;
 static uint8_t __far g_list[RETRO_DRAW_LIST_BYTES(MAX_ITEMS)];
 static const uint8_t __far * __far g_mirror_rows[ART_CHUNKS * ART_WATER_ROWS];
 static uint8_t g_map[PLACES];
-static retro_line_t __far g_lines[ART_WATER_ROWS + ART_GROUND_ROWS];
+static retro_line_t __far g_lines[ART_WATER_ROWS + ART_GROUND_MOST];
 static uint32_t __far g_cells[ART_WATER_ROWS];
 static int8_t g_wave[2][ART_WATER_ROWS];
 static uint8_t g_ripple[ART_WATER_ROWS];
-static uint32_t __far g_floor[ART_GROUND_ROWS];     /* 1/65536 pixels */
+static uint32_t __far g_floor[ART_GROUND_MOST];     /* 1/65536 pixels */
 static const uint8_t __far *g_palettes;
 static uint32_t g_travel;
 
@@ -241,7 +241,7 @@ static void init_background(void)
         g_wave[0][r] = g_wave[1][r] = 0;
         g_ripple[r] = (uint8_t)(((r * r) >> 3) - r * 23);
     }
-    for (r = 0; r < ART_GROUND_ROWS; r++) {
+    for (r = 0; r < g_scene->ground_count; r++) {
         uint16_t period = g_scene->ground_rows[r];
         g_lines[ART_WATER_ROWS + r].row = row;
         g_lines[ART_WATER_ROWS + r].plane_pitch = period / 4 + ART_LINE_EXTRA;
@@ -317,11 +317,19 @@ static void update_lake(uint16_t sky_x)
     }
 }
 
+/* The first row on the screen. Waves near the viewer rise and fall. */
+static uint8_t floor_top(void)
+{
+    uint8_t spare = g_scene->ground_count - ART_GROUND_ROWS;
+
+    return (uint8_t)(((SIN(g_time) + 128) * spare + 128) >> 8);
+}
+
 /* All rows are back in place together after 128 frames. */
 static void update_floor(void)
 {
     move_floor(g_lines + ART_WATER_ROWS, g_floor, g_scene->ground_rows, g_ring.lead,
-               ART_GROUND_ROWS);
+               g_scene->ground_count);
 }
 
 /*--- time of day ----------------------------------------------------------*/
@@ -514,7 +522,7 @@ static void run(uint16_t limit)
                          RETRO_RING_LINES(&g_ring, WATER_TOP),
                          RETRO_RING_STRIDE);
         update_floor();
-        modex_draw_lines(g_lines + ART_WATER_ROWS, NULL, ART_GROUND_ROWS,
+        modex_draw_lines(g_lines + ART_WATER_ROWS + floor_top(), NULL, ART_GROUND_ROWS,
                          RETRO_RING_LINES(&g_ring, GROUND_TOP),
                          RETRO_RING_STRIDE);
         game_draw();

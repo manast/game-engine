@@ -10,12 +10,13 @@
 
 enum { S_NONE, S_BOLT, S_SKIP, S_MISSILE };
 enum { K_NONE, K_BEETLE, K_JELLY, K_DRAGONFLY, K_LEAPER, K_MASK,
-       K_PETREL, K_RAY, K_BUOY, K_SQUALL,                       /* stage 2 */
-       K_TORTOISE, K_COBRA, K_LION, K_HARPOONER, K_ANCHOR,      /* on the ground */
+       K_PETREL, K_RAY, K_BUOY, K_SQUALL, K_ANCHOR,             /* stage 2 */
+       K_TORTOISE, K_COBRA, K_LION, K_HARPOONER,                /* on the ground */
        K_CRAB, K_ANGLER, K_EEL, K_GALLEON, KINDS };             /* bosses */
-#define ON_GROUND(kind) ((kind) >= K_TORTOISE && (kind) <= K_ANCHOR)
+#define ON_GROUND(kind) ((kind) >= K_TORTOISE && (kind) <= K_HARPOONER)
 #define IS_BOSS(kind)   ((kind) >= K_CRAB)
 #define GROUND   180        /* the terrace, where feet stand */
+#define DECK     170        /* the same on a raft */
 #define WALK     26         /* its speed, less 1/2: see step_ground */
 enum { B_STAY, B_DRIFT, B_FOLLOW };     /* how a blast moves */
 
@@ -134,27 +135,27 @@ static const wave_t storm_waves[] = {
     {   520, K_PETREL,    4, 22, 100 }, {   740, K_RAY,       2, 60, 200 },
     {   960, K_HARPOONER, 1,  1,   0 }, {  1060, K_SQUALL,    1,  1,  64 },
     {  1240, K_PETREL,    5, 20,  44 }, {  1420, K_BUOY,      2, 90,   0 },
-    {  1620, K_RAY,       3, 50, 230 }, {  1800, K_ANCHOR,    1,  1,   0 },
+    {  1620, K_RAY,       3, 50, 230 }, {  1800, K_ANCHOR,    1,  1, 220 },
     {  1940, K_SQUALL,    2, 90,  50 }, {  2160, K_PETREL,    5, 18,  90 },
     {  2320, K_HARPOONER, 2, 80,   0 }, {  2520, K_RAY,       3, 40, 210 },
-    {  2700, K_BUOY,      2, 80,   0 }, {  2880, K_ANCHOR,    2, 80,   0 },
+    {  2700, K_BUOY,      2, 80,   0 }, {  2880, K_ANCHOR,    2, 80, 220 },
     {  3040, K_PETREL,    6, 16,  56 }, {  3220, K_SQUALL,    2, 60,  84 },
     {  3420, K_HARPOONER, 2, 70,   0 }, {  3560, K_RAY,       4, 34, 240 },
-    {  3760, K_PETREL,    6, 16, 108 }, {  3920, K_ANCHOR,    2, 70,   0 },
+    {  3760, K_PETREL,    6, 16, 108 }, {  3920, K_ANCHOR,    2, 70, 220 },
     {  4080, K_BUOY,      3, 70,   0 }, {  4300, K_SQUALL,    2, 50,  60 },
     {  4500, K_PETREL,    6, 14,  76 }, {  4900, K_EEL,       1,  1, 170 },
     {  5100, K_PETREL,    5, 18,  50 }, {  5240, K_HARPOONER, 2, 60,   0 },
     {  5380, K_RAY,       4, 32, 220 }, {  5540, K_SQUALL,    2, 60,  70 },
-    {  5740, K_ANCHOR,    2, 60,   0 }, {  5880, K_BUOY,      3, 60,   0 },
+    {  5740, K_ANCHOR,    2, 60, 220 }, {  5880, K_BUOY,      3, 60,   0 },
     {  6080, K_PETREL,    7, 14,  96 }, {  6240, K_HARPOONER, 2, 50,   0 },
     {  6400, K_SQUALL,    3, 60,  44 }, {  6640, K_RAY,       5, 28, 240 },
-    {  6820, K_ANCHOR,    3, 60,   0 }, {  7000, K_PETREL,    7, 14,  64 },
+    {  6820, K_ANCHOR,    3, 60, 220 }, {  7000, K_PETREL,    7, 14,  64 },
     {  7180, K_BUOY,      3, 56,   0 }, {  7360, K_HARPOONER, 3, 60,   0 },
     {  7540, K_SQUALL,    3, 50,  80 }, {  7760, K_RAY,       5, 26, 210 },
-    {  7940, K_PETREL,    8, 12, 100 }, {  8120, K_ANCHOR,    3, 50,   0 },
+    {  7940, K_PETREL,    8, 12, 100 }, {  8120, K_ANCHOR,    3, 50, 220 },
     {  8300, K_SQUALL,    3, 44,  56 }, {  8500, K_BUOY,      3, 50,   0 },
     {  8680, K_HARPOONER, 3, 50,   0 }, {  8860, K_PETREL,    8, 12,  50 },
-    {  9020, K_RAY,       6, 24, 230 }, {  9220, K_ANCHOR,    3, 46,   0 },
+    {  9020, K_RAY,       6, 24, 230 }, {  9220, K_ANCHOR,    3, 46, 220 },
     {  9380, K_SQUALL,    3, 40,  70 }, {  9580, K_PETREL,    8, 12,  84 },
     { 10100, K_GALLEON,   1,  1, 100 }
 };
@@ -185,7 +186,7 @@ static uint8_t time_of_day(void)
 
 uint16_t game_scene(void)
 {
-    return g_clock;
+    return g_stage * STAGE_SCENE + g_clock;
 }
 
 uint8_t game_boss(void)
@@ -437,13 +438,13 @@ static uint8_t eel_open(const foe_t *f)
 static foe_t *spawn(uint8_t kind, uint8_t place)
 {
     static const uint16_t hp[KINDS] = {
-        0, 4, 6, 2, 3, 14, 2, 7, 10, 10, 14, 9, 8, 12, 12, 420, 560, 480, 640
+        0, 4, 6, 2, 3, 14, 2, 7, 10, 10, 12, 14, 9, 8, 12, 420, 560, 480, 640
     };
     static const uint8_t half_w[KINDS] = {
-        0, 17, 12, 20, 18, 14, 18, 19, 14, 11, 18, 11, 18, 19, 14, 48, 46, 17, 54
+        0, 17, 12, 20, 18, 14, 18, 19, 14, 11, 14, 18, 11, 18, 19, 48, 46, 17, 54
     };
     static const uint8_t half_h[KINDS] = {
-        0, 13, 17, 9, 9, 17, 8, 10, 16, 13, 15, 17, 14, 15, 17, 40, 32, 13, 40
+        0, 13, 17, 9, 9, 17, 8, 10, 16, 13, 17, 15, 17, 14, 15, 40, 32, 13, 40
     };
     foe_t *f = g_foes;
     uint8_t i;
@@ -467,6 +468,13 @@ static foe_t *spawn(uint8_t kind, uint8_t place)
             g_boss = f;
         } else if (kind == K_BUOY) {    /* f->y is its middle */
             f->y = f->home = F(SURFACE - 14);
+        } else if (kind == K_ANCHOR) {
+            f->x = F(place) + (random16() & 0x3FF);
+            f->y = F(SURFACE + 12);
+            f->vx = -20;
+            f->vy = -84;
+        } else if (kind == K_HARPOONER) {       /* on its raft */
+            f->y = f->home = F(DECK - 15);
         } else if (ON_GROUND(kind)) {
             f->y = f->home = F(GROUND - half_h[kind]);
         } else if (kind == K_DRAGONFLY) {
@@ -679,33 +687,15 @@ static void step_ground(foe_t *f)
             orb(f->x - F(8), f->y - F(9), g_x < f->x ? -30 : 30, vy);
         }
         break;
-    case K_HARPOONER:                   /* walks, stops, aims and shoots high */
-        if (f->age % 130 < 66) {
-            f->x -= 8;
-        } else if (f->age % 130 == 96 && f->x < F(312) && f->x > g_x) {
+    case K_HARPOONER:                   /* drifts, aims and shoots high */
+        f->x += WALK - 20;
+        f->y = f->home + (SIN(f->age * 2) >> 3);
+        if (f->age % 130 == 96 && f->x < F(312) && f->x > g_x) {
             int16_t vy = (g_y - f->y) >> 5;
             if (vy < -44) vy = -44;
             orb(f->x - F(14), f->y - F(16), -52, vy);
             SPARK(f->x - F(14), f->y - F(16));
             effect(FX_MISSILE);
-        }
-        break;
-    case K_ANCHOR:                      /* hops and lets its weight fly */
-        if (f->y < f->home || f->vy) {
-            f->x -= 10;
-            f->y += f->vy;
-            f->vy += 4;
-            if (f->y >= f->home) {
-                f->y = f->home;
-                f->vy = 0;
-                SPARK(f->x, F(GROUND - 2));
-                effect(FX_HIT);
-            }
-        } else if (f->age % 70 == 40) {
-            f->vy = -48;
-        } else if (f->age % 70 == 20 && f->x < F(312)) {
-            o = orb(f->x, f->y - F(16), (g_x - f->x) >> 6, -62);
-            if (o) o->live = FALLS;
         }
         break;
     case K_LION:                        /* pounces when it is close enough */
@@ -786,6 +776,23 @@ static void step_foes(void)
             f->y = f->home + (SIN(f->age * 2) >> 3);
             if (f->age % 100 == 60) orb_at_player(f->x, f->y - F(14));
             break;
+        case K_ANCHOR:                  /* skips over the sea as a stone does */
+            f->x += f->vx;
+            f->y += f->vy;
+            f->vy += 2;
+            if (!f->vy && f->x > F(40)) {       /* at the top the chain flies */
+                orb(f->x, f->y, -40, 0);
+                orb(f->x, f->y, -30, 24);
+                orb(f->x, f->y, 0, 36);
+                orb(f->x, f->y, -30, -24);
+                effect(FX_MISSILE);
+            }
+            if (f->vy > 0 && f->y > F(SURFACE + 12)) {
+                splash(f->x);
+                effect(FX_SPLASH);
+                f->vy = -70;
+            }
+            break;
         case K_SQUALL:                  /* dances in circles */
             f->x += SIN(f->age * 3 + 64) / 4 - 13;
             f->y = f->home + SIN(f->age * 3) * 3;
@@ -809,7 +816,6 @@ static void step_foes(void)
         case K_COBRA:
         case K_LION:
         case K_HARPOONER:
-        case K_ANCHOR:
             step_ground(f);
             break;
         default:
@@ -1265,7 +1271,8 @@ static void step_stage(void)
     case P_OVER:
         if (g_part_time > 560 || (g_part_time > 120 && g_pilot == BY_KEYS &&
                                   retro_key_pressed(KEY_Z))) {
-            if (g_part == P_CLEAR && g_pilot == BY_KEYS && g_stage + 1 < STAGES) {
+            if (g_part == P_CLEAR && (g_pilot == BY_KEYS || front_game()) &&
+                g_stage + 1 < STAGES) {
                 next_stage();
             } else if (g_pilot == BY_DEMO && front_game()) game_start(1, 0);
             else front_over(g_pilot == BY_DEMO ? 0 : g_score);
@@ -1440,8 +1447,9 @@ static void draw_foe(const foe_t *f, uint8_t i)
         break;
     case K_HARPOONER:
         turn = (uint8_t)(f->age % 130);
+        put(SPR_RAFT, x, y + 15);
         put(SPR_HARPOONER + (turn < 66 ? (f->age >> 3) & 1 :
-                             turn >= 96 && turn < 108 ? 3 : 2), x, GROUND);
+                             turn >= 96 && turn < 108 ? 3 : 2), x, y + 15);
         break;
     case K_ANCHOR:
         put(SPR_ANCHOR + ((f->age >> 2) & 3), x, y + f->half_h);

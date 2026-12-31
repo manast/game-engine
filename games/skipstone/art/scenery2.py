@@ -133,18 +133,11 @@ def chunk(k):
     return b
 @alone
 def ground():
-    """A pier of long wet planks, with a rail of rope and iron on its edge."""
-    n=512; ys,xs=np.mgrid[0:n,0:n]; g=A.fractal(n,n,6,90,5); r1=A.fractal(n,n,24,24,4); wd=48; row=xs//wd
-    rnd=A.rng.random(n//wd+2)[row]; v=.34+.26*(rnd-.5)+(g.T-.5)*.55+(r1-.5)*.25; ex=xs%wd; v[ex<4]=.03; v[(ex>=4)&(ex<7)]+=.22
-    cut_=(ys+(row*173)%n)%256; v[cut_<5]=.06; nail=(np.hypot(ex-14,cut_-14)<4)|(np.hypot(ex-36,cut_-14)<4); v[nail]=.75
-    puddle=np.clip((r1-.60)*5,0,1); v=v*(1-puddle)+puddle*.86; rows=[]
-    for r in range(24):
-        if r<5:
-            s=.40; w=int(round(n*s/4))*4; u=(np.arange(w)/w*n).astype(int); m=(u//8)%8; q=[np.where(m==0,.75,.92),np.where(m==0,.5,.62),np.where((u//4)%4<2,.45,.22),np.full(w,.12),np.full(w,.02)][r]+(r1[(r*9)%n][u]-.5)*.25
-        else:
-            t=(r-5)/22; s=.40+.60*t; w=int(round(n*s/4))*4; u=(np.arange(w)/w*n).astype(int); d=330/s; q=np.mean([v[int(d+k*3)%n] for k in(0,.3,.6)],0)[u]*(.62+.48*t)
-        rows.append(S.dither(np.tile(q,(4,1)),'ground',.9)[r%4])
-    return rows
+    """Waves near the viewer. A stand-in until the drawn ones are there."""
+    n=400; x=np.arange(n)*2*np.pi/n; Y=np.arange(32)[:,None]; r=A.fractal(32,n,6,30,4)
+    a=13+3*np.sin(2*x)+2*np.sin(5*x+1); b=22+3*np.sin(3*x+2)+1.5*np.sin(7*x); v=.30-.2*Y/32+(r-.5)*.25
+    for h,l in((a,.8),(b,.5)): d=Y-h[None]; v=np.where(d>=0,l*np.exp(-d/2.2)+.20*np.exp(-d/9)+(r-.5)*.2,v)
+    return list(S.dither(np.clip(v,0,1),'ground',.9))
 @alone
 def water_tables():
     val,tex,rows=S.water_tables(palette); g=RM['gold'][0]; val[g:g+10]=30*8; return val,tex,rows      # lamps shine in the sea

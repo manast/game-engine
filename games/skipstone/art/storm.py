@@ -237,7 +237,10 @@ def galleon(i):
     c.put(c.ellm(hx-9.6,hy+.6,1.6,1.1)&m,'ivory',0); c.path([(hx+4,hy),(hx+2,hy+2),(hx-3,hy+2)],'ivory',4); c.path([(hx+5,hy-6),(hx+7,hy-4)],'ivory',3)
     for x in(-11,-8,-5,-2,1): c.line(hx+x,hy+4,hx+x,hy+6-(x>-2),'ivory',11); c.dot(hx+x+1,hy+4,'ivory',1)
     c.outline(lit=4,dark=1,skip=('ivory','fire2','steel','glass')); return c.p
+def raft():
+    """Wreckage. A stand-in."""
+    c=Canvas(56,14); m=c.polym([(1,2),(55,1),(50,9),(8,11)]); c.shade(m,'gold',5-c.Y*.4); c.outline(lit=4,dark=1); return c.p
 SPRITES=[('PETREL',[lambda i=i:petrel(i) for i in range(3)],None),('RAY',[lambda i=i:ray(i) for i in range(3)],None),('BUOY',[lambda i=i:buoy(i) for i in range(3)],(17,34)),('SQUALL',[lambda i=i:squall(i) for i in range(3)],None),
- ('HARPOONER',[lambda i=i:harpooner(i) for i in range(4)],(21,33)),('ANCHOR',[lambda i=i:anchor(i) for i in range(4)],(22,40)),
+ ('HARPOONER',[lambda i=i:harpooner(i) for i in range(4)],(21,33)),('RAFT',[raft],(28,2)),('ANCHOR',[lambda i=i:anchor(i) for i in range(4)],(22,40)),
  ('EEL_HEAD',[lambda i=i:eel_head(i) for i in range(6)],(27,23)),('EEL_BODY',[lambda i=i:eel_body(i) for i in range(3)],None),('EEL_TAIL',[eel_tail],(10,10))]
 GALLEON=(galleon,48)        # as in BOSSES of make_art.py: the picture of a pose, and the column between the front and the back

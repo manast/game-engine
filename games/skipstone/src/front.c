@@ -333,7 +333,7 @@ void front_draw(void)
 {
     switch (g_screen) {
     case GAME:
-        if (game_scene() > 20 && game_scene() < 400) {      /* a reminder */
+        if (game_scene() > 150 && game_scene() < 520) {      /* a reminder */
             int16_t x;
             put(SPR_KEYS + 2, 84, 18);
             x = put_string("FLY", 104, 18, 0);

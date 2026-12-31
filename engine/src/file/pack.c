@@ -12,6 +12,9 @@
 
 #define MAGIC 0x4B435052UL          /* "RPCK" */
 
+/* Boot sector, two FATs and the directory of a 1.44 MB diskette. */
+#define DISK_START (33UL * 512)
+
 /* The last bytes of the file. */
 typedef struct {
     uint16_t count;
@@ -75,6 +78,8 @@ void retro_pack_begin(retro_pack_t *pack, void __far *work, uint16_t bytes)
     pack->end = bytes & ~1U;
     pack->next = pack->limit = RETRO_PACK_TABLES;
     pack->position = 0xFFFFFFFFUL;
+    pack->read = pack->end - RETRO_PACK_TABLES;
+    if (pack->read > RETRO_PACK_CYLINDER) pack->read = RETRO_PACK_CYLINDER;
 }
 
 uint16_t retro_pack_load(retro_pack_t *pack, uint16_t number, void __far *dest)
@@ -95,6 +100,11 @@ uint16_t retro_pack_load(retro_pack_t *pack, uint16_t number, void __far *dest)
         if (lseek(pack->file, at, SEEK_SET) < 0) pack->position = 0xFFFFFFFFUL;
     }
     if (pack->position != 0xFFFFFFFFUL) {
+        pack->first_read = pack->read;
+        if (pack->read == RETRO_PACK_CYLINDER) {
+            pack->first_read -= (uint16_t)((pack->position + DISK_START) %
+                                           RETRO_PACK_CYLINDER);
+        }
         size = retro_unpack(pack, (uint8_t __far *)dest);
         if (size != entry->size) {
             size = 0;                               /* read it all again */

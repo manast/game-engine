@@ -13,10 +13,12 @@
 #include "skip.h"
 
 /* While nothing moves, the memory of the lake is free: the sprites of one sheet,
- * then the work buffer of the unpacker. The larger that is, the fewer times a
- * diskette has to be asked. */
-#define SHEET_ROOM  ((ART_SHEET_BYTES + 16U) & ~15U)
+ * then the work buffer of the unpacker. */
+#define SHEET_ROOM  ((ART_SHEET_BYTES + 17U) & ~15U)
 #define HALF_ROOM   32000U          /* the same for half a label */
+#if LAKE_BYTES - SHEET_ROOM < RETRO_PACK_GOOD_WORK
+#error The sheets are too large for fast reading from a diskette
+#endif
 
 #define SKY_ROWS_EACH 500           /* rows in each sky entry but the last */
 
@@ -37,6 +39,7 @@ const uint8_t __far * __far g_sky_rows[ART_CHUNKS * ART_SKY_ROWS];
 static retro_pack_t g_pack;
 static retro_pack_entry_t __far g_entries[PACK_ENTRIES];
 static retro_sprite_pool_t g_shared, g_foes;
+static uint16_t g_room;
 static uint8_t __far *g_skies[SKIES_MOST];
 static uint8_t g_stage;             /* its shapes and tune are in memory */
 
@@ -103,9 +106,12 @@ static int load_sheets(retro_sprite_pool_t *pool, uint16_t first, uint8_t count)
     return 1;
 }
 
-/* The unpacker works behind the first `room` bytes of the lake. */
+/* The unpacker works behind the first `room` bytes of the lake. Until the lake is
+ * used again, g_room says so, and what has been read ahead stays good. */
 static void lend_lake(uint16_t room)
 {
+    if (room == g_room) return;
+    g_room = room;
     retro_pack_begin(&g_pack, g_lake + room, LAKE_BYTES - room);
 }
 
@@ -193,12 +199,15 @@ uint8_t stage_load(uint8_t stage)
 {
     uint16_t tune = pack_stages[stage - 1].first + pack_stages[stage - 1].skies +
                     2 + pack_stages[stage - 1].sheets;
+    int ready;
 
     if (stage == g_stage) return 1;
     sound_quiet();
     stage_free();
     lend_lake(SHEET_ROOM);
-    if (!load_all(stage)) {
+    ready = load_all(stage);
+    g_room = 0;
+    if (!ready) {
         stage_free();
         return 0;
     }

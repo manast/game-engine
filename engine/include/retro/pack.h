@@ -37,6 +37,11 @@ extern "C" {
 /** Of the work buffer, the part that the unpacker needs for itself. */
 #define RETRO_PACK_TABLES   5200U
 #define RETRO_PACK_MIN_WORK (RETRO_PACK_TABLES + 512U)
+/** With this much, each read takes one cylinder of a 1.44 MB diskette, provided
+ *  that the file is the first one on it. The next track passes by while the
+ *  heads step, so that is when unpacking costs no time. */
+#define RETRO_PACK_CYLINDER 18432U
+#define RETRO_PACK_GOOD_WORK (RETRO_PACK_TABLES + RETRO_PACK_CYLINDER)
 
 typedef struct {
     uint32_t offset;                /**< From the start of the pack, even */
@@ -54,6 +59,8 @@ typedef struct {
     uint16_t next;                  /**< Next byte in it to unpack */
     uint16_t limit;                 /**< End of the file data in it */
     uint32_t position;              /**< In the file, of that end */
+    uint16_t first_read;            /**< Bytes to read next, and */
+    uint16_t read;                  /**< each time after that */
     uint32_t base;                  /**< Of the pack in the file */
     const retro_pack_entry_t __far *entries;
     uint16_t count;

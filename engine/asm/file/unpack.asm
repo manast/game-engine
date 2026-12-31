@@ -15,10 +15,11 @@ USE16
 ; retro_pack_t
 PACK_FILE     equ 0
 PACK_WORK     equ 2
-PACK_END      equ 4
 PACK_NEXT     equ 6
 PACK_LIMIT    equ 8
 PACK_POSITION equ 10
+PACK_FIRST    equ 14
+PACK_READ     equ 16
 
 ; The work segment. Codes of up to 10 bits are looked up in one step.
 TABLE_BITS    equ 10
@@ -31,7 +32,7 @@ LITERALS      equ 0
 DISTANCES     equ LITERALS + SET_SYMBOLS + 288 * 2
 LENGTHS       equ DISTANCES + SET_SYMBOLS + 32 * 2
 VARIABLES     equ LENGTHS + 320 + 4
-V_END         equ VARIABLES
+V_NEXT_READ   equ VARIABLES
 V_LIMIT       equ VARIABLES + 2
 V_FILE        equ VARIABLES + 4
 V_STACK       equ VARIABLES + 6
@@ -39,10 +40,11 @@ V_START       equ VARIABLES + 8
 V_READ        equ VARIABLES + 10        ; dword, bytes read from the file
 V_LAST        equ VARIABLES + 14
 V_COUNTS_END  equ VARIABLES + 52
+V_READ_SIZE   equ VARIABLES + 54
 V_LITERALS    equ VARIABLES + 16
 V_ALL         equ VARIABLES + 18
 V_FIRST       equ VARIABLES + 20        ; 16 words, for build
-TABLES_END    equ VARIABLES + 54
+TABLES_END    equ VARIABLES + 56
 DATA          equ 5200                  ; RETRO_PACK_TABLES
 %if TABLES_END > DATA
 %error "RETRO_PACK_TABLES is too small"
@@ -74,9 +76,9 @@ NOT_LITERAL   equ 80h
 read_more:
     pushad
     mov bx, [fs:V_FILE]
-    mov cx, [fs:V_END]
+    mov cx, [fs:V_READ_SIZE]
+    xchg cx, [fs:V_NEXT_READ]
     mov dx, DATA
-    sub cx, dx
     mov ah, 3Fh
     int 21h
     jc failed
@@ -293,8 +295,10 @@ _retro_unpack:
     lds bx, [bp+6]
     les di, [bp+10]
     mov fs, [bx+PACK_WORK]
-    mov ax, [bx+PACK_END]
-    mov [fs:V_END], ax
+    mov ax, [bx+PACK_FIRST]
+    mov [fs:V_NEXT_READ], ax
+    mov ax, [bx+PACK_READ]
+    mov [fs:V_READ_SIZE], ax
     mov ax, [bx+PACK_LIMIT]
     mov [fs:V_LIMIT], ax
     mov ax, [bx+PACK_FILE]

@@ -43,9 +43,10 @@ typedef struct { uint16_t shape; uint8_t origin_x, origin_y, width; } cover_t;
 /* make_art.py writes it. The water tables must start on a paragraph. */
 typedef struct {
     uint8_t water[ART_WATER_BYTES];
-    uint16_t ground_rows[ART_GROUND_ROWS];
+    uint16_t ground_rows[ART_GROUND_MOST];      /* their lengths */
     uint8_t mirror_rows[ART_WATER_ROWS];
     cover_t covers[BOSS_COUNT];     /* for all parts of a boss together */
+    uint8_t ground_count;           /* rows; if not all fit, they heave */
     uint8_t palettes;
     uint8_t colors[1];              /* 768 bytes for each, then the ground, then
                                      * the sky rows, which are not kept */
