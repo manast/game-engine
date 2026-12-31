@@ -321,6 +321,13 @@ void move_floor(retro_line_t __far *lines, uint32_t __far *places,
 /* Only every fourth lake line may move per frame; see demos/dragon_lake. In
  * a crowded scene the waves take twice as long and only every eighth line may
  * move. */
+static uint8_t g_storm;
+
+void storm(uint8_t on)
+{
+    g_storm = on;
+}
+
 static void update_lake(uint16_t sky_x)
 {
     static uint8_t frame;
@@ -331,7 +338,7 @@ static void update_lake(uint16_t sky_x)
     uint8_t phase, r;
 
     frame++;
-    waves += 2 - calm;
+    waves += 2 - calm + g_storm;
     phase = (uint8_t)(waves >> 1);
     still_lines(g_lines, g_cells,
                 g_ring.stale + WATER_TOP / RETRO_RING_CELL_ROWS, drawn, start,
@@ -345,8 +352,9 @@ static void update_lake(uint16_t sky_x)
         r = (frame >> 1) & 3;
     }
     for (; r < ART_WATER_ROWS; r += 4) {
-        int8_t wave = (int8_t)((SIN(phase + g_ripple[r]) * (int16_t)((r >> 1) + 8) +
-                                SIN(phase + r * 9) * (int16_t)((r >> 1) + 3)) >> 10);
+        int16_t swell = SIN(phase + g_ripple[r]) * (int16_t)((r >> 1) + 8) +
+                        SIN(phase + r * 9) * (int16_t)((r >> 1) + 3);
+        int8_t wave = (int8_t)((g_storm ? swell + (swell >> 1) : swell) >> 10);
         if (wave != drawn[r]) {
             drawn[r] = wave;
             g_cells[r] = RETRO_RING_ALL_CELLS;
@@ -379,9 +387,59 @@ static uint8_t g_wanted;            /* waits until a change is complete */
 void set_time_of_day(uint8_t palette)
 {
     g_wanted = palette;
-    if (g_blend || g_day != g_next_day) return;
+    if (palette == g_next_day || g_blend || g_day != g_next_day) return;
     g_next_day = palette;
     g_busy = 1;
+}
+
+/* Lightning goes on at once and fades with a flicker, while the time of day
+ * waits. Its light is the palette after those of the four times. */
+#define FLASH_LIGHT   4
+#define FLASH_CHUNKS  2             /* sent per frame, but twice as many first */
+
+static const uint8_t g_flicker[] = { 64, 64, 28, 54, 40, 28, 18, 10, 4, 0 };
+static uint8_t g_flash;             /* the step, from 1 on */
+
+void lightning(void)
+{
+    if (!g_storm || g_busy || g_flash || g_crowded) return;
+    g_flash = 1;
+    g_chunk = 0;
+}
+
+static uint8_t g_flash_colors[FLASH_CHUNKS * CHUNK * 3];
+
+static void flash_colors(void)
+{
+    const uint8_t __far *day = art_palette + g_day * 768U + g_chunk * 48U;
+    const uint8_t __far *flash = art_palette + FLASH_LIGHT * 768U +
+                                 g_chunk * 48U;
+    uint8_t part = g_flicker[g_flash - 1];
+    uint8_t i;
+
+    if (g_flash == 1) return;
+    for (i = 0; i < sizeof(g_flash_colors); i++) {
+        g_flash_colors[i] = (uint8_t)((day[i] * (uint16_t)(64 - part) +
+                                       flash[i] * (uint16_t)part) >> 6);
+    }
+}
+
+/* Call it in the retrace. */
+static void send_flash(void)
+{
+    if (g_flash == 1) {
+        retro_modex_palette_set_range(g_chunk * CHUNK, 2 * FLASH_CHUNKS * CHUNK,
+                                      art_palette + FLASH_LIGHT * 768U +
+                                      g_chunk * 48U);
+        g_chunk += FLASH_CHUNKS;
+    } else {
+        retro_modex_palette_set_range(g_chunk * CHUNK, FLASH_CHUNKS * CHUNK,
+                                      g_flash_colors);
+    }
+    g_chunk += FLASH_CHUNKS;
+    if (g_chunk < SCENERY) return;
+    g_chunk = 0;
+    if (++g_flash > sizeof(g_flicker)) g_flash = 0;
 }
 
 static void send_black(void)
@@ -402,7 +460,7 @@ void blackout(uint8_t palette, uint8_t dim)
     while (!(inp(0x3DA) & 8)) {}
     send_black();
     g_day = g_next_day = g_wanted = palette;
-    g_fade = g_chunk = g_blend = 0;
+    g_fade = g_chunk = g_blend = g_flash = 0;
     g_busy = 1;
 }
 
@@ -507,14 +565,16 @@ static void run(uint16_t limit)
                          RETRO_RING_STRIDE);
         game_draw();
         retro_ring_draw(&g_ring);
-        blending = g_busy && !g_crowded;
+        blending = g_busy && !g_crowded && !g_flash;
         if (blending) blend_colors();
+        else if (g_flash) flash_colors();
         work = clock_read() - last;
         g_full = work > FULL_CLOCKS;
         if (work > BUSY_CLOCKS) g_crowded = 40;
         else if (g_crowded) g_crowded--;
         shown = flip(last);
         if (blending) send_colors();
+        else if (g_flash) send_flash();
         if (!limit) {
             last = shown;
             continue;
@@ -544,6 +604,22 @@ static void run(uint16_t limit)
         _dos_write(file, g_log, strlen(g_log), &done);
         _dos_close(file);
     }
+}
+
+static void leave(void)
+{
+    retro_keyboard_shutdown();
+    clock_stop();
+    sound_stop();
+    retro_modex_shutdown();
+    retro_sprite_pool_free(&g_pool);
+}
+
+void fail(void)
+{
+    leave();
+    cputs("Not enough memory, or SKIP.EXE is incomplete.\r\n");
+    exit(1);
 }
 
 int main(int argc, char **argv)
@@ -579,10 +655,6 @@ int main(int argc, char **argv)
     if (limit && first < FRONT_SCENE) game_start(1, first);
     else front_start(limit ? (uint8_t)(first - FRONT_SCENE) : 0);
     run(limit);
-    retro_keyboard_shutdown();
-    clock_stop();
-    sound_stop();
-    retro_modex_shutdown();
-    retro_sprite_pool_free(&g_pool);
+    leave();
     return 0;
 }

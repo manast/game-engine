@@ -10,9 +10,11 @@
 
 enum { S_NONE, S_BOLT, S_SKIP, S_MISSILE };
 enum { K_NONE, K_BEETLE, K_JELLY, K_DRAGONFLY, K_LEAPER, K_MASK,
-       K_TORTOISE, K_COBRA, K_LION,     /* on the ground */
-       K_CRAB, K_ANGLER, KINDS };
-#define ON_GROUND(kind) ((kind) >= K_TORTOISE && (kind) <= K_LION)
+       K_PETREL, K_RAY, K_BUOY, K_SQUALL,                       /* stage 2 */
+       K_TORTOISE, K_COBRA, K_LION, K_HARPOONER, K_ANCHOR,      /* on the ground */
+       K_CRAB, K_ANGLER, K_EEL, K_GALLEON, KINDS };             /* bosses */
+#define ON_GROUND(kind) ((kind) >= K_TORTOISE && (kind) <= K_ANCHOR)
+#define IS_BOSS(kind)   ((kind) >= K_CRAB)
 #define GROUND   180        /* the terrace, where feet stand */
 #define WALK     26         /* its speed, less 1/2: see step_ground */
 enum { B_STAY, B_DRIFT, B_FOLLOW };     /* how a blast moves */
@@ -87,7 +89,9 @@ static foe_t *g_boss;
 #define WARNING_FRAMES 170
 
 /* When, what, how many, frames between them, height (or place of a leap). */
-static const struct { uint16_t at; uint8_t kind, count, gap, y; } waves[] = {
+typedef struct { uint16_t at; uint8_t kind, count, gap, y; } wave_t;
+
+static const wave_t city_waves[] = {
     {   160, K_BEETLE,    3, 30,  50 }, {   420, K_BEETLE,    3, 30,  96 },
     {   640, K_JELLY,     2, 90,  70 }, {   860, K_DRAGONFLY, 3, 24,  40 },
     {   980, K_TORTOISE,  1,  1,   0 }, {  1080, K_BEETLE,    4, 28,  74 },
@@ -125,14 +129,58 @@ static const struct { uint16_t at; uint8_t kind, count, gap, y; } waves[] = {
     { 10040, K_DRAGONFLY, 7, 16,  44 }, { 10180, K_COBRA,     3, 46,   0 },
     { 10300, K_BEETLE,    6, 20,  80 }, { 10800, K_ANGLER,    1,  1,  66 }
 };
-#define WAVES (sizeof(waves) / sizeof(waves[0]))
+static const wave_t storm_waves[] = {
+    {   160, K_PETREL,    4, 22,  60 }, {   380, K_BUOY,      1,  1,   0 },
+    {   520, K_PETREL,    4, 22, 100 }, {   740, K_RAY,       2, 60, 200 },
+    {   960, K_HARPOONER, 1,  1,   0 }, {  1060, K_SQUALL,    1,  1,  64 },
+    {  1240, K_PETREL,    5, 20,  44 }, {  1420, K_BUOY,      2, 90,   0 },
+    {  1620, K_RAY,       3, 50, 230 }, {  1800, K_ANCHOR,    1,  1,   0 },
+    {  1940, K_SQUALL,    2, 90,  50 }, {  2160, K_PETREL,    5, 18,  90 },
+    {  2320, K_HARPOONER, 2, 80,   0 }, {  2520, K_RAY,       3, 40, 210 },
+    {  2700, K_BUOY,      2, 80,   0 }, {  2880, K_ANCHOR,    2, 80,   0 },
+    {  3040, K_PETREL,    6, 16,  56 }, {  3220, K_SQUALL,    2, 60,  84 },
+    {  3420, K_HARPOONER, 2, 70,   0 }, {  3560, K_RAY,       4, 34, 240 },
+    {  3760, K_PETREL,    6, 16, 108 }, {  3920, K_ANCHOR,    2, 70,   0 },
+    {  4080, K_BUOY,      3, 70,   0 }, {  4300, K_SQUALL,    2, 50,  60 },
+    {  4500, K_PETREL,    6, 14,  76 }, {  4900, K_EEL,       1,  1, 170 },
+    {  5100, K_PETREL,    5, 18,  50 }, {  5240, K_HARPOONER, 2, 60,   0 },
+    {  5380, K_RAY,       4, 32, 220 }, {  5540, K_SQUALL,    2, 60,  70 },
+    {  5740, K_ANCHOR,    2, 60,   0 }, {  5880, K_BUOY,      3, 60,   0 },
+    {  6080, K_PETREL,    7, 14,  96 }, {  6240, K_HARPOONER, 2, 50,   0 },
+    {  6400, K_SQUALL,    3, 60,  44 }, {  6640, K_RAY,       5, 28, 240 },
+    {  6820, K_ANCHOR,    3, 60,   0 }, {  7000, K_PETREL,    7, 14,  64 },
+    {  7180, K_BUOY,      3, 56,   0 }, {  7360, K_HARPOONER, 3, 60,   0 },
+    {  7540, K_SQUALL,    3, 50,  80 }, {  7760, K_RAY,       5, 26, 210 },
+    {  7940, K_PETREL,    8, 12, 100 }, {  8120, K_ANCHOR,    3, 50,   0 },
+    {  8300, K_SQUALL,    3, 44,  56 }, {  8500, K_BUOY,      3, 50,   0 },
+    {  8680, K_HARPOONER, 3, 50,   0 }, {  8860, K_PETREL,    8, 12,  50 },
+    {  9020, K_RAY,       6, 24, 230 }, {  9220, K_ANCHOR,    3, 46,   0 },
+    {  9380, K_SQUALL,    3, 40,  70 }, {  9580, K_PETREL,    8, 12,  84 },
+    { 10100, K_GALLEON,   1,  1, 100 }
+};
 
-/* The light: evening, afterglow, night, dawn. */
+/* `light` says when the second to the fourth palette come. */
+static const struct {
+    const wave_t *waves;
+    uint8_t count;
+    uint16_t light[3];
+    uint8_t storm;                      /* lightning and a high sea */
+    const char *name;
+} stages[STAGES] = {
+    { city_waves, sizeof(city_waves) / sizeof(wave_t), { 2400, 4400, 8400 }, 0,
+      "THE DROWNED CITY" },
+    { storm_waves, sizeof(storm_waves) / sizeof(wave_t), { 2600, 4860, 9900 },
+      1, "THE STORM FLEET" }
+};
+static uint8_t g_stage;
+#define WAVES (stages[g_stage].count)
+#define WAVE  (stages[g_stage].waves[g_wave_at])
+
 static uint8_t time_of_day(void)
 {
-    if (g_clock < 2400) return 0;
-    if (g_clock < 4400) return 1;
-    return g_clock < 8400 ? 2 : 3;
+    uint8_t i = 0;
+    while (i < 3 && g_clock >= stages[g_stage].light[i]) i++;
+    return i;
 }
 
 uint16_t game_scene(void)
@@ -283,48 +331,6 @@ static void fire(void)
 
 /*--- enemies --------------------------------------------------------------*/
 
-static foe_t *spawn(uint8_t kind, uint8_t place)
-{
-    static const uint16_t hp[KINDS] = { 0, 4, 6, 2, 3, 14, 14, 9, 8, 420, 560 };
-    static const uint8_t half_w[KINDS] = {
-        0, 17, 12, 20, 18, 14, 18, 11, 18, 48, 46
-    };
-    static const uint8_t half_h[KINDS] = {
-        0, 13, 17, 9, 9, 17, 15, 17, 14, 40, 32
-    };
-    foe_t *f = g_foes;
-    uint8_t i;
-
-    for (i = 0; i < FOES; i++, f++) {
-        if (f->kind) continue;
-        memset(f, 0, sizeof(*f));
-        f->kind = kind;
-        f->x = F(346);
-        f->y = f->home = F(place);
-        f->hp = hp[kind];
-        f->half_w = half_w[kind];
-        f->half_h = half_h[kind];
-        if (kind >= K_CRAB) {
-            f->x = F(246);
-            f->vx = ENTER_FRAMES;
-            g_boss = f;
-        } else if (ON_GROUND(kind)) {
-            f->y = f->home = F(GROUND - half_h[kind]);
-        } else if (kind == K_DRAGONFLY) {
-            f->vx = -52;
-        } else if (kind == K_LEAPER) {
-            f->x = F(place) + (random16() & 0x3FF);
-            f->y = F(SURFACE + 4);
-            f->vx = -22;
-            f->vy = -74 - (random16() & 15);
-            splash(f->x);
-            effect(FX_SPLASH);
-        }
-        return f;
-    }
-    return 0;
-}
-
 static orb_t *orb(int16_t x, int16_t y, int16_t vx, int16_t vy)
 {
     orb_t *o = g_orbs;
@@ -351,6 +357,133 @@ static void orb_at_player(int16_t x, int16_t y)
     orb(x, y, g_x < x ? -34 : 34, vy);
 }
 
+/*--- the thunder eel ------------------------------------------------------*/
+
+/* Its head swims from point to point, and the body follows on the same way.
+ * It is only in the air when it swims to the left. */
+#define EEL_PARTS  10
+#define EEL_STEP   6                    /* frames from one part to the next */
+#define EEL_PATH   64                   /* a power of 2, > PARTS * STEP */
+#define EEL_DEEP   F(SURFACE + 6)       /* below this it is under water */
+#define EEL_SPEED  5                    /* x 127/4 sixteenths per frame / 2 */
+
+static struct { int16_t x, y; } g_path[EEL_PATH];
+static uint8_t g_path_at, g_goal, g_heading;
+
+static const struct { uint8_t x, y; } goals[] = {      /* x is halved */
+    { 134, 150 }, { 126, 60 }, { 90, 36 }, { 56, 96 }, { 50, 176 },
+    { 80, 190 }, { 128, 190 }, { 134, 150 }, { 118, 104 }, { 88, 90 },
+    { 64, 176 }, { 90, 192 }, { 130, 186 }, { 132, 120 }, { 110, 46 },
+    { 72, 60 }, { 60, 176 }, { 84, 190 }, { 130, 190 }
+};
+
+static void eel_start(foe_t *f)
+{
+    uint8_t i;
+
+    f->y = F(186);
+    for (i = 0; i < EEL_PATH; i++) {
+        g_path[i].x = f->x;
+        g_path[i].y = f->y;
+    }
+    g_goal = 0;
+    g_heading = 64;
+}
+
+static void eel_part(uint8_t part, int16_t *x, int16_t *y)
+{
+    uint8_t at = (uint8_t)(g_path_at - part * EEL_STEP) & (EEL_PATH - 1);
+
+    *x = g_path[at].x;
+    *y = g_path[at].y;
+}
+
+static void step_eel(foe_t *f)
+{
+    int16_t gx = goals[g_goal].x << 5, gy = goals[g_goal].y << 4;
+    int16_t old = f->y;
+    int32_t cross = (int32_t)SIN(g_heading + 64) * (f->y - gy) -
+                    (int32_t)SIN(g_heading) * (gx - f->x);
+
+    g_heading += cross > 0 ? 4 : -4;
+    f->x += SIN(g_heading + 64) * 3 >> 3;
+    f->y -= SIN(g_heading) * 3 >> 3;
+    if (within(f->x, gx, 16) && within(f->y, gy, 16)) {
+        if (++g_goal == sizeof(goals) / sizeof(goals[0])) g_goal = 0;
+    }
+    g_path_at = (g_path_at + 1) & (EEL_PATH - 1);
+    g_path[g_path_at].x = f->x;
+    g_path[g_path_at].y = f->y;
+    if ((old < F(SURFACE)) != (f->y < F(SURFACE))) {
+        splash(f->x);
+        effect(FX_SPLASH);
+        if (f->y < old) {               /* it comes out with thunder */
+            lightning();
+            effect(FX_ROAR);
+        }
+    }
+    if (f->dying) return;
+    if (f->y < F(110) && f->age % 26 == 0) {
+        orb_at_player(f->x - F(16), f->y + F(2));
+    }
+}
+
+static uint8_t eel_open(const foe_t *f)
+{
+    return f->dying || (f->y < F(116) && f->age % 26 > 12) ||
+           (f->y < F(116) && f->age % 26 < 5);
+}
+
+static foe_t *spawn(uint8_t kind, uint8_t place)
+{
+    static const uint16_t hp[KINDS] = {
+        0, 4, 6, 2, 3, 14, 2, 7, 10, 10, 14, 9, 8, 12, 12, 420, 560, 480, 640
+    };
+    static const uint8_t half_w[KINDS] = {
+        0, 17, 12, 20, 18, 14, 18, 19, 14, 11, 18, 11, 18, 19, 14, 48, 46, 17, 54
+    };
+    static const uint8_t half_h[KINDS] = {
+        0, 13, 17, 9, 9, 17, 8, 10, 16, 13, 15, 17, 14, 15, 17, 40, 32, 13, 40
+    };
+    foe_t *f = g_foes;
+    uint8_t i;
+
+    for (i = 0; i < FOES; i++, f++) {
+        if (f->kind) continue;
+        memset(f, 0, sizeof(*f));
+        f->kind = kind;
+        f->x = F(346);
+        f->y = f->home = F(place);
+        f->hp = hp[kind];
+        f->half_w = half_w[kind];
+        f->half_h = half_h[kind];
+        if (kind == K_EEL) {
+            f->x = F(270);
+            eel_start(f);
+            g_boss = f;
+        } else if (IS_BOSS(kind)) {
+            f->x = F(246);
+            f->vx = ENTER_FRAMES;
+            g_boss = f;
+        } else if (kind == K_BUOY) {    /* f->y is its middle */
+            f->y = f->home = F(SURFACE - 14);
+        } else if (ON_GROUND(kind)) {
+            f->y = f->home = F(GROUND - half_h[kind]);
+        } else if (kind == K_DRAGONFLY) {
+            f->vx = -52;
+        } else if (kind == K_LEAPER || kind == K_RAY) {
+            f->x = F(place) + (random16() & 0x3FF);
+            f->y = F(SURFACE + 4);
+            f->vx = -22;
+            f->vy = -74 - (random16() & 15);
+            splash(f->x);
+            effect(FX_SPLASH);
+        }
+        return f;
+    }
+    return 0;
+}
+
 static void drop_gift(int16_t x, int16_t y)
 {
     static const uint8_t order[] = {
@@ -374,15 +507,16 @@ static void hurt(foe_t *f, uint8_t amount, int16_t x, int16_t y)
         effect(FX_HIT);
         return;
     }
-    if (f->kind >= K_CRAB) {
+    if (IS_BOSS(f->kind)) {
         f->hp = 0;
         f->dying = 150;
         g_score += 5000;
         memset(g_orbs, 0, sizeof(g_orbs));
         return;
     }
-    g_score += f->kind == K_MASK ? 400 : ON_GROUND(f->kind) ? 250 : 150;
-    if (f->kind == K_DRAGONFLY || f->kind == K_LEAPER) {
+    g_score += f->kind == K_MASK || f->kind == K_SQUALL ? 400 : ON_GROUND(f->kind) ? 250 : 150;
+    if (f->kind == K_DRAGONFLY || f->kind == K_LEAPER ||
+        f->kind == K_PETREL) {
         SMALL_BLAST(f->x, f->y);
     } else {
         BIG_BLAST(f->x, f->y);
@@ -395,12 +529,27 @@ static void hurt(foe_t *f, uint8_t amount, int16_t x, int16_t y)
     f->kind = K_NONE;
 }
 
+static uint8_t g_soft;                  /* what touched() found is a weak spot */
+
 static foe_t *touched(int16_t x, int16_t y)
 {
     foe_t *f = g_foes;
     uint8_t i;
 
+    g_soft = 1;
     for (i = 0; i < FOES; i++, f++) {
+        if (f->kind == K_EEL && !f->dying) {
+            uint8_t part;
+            int16_t px, py;
+            for (part = 1; part < EEL_PARTS; part++) {
+                eel_part(part, &px, &py);
+                if (py < EEL_DEEP && within(x, px, 10) && within(y, py, 10)) {
+                    g_soft = 0;
+                    return f;
+                }
+            }
+            if (f->y > EEL_DEEP) continue;
+        }
         if (f->kind && !f->dying && within(x, f->x, f->half_w) &&
             within(y, f->y, f->half_h)) return f;
     }
@@ -417,13 +566,30 @@ static uint8_t boss_pose(const foe_t *f)
     return t < 84 || t > 146 ? 1 : 2;
 }
 
+/* A broadside from the four guns, one after the other, then aimed fire from
+ * the figurehead. Lightning gives the signal. */
+static void step_galleon(foe_t *f, uint8_t t)
+{
+    if (t == 76) lightning();
+    if (t >= 90 && t < 138 && t % 12 == 6) {
+        uint8_t gun = (uint8_t)((t - 90) / 12);
+        int16_t x = f->x - F(16) + F(17) * gun, y = f->y + F(20);
+        orb(x, y, -34, (int16_t)gun * 9 - 26);
+        if (gun & 1) orb(x, y, -30, (int16_t)gun * 9 - 40);
+        effect(FX_BOOM);
+    }
+    if (t == 20 || t == 36 || t == 52) orb_at_player(f->x - F(46), f->y);
+}
+
 static void step_boss(foe_t *f)
 {
     uint8_t t = (uint8_t)(f->age % 160);
 
+    if (f->kind == K_EEL) step_eel(f);
+
     if (f->dying) {
-        f->x -= 4;
-        if (f->kind == K_CRAB) f->y += 2;
+        if (f->kind != K_EEL) f->x -= 4;
+        if (f->kind == K_CRAB || f->kind == K_GALLEON) f->y += 2;
         if (f->dying % 9 == 0) {
             SMALL_BLAST(f->x + F((int16_t)(random16() & 63) - 32),
                         f->y + F((int16_t)(random16() & 47) - 24));
@@ -439,21 +605,27 @@ static void step_boss(foe_t *f)
         }
         return;
     }
+    if (f->kind == K_EEL) return;
     if (f->vx) {
         f->vx--;
         f->age = 0;
         if (f->vx % 9 == 4) {
             int16_t x = f->x + F(f->vx * 2 - ENTER_FRAMES);
             SMALL_BLAST(x, f->y + F((int16_t)(random16() & 31) - 16));
-            if (f->kind == K_CRAB) splash(x);
+            if (f->kind != K_ANGLER) splash(x);
             effect(f->vx % 2 ? FX_MISSILE : FX_SPLASH);
         }
         if (!f->vx) effect(FX_ROAR);
         return;
     }
-    f->y = f->home + (SIN(f->age) >> 1) * (f->kind == K_CRAB ? 0 : 6);
+    f->y = f->home + (SIN(f->age) >> 1) *
+                     (f->kind == K_CRAB ? 0 : f->kind == K_GALLEON ? 1 : 6);
     if (f->kind == K_CRAB) f->x = F(230) + SIN((f->age >> 1) + 64) * 2;
     if (t == 84) effect(FX_ROAR);
+    if (f->kind == K_GALLEON) {
+        step_galleon(f, t);
+        return;
+    }
     if (f->kind == K_CRAB) {
         /* The claw throws fans, then single aimed shots. */
         if (t == 96 || t == 120) {
@@ -505,6 +677,35 @@ static void step_ground(foe_t *f)
             int16_t vy = (g_y - f->y) >> 5;
             if (vy < -40) vy = -40;
             orb(f->x - F(8), f->y - F(9), g_x < f->x ? -30 : 30, vy);
+        }
+        break;
+    case K_HARPOONER:                   /* walks, stops, aims and shoots high */
+        if (f->age % 130 < 66) {
+            f->x -= 8;
+        } else if (f->age % 130 == 96 && f->x < F(312) && f->x > g_x) {
+            int16_t vy = (g_y - f->y) >> 5;
+            if (vy < -44) vy = -44;
+            orb(f->x - F(14), f->y - F(16), -52, vy);
+            SPARK(f->x - F(14), f->y - F(16));
+            effect(FX_MISSILE);
+        }
+        break;
+    case K_ANCHOR:                      /* hops and lets its weight fly */
+        if (f->y < f->home || f->vy) {
+            f->x -= 10;
+            f->y += f->vy;
+            f->vy += 4;
+            if (f->y >= f->home) {
+                f->y = f->home;
+                f->vy = 0;
+                SPARK(f->x, F(GROUND - 2));
+                effect(FX_HIT);
+            }
+        } else if (f->age % 70 == 40) {
+            f->vy = -48;
+        } else if (f->age % 70 == 20 && f->x < F(312)) {
+            o = orb(f->x, f->y - F(16), (g_x - f->x) >> 6, -62);
+            if (o) o->live = FALLS;
         }
         break;
     case K_LION:                        /* pounces when it is close enough */
@@ -561,6 +762,39 @@ static void step_foes(void)
                 f->kind = K_NONE;
             }
             break;
+        case K_PETREL:                  /* a flock that dives and climbs */
+            f->x -= 34;
+            f->y = f->home + SIN(f->age * 3) * 4;
+            if (f->age == 50 && f->home > F(70)) orb_at_player(f->x, f->y);
+            break;
+        case K_RAY:                     /* sails on its wings when it falls */
+            f->x += f->vx;
+            f->y += f->vy;
+            if (f->vy < 14 && f->age & 1) f->vy += 3;
+            if (f->vy > -3 && f->vy <= 0 && f->age & 1) {
+                orb(f->x - F(12), f->y, -34, 6);
+                orb(f->x - F(12), f->y, -34, -8);
+            }
+            if (f->vy > 0 && f->y > F(SURFACE + 4)) {
+                splash(f->x);
+                effect(FX_SPLASH);
+                f->kind = K_NONE;
+            }
+            break;
+        case K_BUOY:
+            f->x -= 16;
+            f->y = f->home + (SIN(f->age * 2) >> 3);
+            if (f->age % 100 == 60) orb_at_player(f->x, f->y - F(14));
+            break;
+        case K_SQUALL:                  /* dances in circles */
+            f->x += SIN(f->age * 3 + 64) / 4 - 13;
+            f->y = f->home + SIN(f->age * 3) * 3;
+            if (f->age % 84 == 50) {
+                orb(f->x, f->y, -30, -14);
+                orb(f->x, f->y, -34, 0);
+                orb(f->x, f->y, -30, 14);
+            }
+            break;
         case K_MASK:
             if (f->age < 90) f->x -= 20;
             else if (f->age > 420) f->x -= 24;
@@ -574,6 +808,8 @@ static void step_foes(void)
         case K_TORTOISE:
         case K_COBRA:
         case K_LION:
+        case K_HARPOONER:
+        case K_ANCHOR:
             step_ground(f);
             break;
         default:
@@ -657,7 +893,8 @@ static void step_shots(void)
         if (f->kind == K_BEETLE || f->kind == K_TORTOISE) {
             power = s->kind == S_BOLT ? 1 : 4;
         }
-        else if (f->kind >= K_CRAB && boss_pose(f) == 2) power += 2;
+        else if (f->kind == K_EEL) power = !g_soft ? 1 : power + (eel_open(f) ? 3 : 0);
+        else if (IS_BOSS(f->kind) && boss_pose(f) == 2) power += 2;
         hurt(f, power, s->x, s->y);
         s->kind = S_NONE;
     }
@@ -844,7 +1081,7 @@ static void step_dangers(void)
     if (!f) f = touched(g_x - F(9), g_y);
     if (f && !g_safe) {
         hit_player();
-        if (f->kind < K_CRAB) hurt(f, 4, f->x, f->y);
+        if (!IS_BOSS(f->kind)) hurt(f, 4, f->x, f->y);
     }
 }
 
@@ -869,27 +1106,56 @@ static void clear_sky(void)
     g_kick = 0;
 }
 
-void game_start(uint8_t demo, uint16_t clock)
+/* Loads the stage if it is another one. The screen is black meanwhile. */
+static void use_stage(uint8_t stage)
 {
-    clear_sky();
-    g_pilot = demo ? BY_DEMO : BY_KEYS;
+    if (stage == g_stage) return;
+    blackout(0, 0);
+    g_stage = stage;
+    if (!stage_load(stage)) fail();
+    storm(stages[stage].storm);
+}
+
+static void begin(uint16_t clock)
+{
     g_clock = clock;
     g_part = P_FLY;
-    for (g_wave_at = 0; g_wave_at < WAVES && waves[g_wave_at].at < clock;
-         g_wave_at++) {}
-    g_weapon = clock ? (clock >> 9) & 3 : G_SKIP;
-    g_level = clock ? 2 : 1;
-    g_pods = clock ? 2 : 0;
-    g_shield = clock ? MAX_SHIELD : 0;
-    g_lives = 2;
+    for (g_wave_at = 0; g_wave_at < WAVES && WAVE.at < clock; g_wave_at++) {}
     g_safe = SAFE_FRAMES;
     blackout(time_of_day(), 0);
     music(TUNE_STAGE);
 }
 
+/* The ship keeps what it has. */
+static void next_stage(void)
+{
+    uint32_t score = g_score;
+
+    clear_sky();
+    g_score = score;
+    use_stage(g_stage + 1);
+    if (g_lives < 3) g_lives++;
+    begin(0);
+}
+
+void game_start(uint8_t demo, uint16_t clock)
+{
+    clear_sky();
+    use_stage(clock >= STAGE_SCENE ? 1 : 0);
+    clock %= STAGE_SCENE;
+    g_pilot = demo ? BY_DEMO : BY_KEYS;
+    g_weapon = clock ? (clock >> 9) & 3 : G_SKIP;
+    g_level = clock ? 2 : 1;
+    g_pods = clock ? 2 : 0;
+    g_shield = clock ? MAX_SHIELD : 0;
+    g_lives = 2;
+    begin(clock);
+}
+
 void game_front(uint8_t ship)
 {
     clear_sky();
+    use_stage(0);
     if (!ship) g_x = F(380);
     g_pilot = BY_SCRIPT;
     g_part = P_FRONT;
@@ -926,9 +1192,9 @@ static void step_waves(void)
     stream_t *s = g_streams;
     uint8_t i, live = 0;
 
-    if (g_wave_at < WAVES && g_clock >= waves[g_wave_at].at) {
-        uint8_t kind = waves[g_wave_at].kind;
-        if (kind >= K_CRAB) {
+    if (g_wave_at < WAVES && g_clock >= WAVE.at) {
+        uint8_t kind = WAVE.kind;
+        if (IS_BOSS(kind)) {
             g_part = P_BOSS;
             g_part_time = 0;
             music(TUNE_BOSS);
@@ -936,10 +1202,10 @@ static void step_waves(void)
         for (i = 0; i < STREAMS && s->left; i++) s++;
         if (i < STREAMS) {
             s->kind = kind;
-            s->left = waves[g_wave_at].count;
-            s->gap = waves[g_wave_at].gap;
-            s->wait = kind >= K_CRAB ? WARNING_FRAMES : 1;
-            s->y = waves[g_wave_at].y;
+            s->left = WAVE.count;
+            s->gap = WAVE.gap;
+            s->wait = IS_BOSS(kind) ? WARNING_FRAMES : 1;
+            s->y = WAVE.y;
         }
         g_wave_at++;
     }
@@ -952,7 +1218,7 @@ static void step_waves(void)
     s = g_streams;
     for (i = 0; i < STREAMS; i++, s++) {
         if (!s->left || --s->wait) continue;
-        if (s->kind < K_CRAB && (g_full || live >= MOST_FOES)) {
+        if (!IS_BOSS(s->kind) && (g_full || live >= MOST_FOES)) {
             s->wait = 1;                /* until there is room */
             continue;
         }
@@ -970,8 +1236,9 @@ static void step_stage(void)
     switch (g_part) {
     case P_FLY:
         g_clock++;
-        if (g_clock == 4400 || g_clock == 2400 || g_clock == 8400) {
-            set_time_of_day(time_of_day());
+        set_time_of_day(time_of_day());
+        if (stages[g_stage].storm && g_clock > 200 && !(random16() & 511)) {
+            lightning();
         }
         step_waves();
         break;
@@ -998,7 +1265,9 @@ static void step_stage(void)
     case P_OVER:
         if (g_part_time > 560 || (g_part_time > 120 && g_pilot == BY_KEYS &&
                                   retro_key_pressed(KEY_Z))) {
-            if (g_pilot == BY_DEMO && front_game()) game_start(1, 0);
+            if (g_part == P_CLEAR && g_pilot == BY_KEYS && g_stage + 1 < STAGES) {
+                next_stage();
+            } else if (g_pilot == BY_DEMO && front_game()) game_start(1, 0);
             else front_over(g_pilot == BY_DEMO ? 0 : g_score);
         }
         break;
@@ -1069,6 +1338,11 @@ static void draw_boss(const foe_t *f, draw_t draw)
             draw_part(f, part, draw);
         }
         for (; part < SPR_CRAB_BACK; part += 3) draw_part(f, part + pose, draw);
+    } else if (f->kind == K_GALLEON) {
+        for (part = SPR_GALLEON; part < SPR_GALLEON_FRONT; part++) {
+            draw_part(f, part, draw);
+        }
+        for (; part < SPR_GALLEON_END; part += 3) draw_part(f, part + pose, draw);
     } else {
         uint8_t fin = (uint8_t)((f->age >> 3) & 3);
         if (fin == 3) fin = 1;
@@ -1084,13 +1358,33 @@ static void draw_boss(const foe_t *f, draw_t draw)
     }
 }
 
+/* From the tail to the head. What is under water does not show. */
+static void draw_eel(const foe_t *f)
+{
+    uint8_t part;
+    int16_t x, y;
+
+    for (part = EEL_PARTS; part-- > 1;) {
+        /* A dead eel comes apart from its tail on. */
+        if (f->dying && f->dying < part * 14) continue;
+        eel_part(part, &x, &y);
+        if (y > EEL_DEEP) continue;
+        if (part == EEL_PARTS - 1) put(SPR_EEL_TAIL, x >> 4, y >> 4);
+        else put(SPR_EEL_BODY + (part > 6 ? 2 : part > 3), x >> 4, (y >> 4) - 5);
+    }
+    if (f->y > EEL_DEEP) return;
+    x = SIN(g_heading);
+    put(SPR_EEL_HEAD + (x > 44 ? 1 : x < -44 ? 2 : 0) + (eel_open(f) ? 3 : 0),
+        f->x >> 4, f->y >> 4);
+}
+
 void game_cover(void)
 {
-    if (!g_boss) return;
+    if (!g_boss || g_boss->kind == K_EEL) return;
     if (g_boss->vx) {
         draw_boss(g_boss, cover);           /* not all parts are there yet */
     } else {
-        cover_boss(g_boss->kind == K_ANGLER, g_boss->x >> 4, g_boss->y >> 4);
+        cover_boss(g_boss->kind == K_GALLEON ? 2 : g_boss->kind == K_ANGLER, g_boss->x >> 4, g_boss->y >> 4);
     }
 }
 
@@ -1100,7 +1394,7 @@ static void draw_foe(const foe_t *f, uint8_t i)
     uint8_t step = (uint8_t)((g_time >> 2) + i), turn;
 
     /* Clipped drawing is slow, so the last few pixels at the border wait. */
-    if (f->kind < K_CRAB && (x < -12 || x > 332)) return;
+    if (!IS_BOSS(f->kind) && (x < -12 || x > 332)) return;
     switch (f->kind) {
     case K_BEETLE:
         put(SPR_BEETLE + step % 3, x, y);
@@ -1129,8 +1423,34 @@ static void draw_foe(const foe_t *f, uint8_t i)
     case K_LION:
         put(SPR_LION + (f->vy ? 3 : (f->age >> 2) % 3), x, y + f->half_h);
         break;
+    case K_PETREL:
+        put(SPR_PETREL + step % 3, x, y);
+        break;
+    case K_RAY:
+        put(SPR_RAY + (f->vy < -20 ? 0 : f->vy > 8 ? 2 : 1), x, y);
+        break;
+    case K_BUOY:
+        turn = (uint8_t)(f->age * 2 + 40);
+        put(SPR_BUOY + (turn < 86 ? 1 : turn > 128 && turn < 214 ? 2 : 0), x,
+            y + 14);
+        break;
+    case K_SQUALL:
+        put(SPR_SQUALL + step % 3, x, y);
+        break;
+    case K_HARPOONER:
+        turn = (uint8_t)(f->age % 130);
+        put(SPR_HARPOONER + (turn < 66 ? (f->age >> 3) & 1 :
+                             turn >= 96 && turn < 108 ? 3 : 2), x, GROUND);
+        break;
+    case K_ANCHOR:
+        put(SPR_ANCHOR + ((f->age >> 2) & 3), x, y + f->half_h);
+        break;
+    case K_EEL:
+        draw_eel(f);
+        break;
     case K_CRAB:
     case K_ANGLER:
+    case K_GALLEON:
         draw_boss(f, put);
         break;
     }
@@ -1211,7 +1531,8 @@ static void draw_status(void)
     for (i = 0; i < g_lives; i++) put(SPR_LIFE, 122 + i * 26, 187);
     put_number(g_score / 10, 306, 183);
     if (g_boss && !g_boss->dying && g_boss->x < F(300)) {
-        uint8_t segment = g_boss->kind == K_CRAB ? 36 : 48;
+        static const uint8_t segments[] = { 36, 48, 41, 54 };
+        uint8_t segment = segments[g_boss->kind - K_CRAB];
         draw_bar(164, 185, (uint8_t)(g_boss->hp / segment) + 1, 12);
     }
 }
@@ -1284,7 +1605,8 @@ void game_draw(void)
     if (g_part != P_FRONT) draw_status();
     front_draw();
     if (g_part == P_FLY && g_clock > 20 && g_clock < 140) {
-        put_text(TEXT_STAGE_1, 160, 70);
+        put_text(TEXT_STAGE_1 + g_stage, 160, 64);
+        put_string(stages[g_stage].name, 160, 84, 1);
     } else if (g_part == P_BOSS && g_part_time < WARNING_FRAMES &&
                g_part_time % 45 < 32) {
         put_text(TEXT_WARNING, 160, 70);
