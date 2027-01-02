@@ -14,8 +14,8 @@ W,H=320,200
 # Each ramp goes from dark to light.
 RAMPS=dict(
  back=['#000000','#02030d'],
- chrome=['#04093c','#06125c','#081e84','#0a30ac','#0c48cc','#0e66e4','#1488f4','#26a8fa','#4cc6fc','#84e0fe','#bcf2fe','#ecfeff'],
- silver=['#14141e','#2c2c3a','#4c4c5c','#747482','#9c9ca8','#c4c6cc','#e4e6e8','#ffffff'],
+ chrome=['#090b23','#191a3e','#11325a','#114970','#086480','#098190','#08aa9e','#1ec8a2','#68ebbc','#a6ffda','#d6fff1','#ffffff'],
+ silver=['#090b23','#3b1631','#6c2630','#c35d24','#e98b2b','#ffdb64','#fff194','#fffbe0'],
  plastic=['#06070f','#0c0c18','#141420','#1c1c2a','#252534','#2f2f40','#3c3c4e','#50505f','#6e6e7a','#9a9aa0'],
  steel=['#3c4a58','#5c7480','#7c9aa4','#9cbcc2','#b8d8da','#d4eeec','#f0fcf6'],
  copper=['#2a1418','#4c2628','#74403c','#985e54','#bc8474','#dcb0a0','#f6dccc'],

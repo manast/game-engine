@@ -24,6 +24,7 @@ def beetle(i):
     # legs: a thick thigh, a gold joint and a claw
     for x,k in((14,0),(22,1),(29,0)):
         c.path([(x,21),(x-3,24)],'steel',5); c.path([(x+1,21),(x-2,24)],'steel',3); c.path([(x+1,22),(x-1,24)],'steel',1); c.path([(x-3,25),(x-1,28),(x-3,30-k)],'steel',3); c.path([(x-2,25),(x,28)],'steel',1); c.dot(x-3,24,'gold',8); c.dot(x-2,24,'gold',5)
+    c.crest(26,12,3)
     c.outline(lit=4,dark=1,skip=('glass','gold')); return c.p
 def jelly(i):
     """Glass bell with a burning heart. The bell pulses and the arms follow it."""
@@ -36,6 +37,8 @@ def jelly(i):
     q=c.ellm(15,b-4,4.8,4.4); c.put(q&m,'violet',2); ball(c,15,b-4,3.7,3.4,'fire2',[(.3,15),(.5,12),(.75,9),(1,6)])
     for a in(-.55,.0,.55): c.path([(15+a*4,b-h+1),(15+a*rx*1.2,b-h*.55),(15+a*rx*1.55,b)],'violet',9 if a<0 else 4 if a else 7,m&~q)
     for k in range(-2,3): c.put(c.ellm(15+k*rx*.42,b+.6,rx*.21,1.7),'gold',(9,8,7,6,4)[k+2])
+    c.path([(7,12),(10,9),(14,7),(19,9),(22,12)],'gold',7)
+    c.dot(14,7,'ivory',11)
     c.line(15-rx+1,b-1,15+rx-1,b-1,'gold',3,m); c.outline(lit=4.5,dark=1.5,skip=('fire2','pink')); return c.p
 def dragonfly(i):
     """Needle gunship on four blades, wings up or down."""
@@ -96,6 +99,7 @@ def mask(i):
     else: c.line(10,31,14,30,'stone',9); c.line(15,30,20,31,'stone',5); c.line(9,32,20,32,'stone',0); c.line(11,33,15,33,'stone',8); c.line(16,33,19,33,'stone',4); c.line(12,34,17,34,'stone',2)
     c.path([(22,24),(20,27),(22,30)],'stone',1); c.path([(8,24),(10,26)],'stone',4); c.path([(20,11),(19,14),(21,16)],'stone',2)
     for x in(5.5,26.5): c.put(c.ellm(x,26,2.6,3.4)&~c.ellm(x,26,1.1,1.8)&~m,'gold',7 if x<9 else 4)
+    c.crest(16,10,3,'crimson')
     c.outline(lit=4,dark=1,skip=('gold',)); return c.p
 def missile(i):
     a=-i*np.pi/6; c=Canvas(20,20); T=turn(a,10,10); X=(c.X+.5-10)*np.cos(a)+(c.Y+.5-10)*np.sin(a); Y=(c.Y+.5-10)*np.cos(a)-(c.X+.5-10)*np.sin(a)

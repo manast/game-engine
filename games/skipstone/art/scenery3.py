@@ -5,7 +5,7 @@ palette 4 is an eruption. The hall is in forgehall.py, what stands in it in forg
 import numpy as np, scenery as S, forgehall as K, forgeworks
 RM=S.RM; H=S.H; W=S.W; A=S.A; PALETTES=5
 TIMES=[ # hall from the shadow to white heat, far things, near things, slag in front, lava from the brightest to the crust, iron that it mirrors
- (['#06040e','#160a1e','#34101f','#6a1c1a','#b04416','#f09a34','#ffeeb0'],['#1c0c1c','#3c141e','#6c221c','#a4441c','#f09c48'],['#050308','#100810','#281018','#541a18','#a4481c','#ffc060'],['#07040a','#1c0a12','#501418','#c44414','#ffd070'],['#ffe89c','#f4a030','#c84c18','#7c2016','#3c1016','#160810'],['#0c040c','#2c0e14','#742c1a']),
+ (['#090a25','#23123a','#581740','#a82538','#dc5222','#f09a34','#ffeeb0'],['#1c0c1c','#3c141e','#6c221c','#a4441c','#f09c48'],['#050308','#190f32','#3c1538','#842036','#a4481c','#ffc060'],['#07040a','#1c0a12','#501418','#c44414','#ffd070'],['#ffe89c','#f4a030','#c84c18','#7c2016','#541534','#200e29'],['#0c040c','#2c0e14','#742c1a']),
  (['#07040e','#1e0a1a','#481420','#8c2818','#dc6414','#ffb43c','#fff4c0'],['#2a0e1a','#54181c','#8c2e1c','#cc5c20','#ffb458'],['#060308','#140810','#341018','#6c2018','#c85a1c','#ffd070'],['#0a0408','#280a10','#701814','#e05414','#ffe078'],['#fff4b8','#ffb838','#e86018','#a02814','#501214','#1c0810'],['#10040c','#381012','#8c3418']),
  (['#0c0410','#320c1a','#701a1a','#bc4014','#f48c20','#ffcc58','#fffadc'],['#44141a','#7c241a','#b8481c','#ec8428','#ffd07c'],['#0a0408','#240a10','#541814','#983414','#ec7c20','#ffe48c'],['#100408','#400e10','#982410','#f47418','#fff0a0'],['#fffcd8','#ffd458','#f88820','#c84014','#701a12','#2c0a10'],['#18060c','#4c1610','#b04c1c']),
  (['#1a0618','#581420','#a83018','#e86c1c','#ffb440','#ffe48c','#ffffff'],['#74221c','#b0401c','#e47424','#ffb040','#ffe8a8'],['#10040a','#380e12','#7c2414','#c85018','#ffa030','#fff4b8'],['#1c060a','#601410','#c83c10','#ff9c28','#fffcc8'],['#ffffff','#ffe888','#ffb038','#ec6418','#a02c12','#481010'],['#28080c','#702010','#d87028'])]
@@ -19,7 +19,8 @@ def chunk(k):
     if not HALL: HALL.append(np.clip(K.hall(),0,1))
     x0=k%4*128; c,lights=forgeworks.SET[k%4][k//4](); v=HALL[0][:,x0:x0+128].copy(); X,Y=K.X[:,:128],K.Y[:,:128]
     for x,y,rx,ry,a in lights: v+=a*np.clip(1-np.hypot((X-x)/rx,(Y-y)/ry),0,1)**1.6                    # the air glows around the bronze
-    b=K.dither(np.clip(v,0,1)); b[c>0]=c[c>0]; return b
+    from skylines import foundry
+    b=foundry(K.dither(np.clip(v,0,1)),k%4); b[c>0]=c[c>0]; return b
 def plates(w,h,n,seed,squash):
     """Cells of a crust that repeat after w columns: distance to the nearest crack, and a number for each plate."""
     r=np.random.default_rng(seed); X,Y=np.meshgrid(np.arange(w)+.5,np.arange(h)+.5); P=[(r.uniform(0,w),r.uniform(-4,h+4)) for _ in range(n)]

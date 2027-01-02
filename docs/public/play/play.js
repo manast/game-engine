@@ -167,7 +167,7 @@ addEventListener('keydown', (e) => {
   // The page's own buttons and links keep Enter and Space
   if (/^(BUTTON|A)$/.test(e.target.tagName) && (e.key === 'Enter' || e.key === ' ')) return
   const code = dosKey(e.key)
-  if (!code || (e.ctrlKey && e.key !== 'Control' && !NAMED[e.key] && !/^[zx]$/i.test(e.key))) return
+  if (!code || (e.ctrlKey && e.key !== 'Control' && !NAMED[e.key] && !/^[zxc]$/i.test(e.key))) return
   e.preventDefault()
   if (!e.repeat) press(e.code || e.key, code)
 })

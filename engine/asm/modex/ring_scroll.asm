@@ -12,6 +12,8 @@ USE16
 
 %include "draw_list.inc"
 
+%include "ring_layout.inc"
+
 EXTERN modex_draw_clipped
 GLOBAL _modex_ring_copy_cells
 GLOBAL modex_ring_copy_cells_
@@ -216,19 +218,71 @@ _modex_ring_upload_column:
     mov dx, 0x3C4
     out dx, ax
     push bx
-    lfs si, [bp+6]
+    mov bx, [bp+10]             ; height
+    mov si, [bp+12]             ; source offset within each row
     mov di, [bp+16]
-    mov cx, [bp+10]
-    mov dx, [bp+12]
-.row:
-    les bx, [fs:si]
-    add bx, dx
-    mov al, [es:bx]
+    mov dx, [bp+18]
+    push bp
+    lfs bp, [bp+6]              ; FS:BP = row table, DS:DI = VRAM
+    cmp dx, RING_STRIDE
+    jne .variable
+    cmp bx, RG_MAX_ROWS
+    ja .variable
+    shl bx, 1
+    jmp word [cs:bx+.height]
+
+    ; A different stride needs one destination add per row. Keep the
+    ; row table offsets constant within each group, then handle the tail.
+.variable:
+    mov cx, bx
+    cmp cx, 8
+    jb .tail
+.group:
+%assign r 0
+%rep 8
+    les bx, [fs:bp + r*4]
+    mov al, [es:bx + si]
     mov [di], al
-    add di, [bp+18]
-    add si, 4
+    add di, dx
+%assign r r+1
+%endrep
+    add bp, 8*4
+    sub cx, 8
+    cmp cx, 8
+    jae .group
+.tail:
+    test cx, cx
+    jz .rows0
+.row:
+    les bx, [fs:bp]
+    mov al, [es:bx + si]
+    mov [di], al
+    add di, dx
+    add bp, 4
     dec cx
     jnz .row
+    jmp .rows0
+
+    ; The master column is off screen. Writing it bottom-up lets every
+    ; height enter the same unrolled code at its last row and fall through
+    ; to row zero. Use labels because displacement encodings vary in size.
+.height:
+%assign r 0
+%rep RG_MAX_ROWS+1
+    dw .rows%+r
+%assign r r+1
+%endrep
+%assign r RG_MAX_ROWS
+%rep RG_MAX_ROWS
+.rows%+r:
+%assign r r-1
+    les bx, [fs:bp + r*4]
+    mov al, [es:bx + si]
+    mov [di + r*RING_STRIDE], al
+%endrep
+%undef r
+.rows0:
+    pop bp
     mov ax, [bp+14]
     add [bp+12], ax             ; same column, next plane
     pop bx
@@ -326,8 +380,6 @@ RG_LEFT         equ 42
 RG_DIRTY_AT     equ 44
 RG_CLIP_TOP     equ 46
 RG_CLIP_BOTTOM  equ 48
-RING_STRIDE     equ 84
-RG_MAX_ROWS     equ 200
 
 GLOBAL _retro_ring_add
 GLOBAL retro_ring_add_
@@ -345,8 +397,10 @@ LAST_CELLS:
 %assign n n+1
 %endrep
 
-retro_ring_add_:
-_retro_ring_add:
+; A shaped sprite or part already has a dirty mask. Compile a second
+; entry that skips the rectangle walk entirely, sharing the same clipping
+; and 64 KiB seam checks. The rare clipped path may mark extra cells.
+%macro RING_ADD 1
     push bp
     mov bp, sp
     push ds
@@ -386,6 +440,7 @@ _retro_ring_add:
     inc bp
     mov [si+RG_LIST+DL_COUNT], bp
 
+%if %1
     mov ecx, [cs:LAST_CELLS+ecx*4]
     and ecx, [cs:FIRST_CELLS+eax*4]
     push bx
@@ -404,6 +459,7 @@ _retro_ring_add:
     dec bp
     jns .mark
     pop bx
+%endif
 
     imul dx, dx, RING_STRIDE
     add dx, ax
@@ -427,16 +483,54 @@ _retro_ring_add:
     xor ax, ax
     jmp .return
 
-; The page runs up to the end of VRAM: a wide write must not cross it.
+; Vertical drift often places FFFFh in the middle of a page. An entire
+; sprite above or below the seam is safe. For a sprite spanning the seam
+; only the row containing address zero can have a straddling store. AX..CX
+; include the possible one-byte spill of an unaligned plane.
 .near_end:
     push cx
-    movzx cx, byte [fs:bx+CS_HEIGHT]
-    add cx, dx
-    imul cx, cx, RING_STRIDE
+    imul cx, dx, RING_STRIDE
     add cx, [si+RG_PAGE]
-    pop cx
-    jc add_clipped
+    jc .same_side
+    neg cx                       ; bytes until address zero
+    push ax
+    movzx ax, byte [fs:bx+CS_HEIGHT]
+    imul ax, ax, RING_STRIDE
+    cmp ax, cx
+    pop ax
+    jbe .same_side
+    push ax
+    push dx
+    mov ax, cx
+    xor dx, dx
+    mov cx, RING_STRIDE
+    div cx                       ; DX = first wrapped byte within the row
+    mov cx, dx
+    pop dx
+    pop ax
+    cmp cx, ax
+    jbe .same_side
+    pop si                       ; saved last column
+    cmp cx, si
+    mov cx, si
+    mov si, [bp+6]               ; DS still addresses the ring
+    jbe add_clipped
     jmp .safe
+.same_side:
+    pop cx
+    jmp .safe
+
+%endmacro
+
+retro_ring_add_:
+_retro_ring_add:
+    RING_ADD 1
+
+GLOBAL _retro_ring_add_part
+GLOBAL retro_ring_add_part_
+retro_ring_add_part_:
+_retro_ring_add_part:
+    RING_ADD 0
 
 ; The general way: clips, and draws byte by byte from the pixels when some of
 ; the sprite is hidden or a wide write could straddle FFFFh.
@@ -589,3 +683,78 @@ add_clipped:
 .invisible:
     xor ax, ax
     jmp .return
+
+; Whole page handoff. Keep the 16-bit indices and one read per write
+; even where the source crosses FFFFh. The caller selects Write Mode 1.
+GLOBAL modex_ring_copy_span_
+modex_ring_copy_span_:
+    push bp
+    mov bp, sp
+    push ds
+    mov ax, 0xA000
+    mov ds, ax
+    mov es, ax
+    mov di, [bp+6]
+    mov si, [bp+8]
+    mov cx, [bp+10]
+    cld
+    rep movsb
+    pop ds
+    pop bp
+    retf
+
+; Vertical drift. SI and DI wrap at 64K, always on a four-byte boundary.
+; VGA latches require a separate read before each destination byte.
+GLOBAL modex_ring_copy_row_
+modex_ring_copy_row_:
+    push bp
+    mov bp, sp
+    push ds
+    mov ax, 0xA000
+    mov ds, ax
+    mov si, [bp+8]
+    mov di, [bp+6]
+%rep RING_STRIDE / 4
+    CELL_ROW
+    add si, 4
+    add di, 4
+%endrep
+    pop ds
+    pop bp
+    retf
+
+; One row from pre-planar 8x8 tiles, four register changes total.
+; Word stores are even at the wrap. Tile offsets fit in the source segment.
+GLOBAL modex_ring_upload_tiles8_
+modex_ring_upload_tiles8_:
+    push bp
+    mov bp, sp
+    push fs
+    push ds
+    lfs bx, [bp+6]
+    lds si, [bp+10]
+    mov ax, 0xA000
+    mov es, ax
+    mov dx, 0x3C4
+    mov ax, 0102h
+    mov cx, si
+.plane:
+    out dx, ax
+    mov di, [bp+14]
+%assign at 0
+%rep RING_STRIDE / 2
+    mov si, [fs:bx+at]
+    add si, cx
+    movsw
+%assign at at+2
+%endrep
+    add cx, 2
+    shl ah, 1
+    cmp ah, 16
+    jne .plane
+    mov ah, 0Fh
+    out dx, ax
+    pop ds
+    pop fs
+    pop bp
+    retf

@@ -1,6 +1,5 @@
 """Shots, light effects and lettering."""
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
 from ramps import *
 def glow(w,h,fn,ram,k=12):
     o=np.zeros((h,w,4),np.uint8); c=ramp(ram,k)
@@ -9,9 +8,46 @@ def glow(w,h,fn,ram,k=12):
             v=np.mean([fn((x+a)-w/2,(y+b)-h/2) for a in(.25,.75) for b in(.25,.75)])
             if v>.08: o[y,x,:3]=c[int(np.clip(v*k,0,k-1))]; o[y,x,3]=255
     return o
-bolt=lambda ram,w=15,h=5:glow(w,h,lambda x,y:np.clip(1.25-abs(y)/(h*.5)*(1.1)-(np.clip(-x/(w*.5),0,1)**1.5)*.9-np.clip(x/(w*.5)-.55,0,1)*2.2,0,1),ram)
-orb=lambda ram,s=9:glow(s,s,lambda x,y:np.clip(1.35-np.hypot(x,y)/(s*.5)*1.25,0,1),ram)
-def beam(w,h,ram,ph=0): return glow(w,h,lambda x,y:np.clip(1.2-abs(y)/(h*.5)*(1.05+.25*np.sin(x*.5+ph)),0,1),ram)
+
+
+def orb(size):
+    """Keep the hot centre fixed as the pink rim pulses by one pixel."""
+    from pixels import stamp
+    rows = {
+        9: ['...kkk...',
+            '.kkpppkk.',
+            '.kphhhpk.',
+            'kphiwippk',
+            'kpiwwwipk',
+            'kppiwiprk',
+            '.kppprrk.',
+            '.kkrrrkk.',
+            '...kkk...'],
+        7: ['..kkk..',
+            '.kpppk.',
+            'kphwhpk',
+            'kpwwwpk',
+            'kphwhpk',
+            '.krrrk.',
+            '..kkk..']
+    }
+    return stamp(rows[size], dict(k=('pink', 0), r=('pink', 2), p=('pink', 3),
+                                  h=('pink', 5), i=('pink', 6), w=('ivory', 11)))
+
+
+def beam(phase):
+    from pixels import Canvas
+    c = Canvas(32,7)
+    w = (c.X+phase*8) % 16
+    v = abs(c.Y-3)
+    c.put(v<=2,'green',0)
+    c.put(v==2,'green',2)
+    c.put(v==1,'green',5)
+    c.put((w<5)&(v==3),'green',3)
+    c.put((v==0)|(w==v+6)|(w==v+7),'green',7)
+    return c.p
+
+
 def splash(k):
     r=np.random.default_rng(3); o=np.zeros((22,20,4),np.uint8); c=ramp('blue',8)
     for i in range(70):
@@ -46,21 +82,14 @@ def bubble(i,w=58,h=38):
             if .92+.05*(1-q)<d<1: o[y,x,:3]=c[int(np.clip(2+q*7.5,2,9))]; o[y,x,3]=255
             elif .80<d<=.92 and (x+y)%3==0 and (x-y)%3==0 and q>.45: o[y,x,:3]=c[int(3+q*4)]; o[y,x,3]=255
     return o
-def font(size,serif): return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVu%s-Bold.ttf'%('Serif' if serif else 'Sans'),size)
-def letter(text,size,ram='gold',serif=True):
-    """A letter, as high as all the letters are, with its left edge at column 2."""
-    f=font(size,serif); l,_,r,_=f.getbbox(text); _,t,_,b=f.getbbox('ACEGILMOSTW1'); m=Image.new('1',(r-l+4,b-t+4)); ImageDraw.Draw(m).text((2-l,2-t),text,1,font=f); g=np.array(m); h,w=g.shape; o=np.zeros((h,w,4),np.uint8); c=ramp(ram,12)
-    for y in range(h):
-        for x in range(w):
-            if g[y,x]:
-                q=1-(y-2)/max(1,h-4); v=4+7*q if q>.5 else 5.5-1.5*q*0+4.5*(.5-q)*1.2; v=11 if not g[y-1,x] else v; o[y,x,:3]=c[int(np.clip(v,2,11))]; o[y,x,3]=255
-            elif g[max(0,y-1):y+2,max(0,x-1):x+2].any() or g[max(0,y-2):y,max(0,x-2):x].any() and size>10: o[y,x]=(10,10,30,255)
-    return o
 def segment(full):
-    """One unit of a bar: a lit block, or an empty slot. Low, because a boss bar is drawn in the slowest frames."""
-    o=np.zeros((5,8,4),np.uint8); c=ramp('fire2' if full else 'steel',12); o[...,3]=255; o[...,:3]=(10,10,30)
-    for y in range(5): o[y,1:8,:3]=c[(10-y if full else 2-y//3)]
-    return o
+    """Five lines, including a dark keyline against the breaking waves."""
+    from pixels import stamp
+    return stamp(['.######.','#wwwwwg#','#wggggo#','#ooooor#','.######.'],
+                 dict(zip('#wgor',[('steel',0),('gold',9),('gold',7),('gold',5),('crimson',5)]
+                            if full else [('steel',0),('steel',3),('steel',2),('steel',1),('steel',1)])))
+
+
 def front(i,w=12,h=32):
     """The shield as it runs over the bow: a bright crescent with a light that moves down."""
     o=np.zeros((h,w,4),np.uint8); c=ramp('blue',10)

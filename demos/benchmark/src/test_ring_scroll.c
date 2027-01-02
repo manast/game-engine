@@ -5,8 +5,11 @@
  * compares every visible pixel of the hidden page on many frames. Results go
  * to RINGTEST.LOG. With any argument, the background is made of chunks. Some
  * sprites have a shape, and some of those are announced before the scroll.
+ * RINGPAN moves a 320x200 viewport up and down a taller page.
+ * RINGTEST strips and RINGTEST mixed exercise two generated VGA sources.
  */
 
+#include <conio.h>
 #include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,8 +20,15 @@
 #include <retro/modex_sprite_blit.h>
 #include <retro/ring_scroll.h>
 
+#ifndef SKY_ROWS
 #define SKY_ROWS    108
+#endif
 #define ROWS        200
+#if SKY_ROWS > ROWS
+#define PAGE_ROWS SKY_ROWS
+#else
+#define PAGE_ROWS ROWS
+#endif
 #define SRC_COLUMNS 100
 #define SPRITES     24
 #define DRIFT_ROWS  44              /* lines that drift with the sky */
@@ -32,10 +42,12 @@ static const uint8_t __far * __far g_rows[SKY_ROWS];
 static const uint8_t __far * __far g_chunk_rows[PLACES * SKY_ROWS];
 static const uint8_t g_map[PLACES] = { 3, 1, 4, 1, 5, 9, 2, 6, 5, 0 };
 static uint8_t g_chunks;
+#if SKY_ROWS < ROWS
 static retro_line_t __far g_lines[ROWS - SKY_ROWS];
 static uint32_t __far g_cells[DRIFT_ROWS];
 static uint16_t g_wave[DRIFT_ROWS], g_drawn_wave[2][DRIFT_ROWS];
 static uint8_t __far g_texture[4 * (SRC_COLUMNS + 85)];
+#endif
 static uint8_t __far g_expect[ROWS][320];
 static uint8_t __far *g_pixels[KINDS];
 static const uint8_t g_size[KINDS][2] = {
@@ -104,6 +116,79 @@ static uint16_t __far *make_shape(uint8_t kind)
     return shape;
 }
 
+/* Exercise every entry into the unrolled column and the variable-stride
+ * groups and tails. Cross FFFFh, checking the row after the end and the
+ * planes outside the requested range as well as the uploaded pixels. */
+static uint32_t check_columns(volatile uint8_t __far *vram)
+{
+    static const uint16_t strides[] = { RETRO_RING_STRIDE, 80, 96, 256 };
+    static const uint8_t __far * __far rows[RETRO_RING_MAX_ROWS + 1];
+    uint16_t i, n, y, p;
+    uint32_t bad = 0;
+
+    for (y = 0; y <= RETRO_RING_MAX_ROWS; y++)
+        rows[y] = g_rows[y % SKY_ROWS];
+    for (i = 0; i < sizeof(strides) / sizeof(strides[0]); i++) {
+        uint16_t stride = strides[i];
+        for (n = 0; n <= RETRO_RING_MAX_ROWS + 1; n++) {
+            uint16_t dest = 0xFFFFU - stride;
+            uint16_t col = n % SRC_COLUMNS;
+            uint16_t first = n & 3;
+            uint16_t planes = 1 + (n >> 2) % (4 - first);
+            for (y = 0; y <= n; y++) vram[(uint16_t)(dest + y * stride)] = 0;
+            modex_ring_upload_column(rows, n, col, SRC_COLUMNS, dest,
+                                     stride, first, planes);
+            for (p = 0; p < 4; p++) {
+                modex_set_plane_read_write(p);
+                for (y = 0; y <= n; y++) {
+                    uint8_t want = 0;
+                    if (y < n && p >= first && p < first + planes)
+                        want = rows[y][col + p * SRC_COLUMNS];
+                    if (vram[(uint16_t)(dest + y * stride)] != want) bad++;
+                }
+            }
+            modex_restore_all_planes();
+        }
+    }
+    return bad;
+}
+
+#ifdef TEST_STRIPS
+#include <retro/ring_strips.h>
+#define BASE 0xB000U
+static uint16_t g_offsets[4 * SRC_COLUMNS];
+static const uint8_t __far * __far g_ram[4 * PLACES];
+RETRO_RING_DEFINE_STRIPS(cached, CHUNK, 0, 27, g_map, NULL, g_offsets)
+RETRO_RING_DEFINE_STRIPS(mixed, CHUNK, 4, 26, g_map, g_ram, g_offsets)
+
+/* Use every source column without deduplication so the reference remains
+ * independent of the asset packer. Both cases roll through address zero. */
+static void prepare_strips(uint8_t __far *vram, int mixed)
+{
+    static const uint8_t keep[] = { 107, 3, 80, 11 };
+    unsigned p, k, row, col, at, i, step = mixed ? 26 : 27;
+    for (i = 0; i < 4 * SRC_COLUMNS; i++) g_offsets[i] = i * step;
+    for (p = 0; p < 4; p++) {
+        modex_set_plane_read_write((uint8_t)p);
+        at = BASE;
+        for (k = 0; k < PLACES; k++) {
+            for (i = 0; i < 4; i++) g_ram[4*k+i] = g_chunk_rows[k*SKY_ROWS + keep[i]];
+            for (col = 0; col < CHUNK; col++) {
+                for (row = 0; row < SKY_ROWS; row++) {
+                    if (mixed && (row == 107 || row == 3 || row == 80 || row == 11)) continue;
+                    vram[at++] = sky_pixel((k * CHUNK + col) * 4 + p, row);
+                }
+            }
+        }
+    }
+    modex_restore_all_planes();
+    if (mixed) RETRO_RING_STRIPS_RESET(mixed, BASE, at - BASE);
+    else RETRO_RING_STRIPS_RESET(cached, BASE, at - BASE);
+    retro_ring_init_stream(&g_ring, SRC_COLUMNS, mixed ? mixed_stream : cached_stream,
+                           SKY_ROWS, PAGE_ROWS, g_list, SPRITES);
+}
+#endif
+
 int main(int argc, char **argv)
 {
     retro_modex_state_t state;
@@ -118,8 +203,16 @@ int main(int argc, char **argv)
     uint16_t frame, i, x, y;
     FILE *log;
 
+#ifdef TEST_STRIPS
+    char mode;
+#endif
+
+    if (!retro_require_386()) return 1;
+#ifdef TEST_STRIPS
+    mode = argc > 1 ? argv[1][0] : 0;
+#else
     (void)argv;
-    retro_require_386();
+#endif
     g_chunks = argc > 1;
     for (y = 0; y < SKY_ROWS; y++) {
         uint8_t __far *row = (uint8_t __far *)_fmalloc(SRC_COLUMNS * 4);
@@ -129,10 +222,12 @@ int main(int argc, char **argv)
             row[(x & 3) * SRC_COLUMNS + (x >> 2)] = sky_pixel(x, y);
         }
     }
+#if SKY_ROWS < ROWS
     for (x = 0; x < (SRC_COLUMNS + 85) * 4; x++) {
         g_texture[(x & 3) * (SRC_COLUMNS + 85) + (x >> 2)] =
             sky_pixel(x % (SRC_COLUMNS * 4), 500);
     }
+#endif
     retro_sprite_pool_init(&pool, 0xF000);
     for (i = 0; i < KINDS; i++) {
         uint16_t bytes = (uint16_t)((g_size[i][0] + 3) & ~3) * g_size[i][1];
@@ -161,6 +256,7 @@ int main(int argc, char **argv)
 
     if (retro_modex_init_ex(ROWS, RETRO_RING_STRIDE, &state)
         != RETRO_MODEX_OK) return 1;
+    bad = check_columns(vram);
     source.rows = g_rows;
     source.columns = SRC_COLUMNS;
     if (g_chunks) {
@@ -182,25 +278,34 @@ int main(int argc, char **argv)
         chunks.columns = CHUNK;
         chunks.map = g_map;
         chunks.places = PLACES;
-        retro_ring_init_chunks(&g_ring, &chunks, SKY_ROWS, ROWS, g_list,
-                               SPRITES);
+#ifdef TEST_STRIPS
+        if (mode == 's' || mode == 'm') prepare_strips(vram, mode == 'm');
+        else
+#endif
+            retro_ring_init_chunks(&g_ring, &chunks, SKY_ROWS, PAGE_ROWS, g_list, SPRITES);
+        retro_ring_prime_pages(&g_ring);
     } else {
-        retro_ring_init(&g_ring, &source, SKY_ROWS, ROWS, g_list, SPRITES);
+        retro_ring_init(&g_ring, &source, SKY_ROWS, PAGE_ROWS, g_list, SPRITES);
     }
 
     for (frame = 0; frame < 9000; frame++) {
+        uint16_t top = 0;
         uint8_t check = frame % 97 < 3 || (g_ring.page > 0xBE00 &&
                                            frame % 11 == 0);
 
         /* Mostly normal speeds, sometimes a jump, sometimes standing still. */
         scroll += frame % 50 == 0 ? rand() % 300 : rand() % 60;
-        g_ring.clip_top = frame % 3 ? 0 : 50;
-        g_ring.clip_bottom = frame % 5 ? ROWS : 150;
+#if PAGE_ROWS > ROWS
+        top = frame % (2 * (PAGE_ROWS - ROWS));
+        if (top > PAGE_ROWS - ROWS) top = 2 * (PAGE_ROWS - ROWS) - top;
+#endif
+        g_ring.clip_top = top + (frame % 3 ? 0 : 50);
+        g_ring.clip_bottom = top + (frame % 5 ? ROWS : 150);
         for (i = 0; i < SPRITES; i++) {
             uint8_t kind = (uint8_t)(rand() % KINDS);
             place[i].kind = kind;
             place[i].x = rand() % 400 - 50;
-            place[i].y = rand() % 260 - 40;
+            place[i].y = rand() % 260 - 40 + top;
             /* Only what will be completely visible may be announced. */
             if (g_shapes[kind] && place[i].x >= 0 &&
                 place[i].x + g_size[kind][0] <= 320 &&
@@ -210,7 +315,12 @@ int main(int argc, char **argv)
                                  place[i].y);
             }
         }
+#ifdef TEST_STRIPS
+        if (mode == 's') RETRO_RING_STRIPS_ADVANCE(cached, scroll);
+        if (mode == 'm') RETRO_RING_STRIPS_ADVANCE(mixed, scroll);
+#endif
         retro_ring_scroll(&g_ring, scroll);
+#if SKY_ROWS < ROWS
         for (y = SKY_ROWS; y < ROWS; y++) {
             retro_line_t __far *line = &g_lines[y - SKY_ROWS];
             line->row = g_texture;
@@ -235,14 +345,19 @@ int main(int argc, char **argv)
                          ROWS - SKY_ROWS - DRIFT_ROWS,
                          RETRO_RING_LINES(&g_ring, SKY_ROWS + DRIFT_ROWS),
                          RETRO_RING_STRIDE);
+#endif
         if (check) {
             for (y = 0; y < ROWS; y++) {
                 for (x = 0; x < 320; x++) {
-                    g_expect[y][x] = y < SKY_ROWS
-                        ? shown_pixel((uint16_t)((scroll + x) %
-                                    (SRC_COLUMNS * 4)), y)
-                        : sky_pixel((g_lines[y - SKY_ROWS].x + g_ring.lead +
-                                     x) % (SRC_COLUMNS * 4), 500);
+#if SKY_ROWS < ROWS
+                    if (y >= SKY_ROWS) {
+                        g_expect[y][x] = sky_pixel((g_lines[y - SKY_ROWS].x +
+                            g_ring.lead + x) % (SRC_COLUMNS * 4), 500);
+                        continue;
+                    }
+#endif
+                    g_expect[y][x] = shown_pixel((uint16_t)((scroll + x) %
+                                                (SRC_COLUMNS * 4)), y + top);
                 }
             }
         }
@@ -250,7 +365,12 @@ int main(int argc, char **argv)
             uint8_t kind = place[i].kind;
             int16_t sx = place[i].x, sy = place[i].y;
 
-            if (g_shapes[kind]) {
+            /* Alternate a separate composite mark with the single-sprite
+             * path. Compare both against the same software image. */
+            if (g_shapes[kind] && (i & 1) &&
+                retro_ring_mark_shape(&g_ring, g_shapes[kind], sx, sy, g_size[kind][0])) {
+                retro_ring_add_part(&g_ring, sprites[kind], sx, sy);
+            } else if (g_shapes[kind]) {
                 retro_ring_add_shaped(&g_ring, sprites[kind], g_shapes[kind],
                                       sx, sy);
             } else {
@@ -263,13 +383,13 @@ int main(int argc, char **argv)
                 for (x = 0; x < g_size[kind][0]; x++) {
                     int16_t px = sx + x;
                     uint8_t c = sprite_pixel(kind, x, y);
-                    if (c && px >= 0 && px < 320) g_expect[py][px] = c;
+                    if (c && px >= 0 && px < 320) g_expect[py - top][px] = c;
                 }
             }
         }
         retro_ring_draw(&g_ring);
         if (check) {
-            uint16_t start = RETRO_RING_ADDRESS(&g_ring, 0);
+            uint16_t start = RETRO_RING_ADDRESS(&g_ring, top);
             checked++;
             for (x = 0; x < 320; x++) {
                 uint16_t column = (x + g_ring.pan) >> 2;
@@ -283,7 +403,9 @@ int main(int argc, char **argv)
         }
         /* The real flip waits for the retrace, which this test does not need. */
         if (frame % 100 == 0) {
-            retro_ring_flip(&g_ring);
+            RETRO_RING_QUEUE_VIEW(&g_ring, top);
+            while (!(inp(0x3DA) & 8)) {}
+            retro_ring_finish_flip(&g_ring);
         } else {
             g_ring.hidden ^= 1;
         }

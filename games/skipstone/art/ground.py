@@ -34,6 +34,7 @@ def tortoise(i):
     for q in((22,y+1.8),(12.8,y+6.6),(30.6,y+6.6)): c.put(c.ellm(q[0],q[1],1.7,1.2)&m,'teal',7); c.dot(q[0]-1,q[1]-1,'teal',9)
     n=(c.Y>=y+9)&(c.Y<=y+11)&(np.abs(c.X+.5-22)<15.4-(c.Y-y-9)*.9); c.put(n,'gold',np.where(c.Y==y+9,8.4,np.where(c.Y==y+10,5,2))-np.clip((c.X-22)/16,0,1)*2)
     for q in range(10,36,4): c.dot(q,y+10,'gold',8 if q<24 else 6)
+    c.crest(23,21,3,'crimson')
     c.outline(lit=4.5,dark=1,skip=('fire2',)); return c.p
 def cobra(i):
     """Stone serpent in a hatch of the terrace. 0 the slab opens, 1 half out, 2 up, 3 spits."""

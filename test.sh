@@ -88,6 +88,10 @@ run_shmup_collide_test() {
         "-D__far="
 }
 
+run_skipstone_test() {
+    run_test "test_skipstone" "tests/test_skipstone.c" "-O2"
+}
+
 run_actor_test() {
     run_test "test_actor" \
         "tests/test_actor_visibility.c engine/src/actor/actor.c engine/src/viewport/viewport.c engine/src/animation/animation.c"
@@ -204,6 +208,7 @@ if [ $# -eq 0 ]; then
     run_collision_test
     run_fast_collide_test
     run_shmup_collide_test
+    run_skipstone_test
     run_actor_test
     run_vram_assets_test
     run_composite_actor_test
@@ -242,6 +247,9 @@ else
             ;;
         shmup_collide|shmup)
             run_shmup_collide_test
+            ;;
+        skipstone)
+            run_skipstone_test
             ;;
         actor)
             run_actor_test
@@ -299,7 +307,7 @@ else
             ;;
         *)
             echo -e "${RED}Unknown test: $1${NC}"
-            echo "Available tests: camera, viewport, collision, fast_collide, shmup_collide, actor, vram_assets, composite, spawn, path, powerup, npc, palette, vram_cache, pageflip_layout, tile_animation, band_scroller, depth, level_rooms, world, a2m, mod"
+            echo "Available tests: camera, viewport, collision, fast_collide, shmup_collide, skipstone, actor, vram_assets, composite, spawn, path, powerup, npc, palette, vram_cache, pageflip_layout, tile_animation, band_scroller, depth, level_rooms, world, a2m, mod"
             exit 1
             ;;
     esac

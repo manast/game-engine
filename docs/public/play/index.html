@@ -18,18 +18,24 @@
     <button id="start" type="button"><span id="start-label">Play</span></button>
     <div id="pad" class="touch" aria-hidden="true"><i></i></div>
     <div id="buttons" class="touch" aria-hidden="true">
+      <b data-key="c">C<small>bomb</small></b>
       <b data-key="x">X<small>weapon</small></b>
       <b data-key="z">Z<small>fire</small></b>
     </div>
   </div>
   <div id="bar">
     <p id="keys"><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> fly</span>
-      <span><kbd>Z</kbd> fire</span> <span><kbd>X</kbd> change weapon</span> <span><kbd>Esc</kbd> title</span></p>
+      <span><kbd>Z</kbd> fire</span> <span><kbd>X</kbd> change weapon</span>
+      <span><kbd>C</kbd> bomb</span> <span><kbd>Esc</kbd> title</span></p>
     <p id="tools"><button id="mute" type="button" aria-pressed="false">Mute</button>
       <button id="full" type="button">Full screen</button></p>
   </div>
   <footer>
+    <p>Throw a bomb to clear enemy fire. You start with two and earn one per stage, up to three.
+      Collect chevrons to fly faster. Earn a ship at 2,500 points and every 5,000 after that.
+      Press fire to continue with the starter ship or <kbd>X</kbd> to end the run.</p>
     <p>Skipstone is written for MS-DOS on a 386 with VGA. Here it runs in an emulator, unchanged.
+      At the title, press <kbd>V</kbd> for the cathedral lift, <kbd>2</kbd>–<kbd>8</kbd> for stage practice or <kbd>D</kbd> for a boss demo.
       High scores are kept in this browser. <a href="skip.exe" download>Download SKIP.EXE</a> ·
       <a href="https://github.com/manast/game-engine">Game engine on GitHub</a></p>
     <p>The emulator is DOSBox in the <a href="https://www.npmjs.com/package/emulators/v/8.4.0">js-dos build 8.4.0</a>,

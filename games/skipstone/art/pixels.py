@@ -16,7 +16,7 @@ class Canvas:
         i=np.broadcast_to(i,m.shape); s.p[m]=(FIRST[ram]+np.clip(np.rint(i),0,SIZES[ram]-1).astype(int))[m]; return m
     def shade(s,m,ram,i):
         """put() for a gradient: the part of a step behind the point becomes a dither pattern."""
-        return s.put(m,ram,np.floor(np.broadcast_to(i,m.shape)+.5+bayer(m.shape)))
+        return s.put(m,ram,np.floor(np.broadcast_to(i,m.shape)+.5+.22*bayer(m.shape)))
     def polym(s,pts):
         m=np.zeros((s.h,s.w),bool); x,y=s.X+.5,s.Y+.5; n=len(pts)
         for k in range(n):
@@ -51,11 +51,24 @@ class Canvas:
             d=np.array(b,float)-a; L=d@d; t=np.clip(((x-a[0])*d[0]+(y-a[1])*d[1])/L,0,1); dx,dy=x-a[0]-t*d[0],y-a[1]-t*d[1]; r=ra+(rb-ra)*t; e=np.hypot(dx,dy)/r
             n=np.array([-d[1],d[0]])/L**.5; n=n if n@[.45,.9]>0 else -n; k=(e<=1)&(e<best); q=(dx*n[0]+dy*n[1])/r; u=np.where(k,q,u); best=np.where(k,e,best); m|=k
         return m,u
+    def crest(s, x, y, r, hue='teal'):
+        """A gold setting with two cut faces and a pinpoint of reflected light."""
+        def cut(d):
+            return [(x,y-d),(x+d,y),(x,y+d),(x-d,y)]
+        s.poly(cut(r+1), 'steel', 0)
+        s.poly(cut(r), 'gold', 5)
+        s.path([cut(r)[3],cut(r)[0],cut(r)[1]], 'gold', 9)
+        s.poly(cut(r-1), hue, 3)
+        s.poly([(x-r+1,y),(x,y-r+1),(x+r-1,y)], hue, 6)
+        s.dot(x,y-1,'ivory',11)
+
     def outline(s,lit=3.2,dark=.8,skip=()):
         """Selective outline: the rim turns into a dark step of its own ramp, less so where the light falls."""
         o=s.p>0; q=np.pad(o,1); up,dn,lf,rt=q[:-2,1:-1],q[2:,1:-1],q[1:-1,:-2],q[1:-1,2:]; rim=o&~(up&dn&lf&rt); bright=rim&dn&(~up|~lf)&~(~rt&up)
         sk=np.isin(_of[s.p],[FIRST[k] for k in skip]); f=np.where(bright,lit,dark)*_n[s.p]/12
         s.p=np.where(rim&~sk,_of[s.p]+np.minimum(_at[s.p],np.rint(f)),s.p).astype(np.uint8)
+        # Give all solid silhouettes the same lower edge as the shrine cels.
+        s.p[rim & ~bright & ~sk] = FIRST['steel']
     def over(s,o,x=0,y=0):
         q=np.zeros_like(s.p); h,w=o.shape; x0,y0=max(x,0),max(y,0); x1,y1=min(x+w,s.w),min(y+h,s.h); q[y0:y1,x0:x1]=o[y0-y:y1-y,x0-x:x1-x]; s.p=np.where(q>0,q,s.p); return s
 def bayer(shape):
@@ -72,7 +85,7 @@ def steps(f,stops,zone=2.6):
     if f.ndim<2 or not zone:
         for e,v in reversed(stops): o=np.where(f<=e,v,o)
         return o
-    g=np.minimum(np.hypot(*np.gradient(f)),.4)*zone; b=bayer(f.shape); ends=[e for e,_ in stops]
+    g=np.minimum(np.hypot(*np.gradient(f)),.4)*min(zone,.5); b=bayer(f.shape); ends=[e for e,_ in stops]
     for k in reversed(range(n-1)):
         thin=ends[k]-(ends[k-1] if k else 0); thin=min(thin,ends[k+1]-ends[k])
         o=np.where(f<=ends[k]+np.minimum(g,thin*1.1)*b,stops[k][1],o)
