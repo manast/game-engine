@@ -25,3 +25,32 @@ def color(om,ov,k=14,outline=True):
                 lit=p[y+2,x+1] and p[y+1,x+2] and not(p[y,x+1] and p[y+1,x]); i=int(i*(.55 if lit else .22))
             o[y,x,:3]=ramp(om[y,x],k)[i]; o[y,x,3]=255
     return o
+
+# The drawing tools above work in continuous light. These are the actual inks
+# on the VGA, in the same index order. Keep the low stop common to all hard
+# surfaces so the outline survives a palette change or a lightning flash.
+INKS = {
+    'ivory':  '090b23 212044 413660 69608a 9385a0 b5a5ad d7c7b9 eed6bc fce4c5 fff1cf fff7dc fffff4',
+    'teal':   '090b23 112343 123956 104d66 087380 05a094 1ec8a2 68ebbc a6ffda edfff6',
+    'gold':   '090b23 3b1631 6c2630 9b3924 c35d24 e98b2b ffb73c ffdb64 fff194 fffbdb',
+    'crimson':'090b23 290f32 4d1038 711139 971338 b51b39 d42639 ec4140 ff6447 ff9560 ffc77b ffeab4',
+    'violet': '090b23 1e1348 351967 502182 6529a0 8036be 9945ce b862df d47ce7 ea9eef ffc7f5 fff2fb',
+    'steel':  '090b23 191a3e 393968 565e90 8096ba adcbe1 d7f1f3 fffdf0',
+    'fire2':  '320e34 60113b 861238 a51432 c51d29 db3020 fa4816 ff6718 ff841d ff9f24 ffc535 ffdf58 fff283 fff9b0 ffffd9 ffffff',
+    'glass':  '090b23 173a72 107cbd 34d3ed affffa ffffff',
+    'smoke':  '0c0d26 201939 37294b 513960 755070 986982 c29396',
+    'blue':   '091550 162697 1257d3 108ded 32caff 74eeff c1fdff ffffff',
+    'green':  '092939 006251 00ac65 21db75 52fa88 9affa1 daffbc ffffff',
+    'pink':   '450944 8d106d d01785 ff228a ff5ca8 ff99c9 ffcce2 ffffff',
+    'stone':  '090b23 201d41 363358 534b6e 79708c 9a8996 bda798 d5bd9d ecd59d fff1bf',
+}
+
+
+def enamel(palette):
+    """Apply the shared material ramps after matching the source tones."""
+    result = palette.copy()
+    for name, line in INKS.items():
+        colors = np.frombuffer(bytes.fromhex(line), dtype=np.uint8).reshape(SIZES[name], 3)
+        start = FIRST[name]
+        result[start:start+len(colors)] = colors >> 2
+    return result

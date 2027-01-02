@@ -6,6 +6,7 @@
 #   engine      - Build the engine library
 #   dragon      - Build the Dragon Lake showcase demo
 #   skip        - Build the Skipstone shooter
+#   cavern      - Build the separate Skipstone cave camera study
 #   starter     - Build the minimal starter game
 #   filetest    - Build the file-loader demo
 #   tilescrl    - Build the file-backed tilemap demo
@@ -54,6 +55,16 @@ case "$TARGET" in
         echo "Building Skipstone..."
         wmake -f engine/makefile
         wmake -f games/skipstone/makefile
+        ;;
+    cavern)
+        echo "Building The Drowned Bell camera study..."
+        wmake -f engine/makefile
+        mkdir -p build/obj/games/skipstone
+        if [[ -z "${PYTHON:-}" && -x tools/venv/bin/python ]]; then
+            PYTHON=tools/venv/bin/python
+        fi
+        "${PYTHON:-python3}" games/skipstone/cavern/draw.py build/obj/games/skipstone/cavern.dat
+        wmake -f games/skipstone/makefile cavern
         ;;
     starter)
         echo "Building starter game..."
@@ -140,7 +151,7 @@ case "$TARGET" in
         ;;
     *)
         echo "Unknown target: $TARGET"
-        echo "Usage: ./build.sh [engine|dragon|starter|filetest|tilescrl|pageflip|demo1942|parallax|rpg|modtest|rad|pflip|modex|tests|bench|benchvram|clean|all]"
+        echo "Usage: ./build.sh [engine|dragon|skip|cavern|starter|filetest|tilescrl|pageflip|demo1942|parallax|rpg|modtest|rad|pflip|modex|tests|bench|benchvram|clean|all]"
         exit 1
         ;;
 esac

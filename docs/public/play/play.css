@@ -36,6 +36,11 @@ a { color: var(--gold); }
 .touched #buttons b { width: 76px; height: 76px; border: 2px solid #ffffff40; border-radius: 50%; background: #ffffff1c;
   display: grid; place-content: center; text-align: center; line-height: 1.1; }
 .touched #buttons b:last-child { margin-bottom: 44px; }
+.touched #buttons [data-key="c"] { position: absolute; left: 0; bottom: 88px; }
+@media (max-width: 359px) {
+  .touched #pad { left: 8px; width: 120px; height: 120px; }
+  .touched #buttons { right: 8px; }
+}
 .touched #buttons b.on { background: var(--gold); color: #1a1206; }
 .touched small { display: block; font-weight: 400; font-size: 11px; }
 @media (orientation: landscape) { .touched main { width: min(100vw, 133.333dvh); } }

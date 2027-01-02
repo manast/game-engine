@@ -12,7 +12,7 @@ for k,n in order: RM[k]=(i,n); i+=n
 RM['star']=(255,1); assert i<=256 and all(RM[k][0]==FIRST[k] for k in FIRST),i
 A.RAMPS=RM; W=512; H=124; A.rng=np.random.default_rng(21); dither=A.dither; ev=A.even
 TIMES=[ # sky from the top to the horizon, far stone, near stone, darkest water, floor
- (['#0b1838','#16405e','#3d8088','#a8b490','#f0b470','#ffd890','#fff4c8'],['#34566c','#5c7a80','#98a088','#e0c890','#fff0c0'],['#081024','#1c3044','#44545c','#8a8068','#dcb87c','#fff0b8'],['#06182a','#1e4450','#5c7468'],['#0a0c20','#2a2a40','#5e5458','#a88a6c','#f0cc90']),
+ (['#100e36','#223571','#297c99','#7ccec3','#fa986c','#ffd890','#fff4c8'],['#34417b','#596395','#a08998','#e0c890','#fff0c0'],['#0a0a24','#25204e','#544278','#aa6472','#f19963','#fff0b8'],['#06182a','#254372','#5c7468'],['#0a0c20','#2a2a40','#5e5458','#a88a6c','#f0cc90']),
  (['#140c34','#3a1c5c','#7c3468','#c85860','#f08c58','#ffc074','#ffe8b0'],['#4a3460','#744a6c','#b06c6c','#eca878','#ffe0b0'],['#0e0a24','#281c40','#543a54','#94605c','#e09c6c','#ffdca0'],['#100c2c','#3a2448','#78485c'],['#0c0a20','#2c2040','#604658','#ac7464','#f8b880']),
  (['#040a24','#08204a','#10446c','#2c7488','#6cacA4','#a8d8c0','#e8fff0'],['#183858','#2c5c78','#5c8c98','#a0ccc4','#e4fff0'],['#040a1c','#0c2038','#244458','#507c84','#94c0b4','#e0fce0'],['#04102a','#0c3450','#2c6470'],['#060a1e','#142440','#34485c','#6c8890','#c0dcd0']),
  (['#1c1c50','#38407c','#6c6ca4','#b490b0','#f0b0a8','#ffd4b4','#fff4e0'],['#4c5480','#7c7c9c','#b8a0a8','#f0ccb4','#fff0dc'],['#101230','#2c3054','#5c5870','#a08484','#e8bc9c','#fff0d0'],['#101c40','#344868','#7c7c8c'],['#0e0e28','#302e4c','#665a68','#b0908c','#f8d4b4'])]
@@ -27,23 +27,9 @@ def colors(time):
     for n in('ivory','teal','gold','crimson','violet','steel','fire2','glass','smoke','blue','green','pink','stone'): put(n,ramp(n,RM[n][1]))
     p[255]=(255,255,255); return (np.clip(p,0,255)/255*63+.5).astype(np.uint8)
 def base():
-    t=np.linspace(0,1,H)[:,None]; val=np.repeat(t**1.15*.93,W,1)
-    streak=A.fractal(H*2,W,20,4,5)[:H]; val=val+np.clip((streak-.52)*1.6,-.05,.3)*np.sin(np.pi*t)**1.5*.55
-    rng=np.random.default_rng(11); xs=np.arange(W)
-    for b0,sc,n,lo,hi in((112,.55,5,.60,1.0),(118,1.0,4,.40,1.04)):          # cumulus banks, far to near
-        for b in range(n):
-            cx=(b+.5+rng.uniform(-.25,.25))*W/n; ww=rng.uniform(38,62)*sc*1.15; hh=rng.uniform(46,72)*sc; z=np.full((H,W),-1.)
-            for k in range(170):
-                u=rng.uniform(-.92,.92); lim=(1-abs(u)**1.7); v=rng.uniform(0,1)**.8*lim; r=(rng.uniform(5,13)*(1.1-.5*v))*sc**.7
-                dx=(xs-(cx+u*ww)+W/2)%W-W/2; dy=np.arange(H)-(b0-v*hh); rr=(dx[None]**2+dy[:,None]**2)/r**2; z=np.maximum(z,np.where(rr<1,np.sqrt(np.clip(1-rr,0,1))*r+(1-abs(u))*7,-1))
-            n1=A.fractal(H,W,18,60,4); bl=lambda q:(q+np.roll(q,1,0)+np.roll(q,-1,0)+np.roll(q,1,1)+np.roll(q,-1,1))/5
-            z=np.where(z>0,z,0); zz=bl(bl(bl(z)))*.8+z*.2; z2=np.where(z>0,zz*.75+(n1-.5)*7*sc,-1); gx=(np.roll(z2,-1,1)-np.roll(z2,1,1))/2; gy=(np.roll(z2,-1,0)-np.roll(z2,1,0))/2; q=np.sqrt(gx*gx+gy*gy+1)
-            l=np.clip((gx*-.62+gy*.62+.62)/q,0,1); hgt=np.clip((b0-np.arange(H))[:,None]/hh,0,1); v=lo+.08+(hi-lo-.08)*l*(.5+.6*hgt)
-            fade=np.clip((b0+2-np.arange(H))[:,None]/12,0,1); m=(z2>1.2); val=np.where(m,v*fade+val*(1-fade),val)
-    img=dither(val,'sky',1.0)
-    f=A.fractal(8,W,2,14,6,ridged=True)[0]; top=(H-1-(4+f**1.5*34)).astype(int)                # distant sea cliffs
-    sh=np.clip(.55-(np.roll(f,-1)-np.roll(f,1))*7,0,1); Y=np.arange(H)[:,None]; tex=A.fractal(H,W,30,90,3)
-    col=dither(np.tile(sh,(H,1))*.62+.12+(tex-.5)*.35+.22*(Y>H-9)*((Y-H+9)/9),'far'); m=Y>=top[None]; img[m]=col[m]; return img
+    from skylines import sunrise
+    return sunrise()
+
 def stamp(img,parts,size,x,name,seed,waterfade=10,**k):
     """Draws a stone model into a chunk, standing in the lake at column x."""
     gain,lift=(.80,.16) if name=='far' else (.94,.03); of=np.random.default_rng(seed).uniform(0,9,3)
@@ -51,9 +37,12 @@ def stamp(img,parts,size,x,name,seed,waterfade=10,**k):
         a=fbm(p*3.1+of+8); b=fbm(p*np.array([1.3,7,1.3])+of+20); c=abs(fbm(p*1.9+of+31)-.5); v=v*(.72+.55*a)*(.86+.28*b); return np.where(c<.022,v*.45,v)
     om,ov=render(parts,size,bump=bump,rim=.55,**k); w,h=size; s=om!=None
     yy=np.arange(h)[:,None]; v=ov*gain+lift+np.clip((yy-(h-waterfade))/waterfade,0,1)*(.30 if name=='far' else .12)
-    c=np.zeros((h,w),np.uint8); pat=dither(np.pad(v,((0,(4-h%4)%4),(0,(4-w%4)%4))),name,.8)[:h,:w]; c[s]=pat[s]
+    c=np.zeros((h,w),np.uint8); pat=dither(np.pad(v,((0,(4-h%4)%4),(0,(4-w%4)%4))),name,.2)[:h,:w]; c[s]=pat[s]
     p=np.pad(s,1); edge=s&~(p[:-2,1:-1]&p[1:-1,:-2]&p[1:-1,2:])
-    if name=='near': c[edge&(v<.45)]=RM[name][0]+1
+    if name=='near':
+        c[s] = RM[name][0] + np.array([0,1,2,3,3,5,5,7,7,9,9,11,11,13,14,15])[c[s]-RM[name][0]]
+        c[edge&(v<.45)]=RM[name][0]
+        c[edge&(v>.65)]=RM[name][0]+14
     assert 0<=x and x+w<=128,(x,w); t=img[H-h:,x:x+w]; t[c>0]=c[c>0]
 S='stone'
 def arches(n): return [(cut(box((0,0,0),(n*.62,1.25,.3)),lambda p:np.maximum(np.where(p[...,1]>.35,np.hypot((p[...,0]+n*.62)%1.24-.62,p[...,1]-.35)-.43,abs((p[...,0]+n*.62)%1.24-.62)-.43),-9.)*.9),S),(box((0,1.28,0),(n*.62+.05,.07,.40)),S),(box((0,.86,0),(n*.62,.035,.36)),S)]
@@ -102,12 +91,17 @@ def ground():
     row=ys//sl; off=(row%2)*32; ex=(xs+off)%sl; ey=ys%sl; rnd=A.rng.random((8,9))[row,((xs+off)//sl)%8]
     v=.40+.22*(rnd-.5)+(r1-.5)*.34-np.clip(cr-.8,0,1)*1.6; v[(ex<3)|(ey<3)]=.06; v[((ex==3)|(ey==3)|(ex==4))&(ex>2)&(ey>2)]+=.24
     rows=[]
-    for r in range(24):
-        if r<5:
-            s=.40; w=int(round(n*s/4))*4; u=(np.arange(w)/w*n).astype(int); m=(u//16)%4; key=np.where((r==2)&(m<2)|(r==3)&(m!=3)|(r==1)&(m==2),.80,.34)
-            l=[1.,None,None,None,.10][r]; q=(key if l is None else np.full(w,l))+(r1[(r*9)%n][u]-.5)*.3
-        else:
-            t=(r-5)/22; s=.40+.60*t; w=int(round(n*s/4))*4; u=(np.arange(w)/w*n).astype(int); d=330/s; q=np.mean([v[int(d+k*3)%n] for k in(0,.3,.6)],0)[u]*(.60+.48*t)
+    # Six gilt diamonds per row on the parapet.
+    u = np.arange(6*34)%34
+    for y in range(5):
+        row = np.full(len(u), RM['ground'][0] + (15, 5, 2, 4, 0)[y], np.uint8)
+        row[abs(u-17) <= (1,3,5,3,1)[y]] = FIRST['gold']+(8,7,5,4,2)[y]
+        if y == 2:
+            row[abs(u-17) <= 1] = FIRST['teal']+6
+        rows.append(row)
+    for r in range(5,24):
+        t=(r-5)/22; s=.40+.60*t; w=int(round(n*s/4))*4; u=(np.arange(w)/w*n).astype(int); d=330/s
+        q=np.mean([v[int(d+k*3)%n] for k in(0,.3,.6)],0)[u]*(.60+.48*t)
         rows.append(dither(np.tile(q,(4,1)),'ground',.9)[r%4])
     return rows
 def water_tables(palette=palette):

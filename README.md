@@ -75,7 +75,8 @@ Each command writes a program to `build/bin`.
 | Build | Program | What it shows |
 |-------|---------|---------------|
 | `./build.sh dragon` | `dragon.exe` | [Dragon Lake](demos/dragon_lake/src/main.c): compiled sprites, ring scroll and per-line scroll together |
-| `./build.sh skip` | `skip.exe` | [Skipstone](games/skipstone/README.md): a side-scrolling shooter with one stage and two bosses |
+| `./build.sh skip` | `skip.exe` | [Skipstone](games/skipstone/README.md): a side-scrolling shooter with eight stages and sixteen bosses |
+| `./build.sh cavern` | `cavern.exe` | [The Drowned Bell](games/skipstone/README.md#the-drowned-bell), a separate test of vertical movement through a horizontal cave. Requires Python, NumPy and Pillow. |
 | `./build.sh starter` | `starter.exe` | [Smallest game](demos/starter_game/src/main.c): a square you move with the arrow keys. Copy this one to start your own |
 | `./build.sh demo1942` | `demo1942.exe` | [Vertical shooter](demos/modex_demo/src/demo_1942.c) with waves, bullets, collisions and sound effects |
 | `./build.sh rpg` | `rpgdepth.exe` | [Top-down RPG](demos/modex_demo/src/topdown_depth.c) with rooms, characters and depth ordering |
@@ -164,9 +165,12 @@ The [documentation index](docs/README.md) lists every subsystem. The headers in
 ./build.sh             # library, main demos and host tests
 ```
 
-In a fresh clone, 23 of the 24 host tests pass. `test_a2m_loader` fails because
-it needs a song that is not in the repository, so `./build.sh` ends with an
-error after it has built everything.
+The [tile size benchmark](demos/benchmark/TILE_SIZE.md) compares horizontal
+and vertical Mode X scrolling. Run `build/bin/tilesize.exe` under DOS.
+
+In a fresh clone, 24 of the 25 host tests pass. `test_a2m_loader` fails because
+it needs the local fixture `build/bin/ASSETS/FM63B_RV.A2M`. Without it,
+`./build.sh` reports a test failure after building the binaries.
 
 ## Repository Layout
 

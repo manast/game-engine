@@ -1,13 +1,57 @@
 """Explosions and power-ups."""
 from pixels import *
-ICONS=dict(SKIP='blue',FAN='fire2',LANCE='green',HOMING='pink',SHIELD='glass',POD='gold')
-_G=dict(SKIP=["#...#","#...#",".#.#.","..#.."],FAN=["..##",".#..","####",".#..","..##"],LANCE=["...#..","....#.","######","....#.","...#.."],HOMING=["..#..",".###.",".###.","#####","#.#.#"],
- SHIELD=["#####","#####","#####",".###.","..#.."],POD=[".###.","##.##","#...#","##.##",".###."])
+ICONS=dict(SKIP='blue',FAN='fire2',LANCE='green',HOMING='pink',SHIELD='glass',POD='gold',SPEED='teal')
+# The same signets are used in flight and in the instrument panel.
+# Seven columns give the shield a cutout and the fan three distinct rays.
+_G = {
+    'SKIP':   ['......#', '#.....#', '.#...#.', '..#.#..', '...#...'],
+    'FAN':    ['....##.', '..##...', '.......', '#######', '.......', '..##...', '....##.'],
+    'LANCE':  ['....#..', '.....#.', '#######', '.....#.', '....#..'],
+    'HOMING': ['...#...', '..###..', '.#####.', '..###..', '..#.#..', '.#...#.'],
+    'SHIELD': ['.#####.', '.##..#.', '.##..#.', '.##..#.', '..###..', '...#...'],
+    'POD':    ['..###..', '.##.##.', '##...##', '#..#..#', '##...##', '.##.##.', '..###..'],
+    'SPEED':  ['##.##..', '.##.##.', '..##.##', '.##.##.', '##.##..'],
+}
+
+
+def speed_meter(level, number):
+    """Two swept fins and the speed digit share one compiled HUD sprite."""
+    hue = 'teal' if level <= 3 else 'gold' if level == 4 else 'fire2'
+    fins = stamp([
+        '.........',
+        'xxx.xxx..',
+        'xhhxhhx..',
+        '.xmmxmmx.',
+        '..xllxllx',
+        '.xmmxmmx.',
+        'xhhxhhx..',
+        'xxx.xxx..',
+        '.........',
+    ], dict(x=('steel',0), h=(hue,9), m=(hue,8), l=('ivory',11)))
+    return np.hstack((fins, number))
+
+
 def gem(name):
-    """A glass ball in the color of its gift, with a white sign."""
-    c=Canvas(14,14); r=ICONS[name]; n=SIZES[r]; c.put(c.ellm(7,7,7,7),r,0); k=lambda v:max(1,round(v*(n-1)))
-    ball(c,7,7,6,6,r,[(.2,n-1),(.34,k(.72)),(.6,k(.52)),(.84,k(.34)),(1,k(.2))]); m=c.ellm(7,7,6,6)&~c.ellm(5.6,5.4,6.2,6.2); c.put(m,r,k(.6))
-    g=np.array([[ch=='#' for ch in row] for row in _G[name]]); y,x=(14-g.shape[0]+1)//2,(14-g.shape[1])//2; s=np.zeros((14,14),bool); s[y:y+g.shape[0],x:x+g.shape[1]]=g; c.put(np.roll(np.roll(s,1,0),1,1),r,0); c.put(s,'ivory',11); return c.p
+    from shrine import Cel, I, G, INK
+    c = Cel(14, 14)
+    base, steps = FIRST[ICONS[name]], SIZES[ICONS[name]]
+    lo, mid, hi = (base + int(f*(steps-1)) for f in (.22,.48,.74))
+    c.poly([(4,1),(9,1),(12,4),(12,9),(9,12),(4,12),(1,9),(1,4)], lo)
+    c.line([(1,8),(1,4),(4,1),(9,1),(12,4),(12,9),(9,12),(4,12),(1,9)], G+5)
+    c.line([(1,6),(1,4),(4,1),(9,1)], G+9)
+    c.line([(2,7),(2,4),(4,2),(9,2),(11,4)], hi)
+    c.line([(2,9),(4,11),(9,11),(11,9),(11,5)], mid)
+    c.line((5,12,8,12), G+7)
+    c.line((3,4,5,3), I+11)
+    rows = _G[name]
+    for v, color in [(1,INK),(0,I+11)]:
+        for y, row in enumerate(rows):
+            for x, dot in enumerate(row):
+                if dot == '#':
+                    c.dot((3+x, (14-len(rows))//2+y+v), color)
+    return c.finish()
+
+
 def puff(i):
     """Smoke behind a missile: thick at first, then darker and smaller."""
     n=(8,7,5)[i]; c=Canvas(n,n); r=n/2; m=c.ellm(r,r,r,r); q=np.hypot(c.X+.5-r*.7,c.Y+.5-r*.6)/n

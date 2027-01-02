@@ -27,6 +27,10 @@ static void upload_planes(retro_ring_t *ring, uint16_t at, uint16_t plane,
     const uint8_t __far * __far *rows = ring->source.rows;
 
     while (source >= ring->source.columns) source -= ring->source.columns;
+    if (ring->upload) {
+        ring->upload(source, ring->origin + ring->master_base + at, plane, planes);
+        return;
+    }
     if (ring->map) {
         pitch = ring->chunk_columns;
         rows += ring->map[source / pitch] * (uint16_t)ring->backed_rows;
@@ -77,6 +81,68 @@ void retro_ring_init_chunks(retro_ring_t *ring,
     ring->map = chunks->map;
     ring->chunk_columns = chunks->columns;
     start(ring, backed_rows, rows, list_memory, capacity);
+}
+
+void retro_ring_init_stream(retro_ring_t *ring, uint16_t columns,
+                            retro_ring_upload_t upload,
+                            uint8_t backed_rows, uint8_t rows,
+                            void __far *list_memory, uint16_t capacity)
+{
+    memset(ring, 0, sizeof(*ring));
+    ring->source.columns = columns;
+    ring->upload = upload;
+    start(ring, backed_rows, rows, list_memory, capacity);
+}
+
+void modex_ring_copy_span(uint16_t to, uint16_t from, uint16_t size);
+#ifdef __WATCOMC__
+#pragma aux modex_ring_copy_span parm caller [] modify [ax cx si di es]
+#endif
+
+/* Retire the scroller without disturbing scanout. Copy the full stride
+ * so the CRTC can keep the same fine pan and four-pixel left margin.
+ * Write Mode 1 copies all four planes. REP MOVSB wraps at 64 KiB. */
+static void hold_at(uint16_t to, uint16_t from, uint16_t size)
+{
+    modex_ring_latch_mode(1);
+    modex_ring_copy_span(to, from, size);
+    modex_ring_latch_mode(0);
+    modex_ring_start(to + 1);
+    while (!(inp(0x3DA) & 8)) {}
+}
+
+void retro_ring_hold(const retro_ring_t *ring)
+{
+    uint8_t visible = ring->hidden ^ 1;
+    uint16_t from = ring->page_base[visible] + ring->page_origin[visible];
+    uint16_t size = ring->rows * RETRO_RING_STRIDE;
+
+    if (!from) return;
+    /* When the displayed page overlaps slot zero, show an intermediate
+     * copy first. A wrapped source leaves slot one free, a source starting
+     * inside slot zero leaves slot two free. Three slots always fit. */
+    if (from < size || from > 65536UL - size) {
+        uint16_t temporary = from < size ? 2 * size : size;
+        hold_at(temporary, from, size);
+        from = temporary;
+    }
+    hold_at(0, from, size);
+}
+
+void retro_ring_prime_pages(retro_ring_t *ring)
+{
+    uint16_t bands = ring->backed_rows / RETRO_RING_CELL_ROWS;
+    uint8_t page;
+
+    if (!bands) return;
+    modex_ring_latch_mode(1);
+    for (page = 0; page < 2; page++) {
+        modex_ring_copy_cells(ring->dirty[page], bands,
+                              ring->page_base[page], ring->master_base,
+                              RETRO_RING_STRIDE);
+        memset(ring->dirty[page], 0, bands * sizeof(uint32_t));
+    }
+    modex_ring_latch_mode(0);
 }
 
 static uint32_t shift_cells(uint32_t cells, int16_t left)
@@ -136,21 +202,31 @@ void retro_ring_cover(retro_ring_t *ring, const uint16_t __far *shape,
     ring->cover_count++;
 }
 
+int retro_ring_mark_shape(retro_ring_t *ring, const uint16_t __far *shape,
+                          int16_t x, int16_t y, uint16_t width)
+{
+    uint16_t at;
+    if (x < 0 || x + width > 320 || y < 0 ||
+        (y >> 2) + shape[0] > RETRO_RING_MAX_BANDS) return 0;
+    at = x + ring->left;
+    modex_ring_mark(ring->dirty[ring->hidden] + (y >> 2),
+                    shape_masks(shape, at, y), shape[0], at >> 4);
+    return 1;
+}
+
 int retro_ring_add_shaped(retro_ring_t *ring,
                           const retro_compiled_sprite_t __far *sprite,
                           const uint16_t __far *shape, int16_t x, int16_t y)
 {
-    uint16_t marks = ring->dirty_offset;
     uint16_t at = x + ring->left;
     int visible;
 
     if (x < 0 || y < ring->clip_top ||
-        y + sprite->height > ring->clip_bottom) {
+        y + sprite->height > ring->clip_bottom ||
+        (y >> 2) + shape[0] > RETRO_RING_MAX_BANDS) {
         return retro_ring_add(ring, sprite, x, y);
     }
-    ring->dirty_offset = (uint16_t)(unsigned long)ring->no_marks;
-    visible = retro_ring_add(ring, sprite, x, y);
-    ring->dirty_offset = marks;
+    visible = retro_ring_add_part(ring, sprite, x, y);
     if (visible) {
         modex_ring_mark(ring->dirty[ring->hidden] + (y >> 2),
                         shape_masks(shape, at, y), shape[0], at >> 4);
@@ -234,13 +310,81 @@ void retro_ring_scroll(retro_ring_t *ring, uint32_t scroll_x)
     }
     modex_ring_latch_mode(0);
     find_stale(ring, page, behind);
-    memset(ring->dirty[page], 0, sizeof(ring->dirty[page]));
+    /* Only the bands of this page can carry marks. The ring may have
+     * been built for a taller playfield than the one scrolling now. */
+    memset(ring->dirty[page], 0, ((ring->rows + RETRO_RING_CELL_ROWS - 1U) /
+                                 RETRO_RING_CELL_ROWS) * sizeof(uint32_t));
     if (ring->rows > ring->backed_rows && ring->backed_rows) {
         /* The first line below may start two bytes early, which are the last
          * two of the row above. They are hidden now but not after a scroll. */
         ring->dirty[page][ring->backed_rows / RETRO_RING_CELL_ROWS - 1] =
             1UL << (RETRO_RING_STRIDE / 4 - 1);
     }
+}
+
+/* The master and both pages drift by one stride through the VGA aperture.
+ * Leave two guard rows after each page. The old hidden page is up to two
+ * scanlines behind the camera when its dirty cells are restored. */
+void retro_ring_init_vertical(retro_ring_t *ring, uint16_t top,
+                              retro_ring_row_t upload, uint8_t backed_rows,
+                              uint8_t rows, void __far *memory, uint16_t capacity)
+{
+    uint16_t y;
+    memset(ring, 0, sizeof(*ring));
+    retro_draw_list_init(&ring->list, memory, capacity);
+    ring->rows = ring->clip_bottom = rows;
+    ring->backed_rows = backed_rows;
+    ring->page_base[1] = (rows + 2U) * RETRO_RING_STRIDE;
+    ring->master_base = 2 * ring->page_base[1];
+    ring->hidden = 1;
+    ring->page = ring->page_base[1];
+    ring->left = ring->lead = 4;
+    ring->column = top;
+    for (y = 0; y < backed_rows; y++)
+        upload(top + y, ring->master_base + y * RETRO_RING_STRIDE);
+    mark_all(ring, 0);
+    mark_all(ring, 1);
+}
+
+void modex_ring_copy_row(uint16_t dest, uint16_t src);
+#ifdef __WATCOMC__
+#pragma aux modex_ring_copy_row parm caller [] modify [ax si di es]
+#endif
+
+void retro_ring_scroll_y(retro_ring_t *ring, uint16_t top, retro_ring_row_t upload)
+{
+    uint8_t page = ring->hidden;
+    uint16_t old = ring->page_origin[page];
+    uint16_t master = ring->master_base;
+    uint16_t base = ring->page_base[page];
+    int16_t step = (int16_t)(top - (uint16_t)ring->column);
+    int16_t moved;
+
+    if (step) {
+        uint16_t end = step > 0 ? ring->backed_rows - 1 : 0;
+        ring->origin += step * RETRO_RING_STRIDE;
+        ring->column = top;
+        upload(top + end, master + ring->origin + end * RETRO_RING_STRIDE);
+    }
+    ring->page_origin[page] = ring->origin;
+    ring->page = ring->origin + base;
+    ring->dirty_offset = (uint16_t)(unsigned long)ring->dirty[page];
+    ring->cover_count = 0;
+    modex_ring_latch_mode(1);
+    modex_ring_copy_cells(ring->dirty[page], ring->backed_rows / RETRO_RING_CELL_ROWS,
+                          base + old, master + old, RETRO_RING_STRIDE);
+    moved = (int16_t)(ring->origin - old);
+    if (moved) {
+        uint16_t at = ring->origin;
+        if (moved > 0) at += (ring->backed_rows - 1U) * RETRO_RING_STRIDE;
+        modex_ring_copy_row(at + base, at + master);
+        if (moved != RETRO_RING_STRIDE && moved != -RETRO_RING_STRIDE) {
+            at += moved > 0 ? -RETRO_RING_STRIDE : RETRO_RING_STRIDE;
+            modex_ring_copy_row(at + base, at + master);
+        }
+    }
+    modex_ring_latch_mode(0);
+    memset(ring->dirty[page], 0, sizeof(ring->dirty[page]));
 }
 
 void retro_ring_draw(retro_ring_t *ring)

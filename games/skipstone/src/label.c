@@ -3,6 +3,7 @@
  * figures and the shutter of the diskette. */
 
 #include <conio.h>
+#include <retro/keyboard.h>
 #include <retro/modex.h>
 #include "skip.h"
 
@@ -49,10 +50,8 @@ static void light_frame(uint8_t light, int8_t band)
     while (!(inp(0x3DA) & 8)) {}
     retro_modex_palette_set_range(0, 128, g_shown);
     retro_modex_palette_set_range(128, 128, g_shown + 384);
-    if (kbhit()) {
-        getch();
-        g_skip = 1;
-    }
+    retro_keyboard_update();
+    if (retro_keyboard_any_key()) g_skip = 1;
 }
 
 static void gleam(void)

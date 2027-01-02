@@ -31,6 +31,7 @@ def skull(i):
     for x in range(6,18,3): c.line(x,y+2,x,y+5,'ivory',3)
     for x,r in((7.4,3.),(15.4,3.3)): c.put(c.ellm(x,y-3,r,3.2),'steel',0); c.put(c.ellm(x,y-2.6,r*.5,1.5),'fire2',14)
     c.poly([(9.6,y+.6),(11.4,y-2),(12.8,y+.8)],'steel',0); c.path([(13,y-13),(15,y-10),(13.6,y-8)],'ivory',3); c.path([(17,y-12),(19,y-8)],'fire2',12); c.path([(3,y-6),(10,y-7)],'ivory',11); c.path([(12,y-7),(19,y-6)],'ivory',9)
+    c.crest(12,6,2,'crimson')
     c.outline(lit=6,dark=1.4,skip=('fire2',)); return c.p
 def worm_head(i):
     """The lava worm. 0 to 2 with the jaws shut, 3 to 5 open; each to the left, up and down to the left."""
@@ -128,7 +129,7 @@ def ladle(i):
     c.put(c.ellm(71,63,12,11.4),'steel',0); c.put(c.ellm(71,63,11,10.4),'gold',st(np.hypot(X-66,Y-58)/20,BRASS)); c.put(c.ellm(71,63,8.4,7.8),'steel',0); d=c.ellm(71,63,7.6,7); c.shade(d,'fire2',14.6-np.hypot(X-71,Y-65)*.75)
     for x in(66,71,76): c.put(d&(np.abs(X-x)<.9),'steel',0)
     # the wheel that tilts it
-    a=i*.35; h=np.hypot(X-106,Y-70); r=(h<11)&(h>8); c.put(c.ellm(106,70,11.8,11.8)&~c.ellm(106,70,7.2,7.2),'steel',0); c.put(r,'crimson',st(np.hypot(X-101,Y-65)/16,[(.25,10),(.5,8),(.75,6),(1,3)]))
+    a=i*np.pi/6; h=np.hypot(X-106,Y-70); r=(h<11)&(h>8); c.put(c.ellm(106,70,11.8,11.8)&~c.ellm(106,70,7.2,7.2),'steel',0); c.put(r,'crimson',st(np.hypot(X-101,Y-65)/16,[(.25,10),(.5,8),(.75,6),(1,3)]))
     for k in range(4): b=a+k*np.pi/2; limb(c,[(106,70),(106+np.cos(b)*9,70+np.sin(b)*9)],[1.6,1.3],'crimson',[(.4,9),(1,5)])
     limb(c,[(92,68),(105,70)],[2.2,2.6],'steel',IRON); ball(c,106,70,3.4,3.4,'gold',BRASS)
     # the face at the lip: brow, eye, jaws like a spout
@@ -140,6 +141,43 @@ def ladle(i):
     c.put(c.ellm(26,42,6.6,5.6),'steel',0); ball(c,26,42,5.2,4.4,'fire2',[(.3,15),(.55,13),(.8,10),(1,7)]); c.put(c.ellm(23.6,42,1.1,3),'steel',0); m=c.poly([(17,40),(20,34),(33,34),(37,39),(28,38)],'gold',7); c.path([(17,39),(20,34),(33,34)],'gold',9)
     if i==2: melt=c.limb([(8,60),(5,72),(5,82),(4,93)],[4,3.4,3,4])[0]&(Y>58); c.shade(melt,'fire2',15.4-np.abs(X-5.5)*1.3)
     elif i: melt=c.limb([(9,66),(8,74)],[1.6,.8])[0]; c.put(melt,'fire2',13)
+    c.crest(65,14,4,'crimson')
+    for x in (49,62,75,88):
+        c.crest(x,45,3)
+    c.path([(45,73),(54,75),(84,75),(90,72)],'teal',6)
+    solid = c.p != 0
+    # Riveted cheek, lapped jaw, narrow nostril and a polished eye socket.
+    c.path([(4,48),(11,43),(16,44),(19,49),(28,52),(34,48)],'steel',2)
+    c.path([(9,45),(14,45),(18,50),(23,52)],'steel',7)
+    c.line(7,48,11,46,'steel',0)
+    c.line(9,48,12,47,'steel',5)
+    c.path([(28,46),(32,44),(34,41),(38,42)],'gold',6)
+    c.line(22,40,24,39,'ivory',11)
+    for x,y in ((16,40),(11,50),(23,49),(32,50),(37,44),(37,47)):
+        c.dot(x,y,'steel',0)
+        c.dot(x-1,y-1,'steel',6)
+    # Reflected tongues of flame lift over the lip and the gate bars.
+    for x,y in ((42,39),(51,38),(58,39),(68,36),(79,39),(88,38),(95,40)):
+        c.path([(x-3,y),(x,y+1),(x+3,y-1),(x+5,y-1)],'fire2',10)
+        c.line(x+3,y,x+5,y,'fire2',15)
+    c.line(42,43,50,44,'fire2',8)
+    c.line(69,43,80,42,'fire2',9)
+    for x in (65,70,75):
+        c.line(x,60,x,66,'crimson',3)
+        c.line(x+1,60,x+1,63,'fire2',8)
+    for x,y in ((60,60),(64,56),(70,54),(76,55),(80,59),(80,66),(62,68)):
+        c.dot(x,y,'gold',2)
+        c.dot(x-1,y-1,'ivory',10)
+    # Short runs of vents between the iron straps and two toothed clamps.
+    for x,y in ((44,55),(49,57),(89,54)):
+        for v in (0,3,6):
+            c.line(x,y+v,x+2,y+v,'steel',2)
+            c.line(x,y+v+1,x+1,y+v+1,'steel',6 if x<70 else 4)
+    for x in (45,82):
+        for u in range(x,x+6,3):
+            c.line(u,15,u+1,19,'steel',0)
+            c.line(u+1,15,u+2,18,'gold',6)
+    c.p[~solid] = 0
     c.outline(lit=5,dark=.8,skip=('fire2','ivory')); return c.p
 def founder(i):
     """The bell founder: a giant with a bell for a head, up to its waist in the melt. 0 holds the hammer, 1 lifts it, 2 has struck. Only the arm and the face change."""
@@ -181,5 +219,62 @@ def founder(i):
     c.put(c.ellm(62,54,15,14),'steel',0); m=c.ellm(62,54,14,13); c.put(m,'steel',st(np.hypot(X-55,Y-45)/25,IRON)); h=m&(np.abs(np.hypot(X-62,(Y-54)*1.07)-11.6)<1.5); c.put(h,'gold',st(np.hypot(X-52,Y-44)/29,BRASS))
     for a in np.arange(0,6.28,.785): c.dot(62+np.cos(a)*11.6,54+np.sin(a)*10.8,'steel',0)
     c.put(c.ellm(60,54,4.6,4.4),'steel',1); c.put(c.ellm(60,54,3.2,3),'fire2',13)
+    c.crest(76,12,5,'crimson')
+    for x in (68,90):
+        c.crest(x,42,3)
+    c.crest(80,83,5)
+    solid = c.p != 0
+    # Temper lines run across the forged faces as the hammer turns.
+    for sign in (-1,1):
+        c.line(*R(-6,sign*6),*R(6,sign*6),'steel',1)
+        c.line(*R(6,sign*5),*R(6,sign),'steel',6)
+        for u in (-4,0,4):
+            x,y = R(u,sign*8)
+            c.dot(x,y,'gold',2)
+            c.dot(x-1,y-1,'gold',9)
+    c.path([R(3,-2),R(4,0),R(2,3)],'gold',6)
+    c.dot(*R(1,-1),'ivory',11)
+    # Fingers curl around the haft, leaving a lit edge above each joint.
+    for v in (-3,0,3):
+        c.line(H[0]-4,H[1]+v-1,H[0]-2,H[1]+v,'violet',8)
+        c.line(H[0],H[1]+v+1,H[0]+2,H[1]+v,'violet',3)
+    c.path([(107,53),(113,61),(116,64)],'violet',4)
+    c.path([(108,57),(110,65),(114,66)],'violet',3)
+    # Fluting on the bell, lighter along the hot seam and oxidised at
+    # the rim. Do not mask the eyes as the hammer goes up.
+    bronze = (c.p >= FIRST['gold']) & (c.p < FIRST['gold'] + 10)
+    for x in (63,67,86,91,95):
+        v = (x-77)//6
+        c.path([(x-v,8),(x,12),(x+v,15)],'gold',3,bronze)
+        c.line(x-v-1,8,x-1,12,'gold',9,bronze)
+    for x in range(60,99,4):
+        y = 43 - abs(x-79)//9
+        c.line(x,y,x+1,y,'gold',2)
+        c.dot(x,y-1,'gold',8)
+    c.path([(70,26),(72,28),(70,31),(74,30)],'gold',3)
+    c.line(72,28,73,30,'gold',9)
+    c.path([(85,9),(89,14),(86,17),(90,21)],'gold',2)
+    c.line(88,15,86,17,'fire2',11)
+    for x in (68,73,78,83):
+        c.line(x,49,x+1,55,'fire2',8)
+        c.line(x+2,49,x+2,53,'fire2',13)
+    # Chased steel shoulder and scalloped leather apron. Each seam is
+    # interrupted by a single pale stitch on its light-facing side.
+    for x,y in ((55,46),(50,52),(53,60),(61,64),(70,60),(72,53),(68,46)):
+        c.dot(x,y,'steel',1)
+        c.dot(x-1,y-1,'steel',7)
+    c.path([(52,53),(54,49),(58,47),(64,47)],'steel',6)
+    c.path([(54,57),(58,60),(65,60),(69,55)],'steel',2)
+    c.line(57,53,60,51,'ivory',11)
+    c.path([(67,65),(69,75),(77,79),(94,76),(97,64)],'crimson',2)
+    c.path([(68,65),(70,74),(77,78),(93,75),(96,64)],'crimson',8)
+    for x in (65,69,73,87,91,95,99):
+        c.line(x,83,x+1,84,'gold',1)
+        c.dot(x,82,'gold',9)
+    for x in (68,78,88,98):
+        c.path([(x-5,88),(x-3,93),(x,94),(x+4,90)],'crimson',3)
+        c.line(x-4,88,x-2,92,'crimson',8)
+        c.dot(x,91,'gold',6)
+    c.p[~solid] = 0
     c.outline(lit=5,dark=.8,skip=('fire2',)); k=(X>58)&(X<106)&(Y>100+1.3*np.sin(X*.5)); c.put(k,'fire2',np.where(Y<101.6,14,11)); return c.p
 LADLE=(ladle,48); FOUNDER=(founder,54)      # as GALLEON in storm.py

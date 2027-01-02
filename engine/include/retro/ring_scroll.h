@@ -1,12 +1,12 @@
 /**
  * @file ring_scroll.h
- * @brief Endless horizontal hardware scroll with a clean background copy
+ * @brief Horizontal and vertical hardware scroll with a clean background copy
  *
  * Scrolling right by one byte column moves the display start by one byte. The
  * two pages and a third, hidden copy of the background all drift together
  * through the 64 KB of VRAM and wrap at its end, so nothing is ever moved
- * back and no mirrored buffer is needed. One column per four pixels is
- * streamed from RAM.
+ * back and no mirrored buffer is needed. Each four pixels stream one column
+ * from RAM or through a game-supplied upload callback.
  *
  * The hidden copy ("master") never has sprites on it. Restoring the
  * background is a latch copy from the master, four pixels per byte, and
@@ -33,7 +33,15 @@
 
 /** Row length: 80 visible bytes, one for panning, one left, two right. */
 #define RETRO_RING_STRIDE    84
+/* For a taller playfield, build ring_scroll.c, ring_scroll.asm and all
+ * callers with the SAME override. This changes the size of retro_ring_t.
+ * 252 is the largest multiple of four that fits the row counters. */
+#ifndef RETRO_RING_MAX_ROWS
 #define RETRO_RING_MAX_ROWS  200
+#endif
+#if RETRO_RING_MAX_ROWS < 4 || RETRO_RING_MAX_ROWS > 252 || RETRO_RING_MAX_ROWS % 4
+#error Invalid ring height
+#endif
 #define RETRO_RING_CELL_ROWS 4
 #define RETRO_RING_ALL_CELLS 0x1FFFFFUL
 #define RETRO_RING_MAX_BANDS (RETRO_RING_MAX_ROWS / RETRO_RING_CELL_ROWS)
@@ -54,6 +62,10 @@ typedef struct {
     uint16_t columns;                   /**< Width in bytes per plane, which
                                              is also the plane pitch */
 } retro_ring_source_t;
+
+/* Fill consecutive quarters of one four-pixel master column. */
+typedef void (*retro_ring_upload_t)(uint16_t source, uint16_t dest,
+                                    uint16_t first, uint16_t count);
 
 /* ring_scroll.asm knows this layout. */
 typedef struct {
@@ -89,7 +101,7 @@ typedef struct {
         const uint16_t __far *shape;
         int16_t x, y;
     } cover[RETRO_RING_MAX_COVERS];
-    uint32_t no_marks[RETRO_RING_MAX_BANDS];    /**< Never read */
+    retro_ring_upload_t upload;   /**< Custom source, otherwise null */
 } retro_ring_t;
 
 /**
@@ -119,6 +131,48 @@ void retro_ring_init_chunks(retro_ring_t *ring,
                             const retro_ring_chunks_t *chunks,
                             uint8_t backed_rows, uint8_t rows,
                             void __far *list_memory, uint16_t capacity);
+
+/** Stream from a game-owned source. The uploader receives a source column
+ * modulo columns and the master VRAM address. Initialization requests all
+ * four phases. A smooth scroll normally requests one phase per frame, and
+ * a jump may request several. Each phase must supply a disjoint quarter of
+ * the column. Return in Write Mode 0 with all planes enabled. */
+void retro_ring_init_stream(retro_ring_t *ring, uint16_t columns,
+                            retro_ring_upload_t upload,
+                            uint8_t backed_rows, uint8_t rows,
+                            void __far *list_memory, uint16_t capacity);
+
+/** Vertical variant. Supply a complete planar row (including the four
+ * pixels at the left margin) at a dword-aligned VRAM address. The row can
+ * cross the 64K boundary. Leave all planes enabled in Write Mode 0.
+ * Move at most one row per flip, in either direction. Bottom lines below
+ * backed_rows are caller-drawn on every frame, with lead = 4. */
+typedef void (*retro_ring_row_t)(uint16_t y, uint16_t dest);
+void retro_ring_init_vertical(retro_ring_t *ring, uint16_t top,
+                              retro_ring_row_t upload, uint8_t backed_rows,
+                              uint8_t rows, void __far *memory, uint16_t capacity);
+void retro_ring_scroll_y(retro_ring_t *ring, uint16_t top, retro_ring_row_t upload);
+
+/** Each map word is a byte offset into one bank of 8x8 tiles.
+ * Pass tiles + 8*(y&7) for the desired scanline. Each tile row consists
+ * of four pairs of bytes in VGA plane order. A row is 42 tiles wide. */
+void modex_ring_upload_tiles8(const uint16_t __far *map,
+                              const uint8_t __far *line, uint16_t dest);
+#ifdef __WATCOMC__
+#pragma aux modex_ring_upload_tiles8 parm caller [] modify [ax bx cx dx si di es]
+#endif
+
+/** Retire a displayed ring before replacing it. Holds the last completed
+ * frame at offset zero (CRTC start 1), including sprites and Pel Pan.
+ * May overwrite all other VRAM. Initialize a new ring of the same height
+ * and draw its hidden page normally. Skip prime_pages so page zero remains
+ * visible until the first flip. Both orientations start with dirty pages. */
+void retro_ring_hold(const retro_ring_t *ring);
+
+/** Optional during loading, immediately after init and before scrolling.
+ * Copies the master into BOTH pages while the display is blank. Leaves the
+ * rows supplied by the line scroller dirty for their first draw. */
+void retro_ring_prime_pages(retro_ring_t *ring);
 
 /**
  * Move to scroll_x pixels and make the hidden page clean there. Positions may
@@ -152,6 +206,20 @@ int retro_ring_add_shaped(retro_ring_t *ring,
                           const uint16_t __far *shape, int16_t x, int16_t y);
 
 /**
+ * Mark a multipart sprite once at the top left of its combined shape.
+ * The mask must include every part in every pose. Return zero if the
+ * shape crosses a page edge. In that case use ordinary retro_ring_add()
+ * calls so each clipped part still marks its own rectangle.
+ */
+int retro_ring_mark_shape(retro_ring_t *ring, const uint16_t __far *shape,
+                          int16_t x, int16_t y, uint16_t width);
+
+/** Queue a part whose dirty cells were already marked by the parent. */
+int retro_ring_add_part(retro_ring_t *ring,
+                        const retro_compiled_sprite_t __far *sprite,
+                        int16_t x, int16_t y);
+
+/**
  * Promise, before retro_ring_scroll(), to draw a sprite at this place in the
  * coming frame. The scroll then does not clean the cells that it hides. The
  * sprite must be completely visible.
@@ -177,6 +245,11 @@ void retro_ring_flip(retro_ring_t *ring);
 void retro_ring_queue_flip(retro_ring_t *ring);
 void retro_ring_finish_flip(retro_ring_t *ring);
 
+/** Queue a viewport within a taller ring. Keep top + display height <= rows.
+ * Pass page coordinates to sprite clipping, cover and draw. Add top to the
+ * Y of screen-relative sprites, including the HUD. Finish at retrace as usual. */
+#define RETRO_RING_QUEUE_VIEW(ring, top) modex_ring_start(RETRO_RING_ADDRESS(ring, top))
+
 /* Write Mode 1 (latch copies) or 0, with all planes enabled. */
 void modex_ring_latch_mode(uint16_t on);
 
@@ -200,6 +273,7 @@ void modex_ring_pan(uint16_t pan);
 #ifdef __WATCOMC__
 #pragma aux retro_ring_add parm caller [] value [ax] \
     modify [ax bx cx dx si di es]
+#pragma aux retro_ring_add_part parm caller [] value [ax] modify [ax bx cx dx si di es]
 #pragma aux modex_ring_copy_cells parm caller [] \
     modify [ax bx cx dx si di es]
 #pragma aux modex_ring_copy_columns parm caller [] \

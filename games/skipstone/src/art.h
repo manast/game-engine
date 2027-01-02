@@ -12,107 +12,179 @@
 #define ART_LINE_EXTRA 85
 #define ART_WATER_FIRST 73
 #define ART_WATER_BYTES 6912
-#define ART_SPRITE_COUNT 314
+#define ART_SPRITE_COUNT 461
 #define ART_SHEET_BYTES 20600
-#define ART_SHARED_SHAPES 1126
+#define ART_SHARED_SHAPES 2058
 #define SPR_HERO 0
-#define SPR_HERO_MIRROR 5
-#define SPR_GUN 6
-#define SPR_FLAME 9
-#define SPR_FLASH 15
-#define SPR_MISSILE 17
-#define SPR_BOLT 29
-#define SPR_BOLT_DOWN 30
-#define SPR_BOLT_UP 31
-#define SPR_BEAM 32
-#define SPR_ORB 34
-#define SPR_GEM 36
-#define SPR_RING 42
-#define SPR_GLINT 48
-#define SPR_BURST 52
-#define SPR_BUBBLE 58
-#define SPR_POD 62
-#define SPR_SPLASH 66
-#define SPR_BOOM 70
-#define SPR_POP 79
-#define SPR_PUFF 86
-#define SPR_DIGIT 89
-#define SPR_LIFE 99
-#define SPR_BAR 100
-#define SPR_BAR_DARK 104
-#define SPR_FRONT 108
-#define SPR_BIG 112
-#define SPR_SMALL 133
-#define SPR_BEETLE 164
-#define SPR_JELLY 167
-#define SPR_JELLY_MIRROR 170
-#define SPR_DRAGONFLY 171
-#define SPR_LEAPER 173
-#define SPR_MASK 176
-#define SPR_TORTOISE 178
-#define SPR_COBRA 182
-#define SPR_LION 186
-#define SPR_SHELL 190
-#define SPR_LOGO 192
-#define SPR_KEYS 193
-#define SPR_PETREL 196
-#define SPR_RAY 199
-#define SPR_BUOY 202
-#define SPR_SQUALL 205
-#define SPR_HARPOONER 208
-#define SPR_ANCHOR 220
-#define SPR_RAFT 224
-#define SPR_EEL_HEAD 228
-#define SPR_EEL_BODY 234
-#define SPR_EEL_TAIL 237
-#define SPR_FIREBAT 238
-#define SPR_SKULL 241
-#define SPR_GOLEM 244
-#define SPR_SLAB 253
-#define SPR_BELLOWS 257
-#define SPR_WORM_HEAD 260
-#define SPR_WORM_BODY 263
-#define SPR_WORM_TAIL 266
-#define SPR_EMBER 267
-#define SPR_CRAB 271
-#define SPR_CRAB_FRONT 278
-#define SPR_CRAB_BACK 281
-#define SPR_ANGLER 284
-#define SPR_ANGLER_FRONT 286
-#define SPR_ANGLER_BACK 289
-#define SPR_GALLEON 292
-#define SPR_GALLEON_FRONT 293
-#define SPR_GALLEON_BACK 296
-#define SPR_LADLE 299
-#define SPR_LADLE_FRONT 301
-#define SPR_LADLE_BACK 304
-#define SPR_FOUNDER 307
-#define SPR_FOUNDER_FRONT 308
-#define SPR_FOUNDER_BACK 311
-#define SPR_CRAB_END 284
-#define SPR_ANGLER_END 292
-#define SPR_GALLEON_END 299
-#define SPR_LADLE_END 307
-#define SPR_FOUNDER_END 314
-enum { BOSS_CRAB, BOSS_ANGLER, BOSS_GALLEON, BOSS_LADLE, BOSS_FOUNDER, BOSS_COUNT };
+#define SPR_HERO_MIRROR 9
+#define SPR_GUN 18
+#define SPR_FLAME 21
+#define SPR_FLASH 27
+#define SPR_MISSILE 29
+#define SPR_ORB 41
+#define SPR_GEM 43
+#define SPR_RING 50
+#define SPR_GLINT 56
+#define SPR_BURST 60
+#define SPR_BUBBLE 66
+#define SPR_POD 70
+#define SPR_SPLASH 74
+#define SPR_BOOM 78
+#define SPR_POP 87
+#define SPR_PUFF 94
+#define SPR_DIGIT 96
+#define SPR_LIFE 106
+#define SPR_BAR 107
+#define SPR_BAR_DARK 111
+#define SPR_FRONT 115
+#define SPR_BIG 119
+#define SPR_SMALL 145
+#define SPR_BOLT 176
+#define SPR_BANK 181
+#define SPR_BEAM 191
+#define SPR_PLUME 201
+#define SPR_SPEED 209
+#define SPR_WRECK 214
+#define SPR_FIRE_TRAIL 221
+#define SPR_SKID 225
+#define SPR_WING_TIP 227
+#define SPR_SOOT 231
+#define SPR_IMPACT 236
+#define SPR_BOMB 241
+#define SPR_BOMB_CORE 245
+#define SPR_BOMB_ICON 250
+#define SPR_BOMB_WAVE 251
+#define SPR_BEETLE 252
+#define SPR_JELLY 255
+#define SPR_JELLY_MIRROR 258
+#define SPR_DRAGONFLY 259
+#define SPR_LEAPER 261
+#define SPR_MASK 264
+#define SPR_TORTOISE 266
+#define SPR_COBRA 270
+#define SPR_LION 274
+#define SPR_SHELL 278
+#define SPR_LOGO 280
+#define SPR_KEYS 281
+#define SPR_PETREL 284
+#define SPR_RAY 287
+#define SPR_BUOY 290
+#define SPR_SQUALL 293
+#define SPR_HARPOONER 296
+#define SPR_ANCHOR 308
+#define SPR_RAFT 312
+#define SPR_EEL_HEAD 316
+#define SPR_EEL_BODY 322
+#define SPR_EEL_TAIL 325
+#define SPR_FIREBAT 326
+#define SPR_SKULL 329
+#define SPR_GOLEM 332
+#define SPR_SLAB 341
+#define SPR_BELLOWS 345
+#define SPR_WORM_HEAD 348
+#define SPR_WORM_BODY 351
+#define SPR_WORM_TAIL 354
+#define SPR_MOTH 355
+#define SPR_LANTERN 358
+#define SPR_DARTER 361
+#define SPR_LOTUS 364
+#define SPR_EMBER 367
+#define SPR_CRAB 371
+#define SPR_CRAB_FRONT 378
+#define SPR_CRAB_BACK 381
+#define SPR_ANGLER 384
+#define SPR_ANGLER_FRONT 386
+#define SPR_ANGLER_BACK 389
+#define SPR_GALLEON 392
+#define SPR_GALLEON_FRONT 393
+#define SPR_GALLEON_BACK 396
+#define SPR_LADLE 399
+#define SPR_LADLE_FRONT 400
+#define SPR_LADLE_BACK 403
+#define SPR_FOUNDER 406
+#define SPR_FOUNDER_FRONT 407
+#define SPR_FOUNDER_BACK 410
+#define SPR_KOI 413
+#define SPR_KOI_FRONT 418
+#define SPR_KOI_BACK 421
+#define SPR_FOX 424
+#define SPR_FOX_FRONT 427
+#define SPR_FOX_BACK 430
+#define SPR_SKIMMER 433
+#define SPR_HARPOON 435
+#define SPR_CINDER 437
+#define SPR_SPLITTER 439
+#define SPR_SHARD 441
+#define SPR_WISP 443
+#define SPR_FIN 445
+#define SPR_VOLT 447
+#define SPR_SAW 449
+#define SPR_PETAL 451
+#define SPR_CHIME 453
+#define SPR_POLLEN 455
+#define SPR_ROCKET 457
+#define SPR_PRISM 459
+#define SPR_CRAB_END 384
+#define SPR_ANGLER_END 392
+#define SPR_GALLEON_END 399
+#define SPR_LADLE_END 406
+#define SPR_FOUNDER_END 413
+#define SPR_KOI_END 424
+#define SPR_FOX_END 433
+enum { BOSS_CRAB, BOSS_ANGLER, BOSS_GALLEON, BOSS_LADLE, BOSS_FOUNDER, BOSS_KOI, BOSS_FOX, BOSS_COUNT };
 static const int8_t art_sine[256] = {0,3,6,9,12,16,19,22,25,28,31,34,37,40,43,46,49,51,54,57,60,63,65,68,71,73,76,78,81,83,85,88,90,92,94,96,98,100,102,104,106,107,109,111,112,113,115,116,117,118,120,121,122,122,123,124,125,125,126,126,126,127,127,127,127,127,127,127,126,126,126,125,125,124,123,122,122,121,120,118,117,116,115,113,112,111,109,107,106,104,102,100,98,96,94,92,90,88,85,83,81,78,76,73,71,68,65,63,60,57,54,51,49,46,43,40,37,34,31,28,25,22,19,16,12,9,6,3,0,-3,-6,-9,-12,-16,-19,-22,-25,-28,-31,-34,-37,-40,-43,-46,-49,-51,-54,-57,-60,-63,-65,-68,-71,-73,-76,-78,-81,-83,-85,-88,-90,-92,-94,-96,-98,-100,-102,-104,-106,-107,-109,-111,-112,-113,-115,-116,-117,-118,-120,-121,-122,-122,-123,-124,-125,-125,-126,-126,-126,-127,-127,-127,-127,-127,-127,-127,-126,-126,-126,-125,-125,-124,-123,-122,-122,-121,-120,-118,-117,-116,-115,-113,-112,-111,-109,-107,-106,-104,-102,-100,-98,-96,-94,-92,-90,-88,-85,-83,-81,-78,-76,-73,-71,-68,-65,-63,-60,-57,-54,-51,-49,-46,-43,-40,-37,-34,-31,-28,-25,-22,-19,-16,-12,-9,-6,-3};
+#ifdef SKIP_WRECK_TABLES
+#define BURN_FRAMES 42
+#define APPROACH_STEPS 64
+#define SKID_FRAMES 6
+static const int8_t exhaust[][2] = {
+    {-21,0}, {-21,-3}, {-20,-5}, {-20,-6}, {-20,-6}, {-20,-6},
+    {-20,-5}
+};
+static const uint8_t glide[][3] = {
+    {53,0,0}, {52,0,0}, {51,0,0}, {50,0,0}, {49,0,0}, {48,0,0},
+    {47,0,0}, {47,0,0}, {46,0,0}, {45,0,0}, {44,0,0}, {44,0,0},
+    {42,0,0}, {43,0,0}, {41,0,0}, {41,0,0}, {40,0,0}, {40,0,0},
+    {39,0,0}, {39,0,0}, {38,0,0}, {37,0,0}, {37,0,0}, {37,0,0},
+    {36,0,0}, {35,0,0}, {35,0,0}, {35,0,0}, {34,0,0}, {34,0,0},
+    {33,0,0}, {33,0,0}, {33,0,0}, {32,0,0}, {32,0,0}, {31,0,0},
+    {31,0,0}, {31,0,0}, {30,0,0}, {30,0,0}, {30,0,0}, {29,0,0},
+    {30,255,0}, {29,255,0}, {29,254,0}, {29,253,0}, {28,252,1}, {29,251,1},
+    {29,250,1}, {29,248,1}, {28,247,1}, {29,245,1}, {28,243,2}, {28,241,2},
+    {29,238,2}, {28,236,2}, {28,233,2}, {28,230,2}, {28,227,2}, {28,224,2},
+    {28,221,2}, {27,217,3}, {28,214,3}, {28,210,3}, {27,206,3}, {28,202,3},
+    {27,198,3}, {27,194,3}, {28,190,3}, {27,186,3}, {27,181,3}, {27,177,3},
+    {27,172,3}, {27,167,3}, {27,163,3}, {26,158,3}, {27,153,3}, {27,148,3},
+    {26,143,3}, {27,138,3}, {26,133,3}, {27,127,4}, {26,122,4}, {26,117,4},
+    {26,112,4}, {27,106,4}, {26,101,4}, {26,95,4}, {26,90,4}, {25,85,4},
+    {26,79,4}, {26,74,5}, {26,68,5}, {25,63,5}, {26,58,5}, {25,52,5},
+    {26,47,5}, {25,41,5}, {25,36,5}, {26,31,5}, {25,26,6}, {25,20,6},
+    {25,15,6}, {25,10,6}, {25,5,6}, {25,0,6}, {24,0,6}, {22,0,6},
+    {20,0,6}, {19,0,6}, {17,0,6}, {16,0,6}
+};
+#endif
 /* How far apart the small letters A to Z . - ! : > are. */
 static const uint8_t art_small_widths[] = {6,6,6,6,5,5,6,6,3,5,6,5,8,7,6,6,6,6,6,7,6,6,8,6,7,6,3,5,3,3,5};
-enum { TEXT_STAGE_1, TEXT_STAGE_2, TEXT_STAGE_3, TEXT_WARNING, TEXT_STAGE_CLEAR, TEXT_GAME_OVER, TEXT_PRESS_FIRE, TEXT_HOW_TO_PLAY, TEXT_HIGH_SCORES, TEXT_NEW_HIGH_SCORE };
+enum { TEXT_STAGE_1, TEXT_STAGE_2, TEXT_STAGE_3, TEXT_STAGE_4, TEXT_STAGE_5, TEXT_STAGE_6, TEXT_STAGE_7, TEXT_STAGE_8, TEXT_WARNING, TEXT_STAGE_CLEAR, TEXT_GAME_OVER, TEXT_PRESS_FIRE, TEXT_HOW_TO_PLAY, TEXT_HIGH_SCORES, TEXT_NEW_HIGH_SCORE };
 #ifdef ART_TABLES
 /* The letters of a text, then one with sprite 0. */
 typedef struct { uint8_t sprite; int8_t x; } art_letter_t;
 static const art_letter_t art_texts[][13] = {
-  {{SPR_BIG + 16,-38},{SPR_BIG + 17,-28},{SPR_BIG + 3,-17},{SPR_BIG + 7,-6},{SPR_BIG + 5,7},{SPR_BIG + 0,24},{0,0}},
-  {{SPR_BIG + 16,-38},{SPR_BIG + 17,-28},{SPR_BIG + 3,-17},{SPR_BIG + 7,-6},{SPR_BIG + 5,7},{SPR_BIG + 1,24},{0,0}},
-  {{SPR_BIG + 16,-38},{SPR_BIG + 17,-28},{SPR_BIG + 3,-17},{SPR_BIG + 7,-6},{SPR_BIG + 5,7},{SPR_BIG + 2,24},{0,0}},
-  {{SPR_BIG + 19,-47},{SPR_BIG + 3,-30},{SPR_BIG + 15,-18},{SPR_BIG + 12,-6},{SPR_BIG + 9,8},{SPR_BIG + 12,15},{SPR_BIG + 7,29},{0,0}},
-  {{SPR_BIG + 16,-62},{SPR_BIG + 17,-51},{SPR_BIG + 3,-41},{SPR_BIG + 7,-29},{SPR_BIG + 5,-17},{SPR_BIG + 4,0},{SPR_BIG + 10,12},{SPR_BIG + 5,23},{SPR_BIG + 3,33},{SPR_BIG + 15,46},{0,0}},
-  {{SPR_BIG + 7,-55},{SPR_BIG + 3,-43},{SPR_BIG + 11,-31},{SPR_BIG + 5,-14},{SPR_BIG + 13,3},{SPR_BIG + 18,15},{SPR_BIG + 5,27},{SPR_BIG + 15,39},{0,0}},
-  {{SPR_BIG + 14,-54},{SPR_BIG + 15,-42},{SPR_BIG + 5,-30},{SPR_BIG + 16,-18},{SPR_BIG + 16,-8},{SPR_BIG + 6,8},{SPR_BIG + 9,19},{SPR_BIG + 15,26},{SPR_BIG + 5,38},{0,0}},
-  {{SPR_BIG + 8,-63},{SPR_BIG + 13,-49},{SPR_BIG + 19,-37},{SPR_BIG + 17,-14},{SPR_BIG + 13,-3},{SPR_BIG + 14,16},{SPR_BIG + 10,27},{SPR_BIG + 3,36},{SPR_BIG + 20,48},{0,0}},
-  {{SPR_BIG + 8,-64},{SPR_BIG + 9,-50},{SPR_BIG + 7,-43},{SPR_BIG + 8,-30},{SPR_BIG + 16,-11},{SPR_BIG + 4,0},{SPR_BIG + 13,12},{SPR_BIG + 15,25},{SPR_BIG + 5,38},{SPR_BIG + 16,49},{0,0}},
-  {{SPR_BIG + 12,-82},{SPR_BIG + 5,-68},{SPR_BIG + 19,-58},{SPR_BIG + 8,-35},{SPR_BIG + 9,-21},{SPR_BIG + 7,-14},{SPR_BIG + 8,-1},{SPR_BIG + 16,18},{SPR_BIG + 4,29},{SPR_BIG + 13,41},{SPR_BIG + 15,54},{SPR_BIG + 5,67},{0,0}},
+  {{SPR_BIG + 21,-33},{SPR_BIG + 22,-23},{SPR_BIG + 8,-13},{SPR_BIG + 12,-3},{SPR_BIG + 10,7},{SPR_BIG + 0,22},{0,0}},
+  {{SPR_BIG + 21,-33},{SPR_BIG + 22,-23},{SPR_BIG + 8,-13},{SPR_BIG + 12,-3},{SPR_BIG + 10,7},{SPR_BIG + 1,22},{0,0}},
+  {{SPR_BIG + 21,-33},{SPR_BIG + 22,-23},{SPR_BIG + 8,-13},{SPR_BIG + 12,-3},{SPR_BIG + 10,7},{SPR_BIG + 2,22},{0,0}},
+  {{SPR_BIG + 21,-33},{SPR_BIG + 22,-23},{SPR_BIG + 8,-13},{SPR_BIG + 12,-3},{SPR_BIG + 10,7},{SPR_BIG + 3,22},{0,0}},
+  {{SPR_BIG + 21,-33},{SPR_BIG + 22,-23},{SPR_BIG + 8,-13},{SPR_BIG + 12,-3},{SPR_BIG + 10,7},{SPR_BIG + 4,22},{0,0}},
+  {{SPR_BIG + 21,-33},{SPR_BIG + 22,-23},{SPR_BIG + 8,-13},{SPR_BIG + 12,-3},{SPR_BIG + 10,7},{SPR_BIG + 5,22},{0,0}},
+  {{SPR_BIG + 21,-33},{SPR_BIG + 22,-23},{SPR_BIG + 8,-13},{SPR_BIG + 12,-3},{SPR_BIG + 10,7},{SPR_BIG + 6,22},{0,0}},
+  {{SPR_BIG + 21,-33},{SPR_BIG + 22,-23},{SPR_BIG + 8,-13},{SPR_BIG + 12,-3},{SPR_BIG + 10,7},{SPR_BIG + 7,22},{0,0}},
+  {{SPR_BIG + 24,-34},{SPR_BIG + 8,-24},{SPR_BIG + 20,-14},{SPR_BIG + 17,-4},{SPR_BIG + 14,6},{SPR_BIG + 17,13},{SPR_BIG + 12,23},{0,0}},
+  {{SPR_BIG + 21,-53},{SPR_BIG + 22,-43},{SPR_BIG + 8,-33},{SPR_BIG + 12,-23},{SPR_BIG + 10,-13},{SPR_BIG + 9,2},{SPR_BIG + 15,12},{SPR_BIG + 10,22},{SPR_BIG + 8,32},{SPR_BIG + 20,42},{0,0}},
+  {{SPR_BIG + 12,-43},{SPR_BIG + 8,-33},{SPR_BIG + 16,-23},{SPR_BIG + 10,-13},{SPR_BIG + 18,2},{SPR_BIG + 23,12},{SPR_BIG + 10,22},{SPR_BIG + 20,32},{0,0}},
+  {{SPR_BIG + 19,-47},{SPR_BIG + 20,-37},{SPR_BIG + 10,-27},{SPR_BIG + 21,-17},{SPR_BIG + 21,-7},{SPR_BIG + 11,8},{SPR_BIG + 14,18},{SPR_BIG + 20,25},{SPR_BIG + 10,35},{0,0}},
+  {{SPR_BIG + 13,-51},{SPR_BIG + 18,-41},{SPR_BIG + 24,-31},{SPR_BIG + 22,-16},{SPR_BIG + 18,-6},{SPR_BIG + 19,9},{SPR_BIG + 15,19},{SPR_BIG + 8,29},{SPR_BIG + 25,39},{0,0}},
+  {{SPR_BIG + 13,-52},{SPR_BIG + 14,-42},{SPR_BIG + 12,-35},{SPR_BIG + 13,-25},{SPR_BIG + 21,-10},{SPR_BIG + 9,0},{SPR_BIG + 18,10},{SPR_BIG + 20,20},{SPR_BIG + 10,30},{SPR_BIG + 21,40},{0,0}},
+  {{SPR_BIG + 17,-64},{SPR_BIG + 10,-54},{SPR_BIG + 24,-44},{SPR_BIG + 13,-29},{SPR_BIG + 14,-19},{SPR_BIG + 12,-12},{SPR_BIG + 13,-2},{SPR_BIG + 21,13},{SPR_BIG + 9,23},{SPR_BIG + 18,33},{SPR_BIG + 20,43},{SPR_BIG + 10,53},{0,0}},
 };
 #endif
 #endif

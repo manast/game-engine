@@ -58,6 +58,7 @@ def buoy(i):
     h=R(-4,-27,4,-25); c.put(h,'gold',6); q=T([(0,-29.4)])[0]; ball(c,*q,3,3,'fire2',[(.35,15),(.6,13),(1,10)]); c.poly(T([(-3.6,-31.6),(0,-34.4),(3.6,-31.6)]),'gold',7); 
     for x in(-3.4,3.4): L(x,-27,x,-31,'gold',4)
     for x,y in((-9,-2),(-5,-1),(7,-9),(3,-2)): q=T([(x,y)])[0]; barnacles(c,[(int(q[0]),int(q[1]))])
+    c.crest(17,29,3,'crimson')
     c.p[c.Y>=36]=0; c.outline(lit=4.5,dark=1,skip=('fire2','ivory')); return c.p
 def squall(i):
     """A drowned lantern with a ghost inside. It turns, and its rags follow."""
@@ -168,6 +169,14 @@ def eel_head(i):
     for x in(8,11,14): s=(np.abs(X-x-np.abs(Y-1)*.25)<.7)&(np.abs(Y-1)<5-(x-8)*.3)&m; c.put(s,'glass',5 if o else 3); c.put(shift1(s)&m&~s,'teal',1)
     # eye
     q=L(-3,-2.4); c.put(c.ellm(*q,4.2,3.7),'steel',0); ball(c,*q,3.3,2.9,'fire2',[(.3,15),(.55,13),(.8,10),(1,7)]); e=L(-4.2,-2.4); c.put(c.ellm(*e,.8,2),'steel',0)
+    # Keep the engraved cheek and the catchlight in head coordinates.
+    c.path(T([(-16,-4),(-12,-5),(-8,-5)]),'teal',5,m)
+    c.path(T([(-15,-3),(-11,-4),(-9,-4)]),'ivory',9,m)
+    c.path(T([(1,-3),(5,-1),(6,2)]),'teal',2,m)
+    c.path(T([(2,-4),(6,-2),(7,0)]),'teal',8,m)
+    c.dot(*L(-4,-4),'ivory',11)
+    c.dot(*L(0,-8),'gold',2)
+    c.dot(*L(-1,-9),'gold',9)
     c.outline(lit=5,dark=1,skip=('glass','ivory','fire2')); return c.p
 def shift1(m): return np.roll(m,1,1)
 def eel_body(i):
@@ -177,6 +186,9 @@ def eel_body(i):
     c.put(m,'teal',steps(n,[(.16,9),(.34,7),(.55,5),(.76,3),(1,1)])); q=c.X+.5-h; t=c.Y+.5-v+r             # t: rows from the top
     for k in range(5): z=(q+(k%2)*2.5+50)%5-2.5; e=m&(np.abs(t-3.4-k*3.4+np.abs(z)*.8)<.6)&(y<.36); c.put(e,'teal',steps(n,[(.34,5),(.55,3),(.76,2),(1,0)],0))
     b=m&(y>.46-x*x*.2); c.shade(b,'ivory',7.6-(x+.6)*2.6-(y-.46)*3); c.put(b&(np.abs((q+50)%4-2)<.5),'ivory',2); c.put(m&~b&np.roll(b,-1,0),'teal',1)
+    c.dot(h-2,v-5,'ivory',11)
+    c.dot(h+3,v-2,'teal',7)
+    c.path([(h-3,v+2),(h,v+3),(h+3,v+2)],'teal',6,m)
     c.outline(lit=5,dark=1,skip=('gold',)); return c.p
 def eel_tail():
     """The end of the eel, to the right: a brass fork that sparks."""
@@ -250,6 +262,49 @@ def galleon(i):
     e=c.polym([(hx-6,hy-4),(hx+3,hy-7),(hx+4,hy-1.6),(hx-1,hy+.4),(hx-5,hy-1)]); c.put(e,'steel',0); c.put(c.ellm(hx-1.4,hy-2.8,2,1.6)&e,'fire2',(9,13,15)[i]); c.path([(hx-7,hy-5),(hx+3,hy-8)],'ivory',11); c.path([(hx-6,hy-4),(hx+3,hy-7)],'ivory',2)
     c.put(c.ellm(hx-9.6,hy+.6,1.6,1.1)&m,'ivory',0); c.path([(hx+4,hy),(hx+2,hy+2),(hx-3,hy+2)],'ivory',4); c.path([(hx+5,hy-6),(hx+7,hy-4)],'ivory',3)
     for x in(-11,-8,-5,-2,1): c.line(hx+x,hy+4,hx+x,hy+6-(x>-2),'ivory',11); c.dot(hx+x+1,hy+4,'ivory',1)
+    # The lid of the eye on the mainsail, echoed in the keel.
+    c.path([(49,24),(58,19),(74,19),(81,23)],'crimson',5)
+    c.path([(51,34),(59,39),(72,39),(79,35)],'gold',4)
+    for x,y in ((57,60),(81,62),(106,62)):
+        c.crest(x,y,3)
+    c.crest(93,85,5,'glass')
+    # Reef points stitched along the belly of the torn sail, a patched
+    # tear behind the eye, and the two rims of the embroidered iris.
+    solid = c.p != 0
+    for x in range(46,94,5):
+        y = 35 + (10-abs(67-x))//6
+        if 52 < x < 82:
+            y += 5
+        c.line(x,y,x-1,y+2,'ivory',4)
+        c.dot(x+1,y,'ivory',8)
+    for x,y in ((49,22),(45,32),(82,24),(91,34)):
+        c.line(x,y,x+2,y-2,'ivory',4)
+        c.line(x+1,y+1,x+3,y-1,'ivory',8)
+    c.path([(82,17),(80,21),(84,26),(86,26)],'ivory',4)
+    for x,y in ((82,18),(81,21),(83,24)):
+        c.line(x-1,y,x+1,y-1,'ivory',8)
+    c.path([(54,29),(61,24),(68,23),(74,25),(79,29)],'crimson',3)
+    c.path([(57,30),(64,34),(70,34),(76,31)],'crimson',7)
+    c.path([(65,26),(63,29),(65,32),(68,33)],'crimson',3)
+    c.line(68,26,69,28,'crimson',8)
+    c.line(65,26,66,26,'ivory',11)
+    c.dot(64,27,'ivory',11)
+    # Brasswork on the lantern cage and the raised shutter hinges.
+    c.line(114,28,122,28,'gold',2)
+    c.line(115,34,121,34,'gold',6)
+    c.line(117,25,118,25,'ivory',11)
+    for x,y in ((57,63),(75,65),(91,66),(107,65)):
+        for u in (x,x+6):
+            c.line(u,y-1,u+2,y-1,'gold',2)
+            c.dot(u,y-2,'gold',8)
+        if not i:
+            c.path([(x+3,y+3),(x+5,y+2),(x+6,y+4),(x+5,y+6)],'gold',6)
+            c.dot(x+5,y+3,'ivory',11)
+    c.path([(20,46),(23,43),(26,43),(24,45)],'ivory',5)
+    c.path([(26,53),(31,50),(32,47)],'ivory',3)
+    c.line(30,52,32,49,'ivory',10)
+    c.dot(23,47,'ivory',11)
+    c.p[~solid] = 0
     c.outline(lit=4,dark=1,skip=('ivory','fire2','steel','glass')); return c.p
 SPRITES=[('PETREL',[lambda i=i:petrel(i) for i in range(3)],None),('RAY',[lambda i=i:ray(i) for i in range(3)],None),('BUOY',[lambda i=i:buoy(i) for i in range(3)],(17,34)),('SQUALL',[lambda i=i:squall(i) for i in range(3)],None),
  ('HARPOONER',[lambda i=i:harpooner(i) for i in range(4)],(21,33)),('ANCHOR',[lambda i=i:anchor(i) for i in range(4)],(22,40)),

@@ -22,7 +22,15 @@ def splash(): t=T(.2); return low(noise(t)-low(noise(t),500),1500+3500*np.exp(-t
 def shield(): t=T(.26); return np.sin(ph(500-280*t/.26)+2.2*np.sin(ph(733+0*t))*np.exp(-t/.08))*env(t,.002,.09)
 def siren(): t=T(.42); return sq(ph(430+330*np.minimum(t/.30,1)))*.6*np.minimum(1,t/.01)*np.minimum(1,(t[-1]-t)/.05)
 def roar(): t=T(.62); f=(95-40*t/.62)*(1+.07*np.sin(2*np.pi*23*t)); s=((ph(f)/(2*np.pi))%1*2-1)+.6*noise(t); return np.tanh(low(low(s,500+1300*np.sin(np.pi*t/.62)),2600)*3)*np.sin(np.pi*np.minimum(t/.62,1))**.6
-SOUNDS=[('SHOT',shot,.55),('SKIP',skip,.62),('LANCE',lance,.5),('MISSILE',missile,.7),('HIT',hit,.45),('BOOM',lambda:boom(.42,120,1.5),.95),('BLAST',lambda:boom(.95,85,2.2),1.),('PICKUP',pickup,.8),('SPLASH',splash,.6),('SHIELD',shield,.75),('SIREN',siren,.75),('ROAR',roar,.95)]
+def strike():
+    """Short metal crack with a low, pitched body and a bright ringing edge."""
+    t=T(.082)
+    thump=np.sin(ph(146+595*np.exp(-t/.008)))*env(t,.001,.025)
+    ring=(np.sin(ph(1040+340*np.exp(-t/.005)))+
+          .65*np.sin(ph(1774+740*np.exp(-t/.003))))*env(t,.0006,.024)
+    edge=noise(t)*env(t,.0004,.005)
+    return np.tanh(1.45*thump+.94*ring+1.1*edge)
+SOUNDS=[('SHOT',shot,.55),('SKIP',skip,.62),('LANCE',lance,.5),('MISSILE',missile,.7),('HIT',hit,.45),('BOOM',lambda:boom(.42,120,1.5),.95),('BLAST',lambda:boom(.95,85,2.2),1.),('PICKUP',pickup,.8),('SPLASH',splash,.6),('SHIELD',shield,.75),('SIREN',siren,.75),('ROAR',roar,.95),('STRIKE',strike,.87)]
 def render():
     data=b''; tab=[]
     for n,f,g in SOUNDS:

@@ -230,3 +230,50 @@ The blitter tests each mask bit and conditionally writes the pixel.
 **Colors look wrong in game**
 - Make sure you're loading the exported palette
 - Check that transparent color index matches game expectations
+
+## ring_strips.py
+
+For a right-scrolling Mode X ring, `pack_strips` deduplicates four-pixel
+strips and generates a NASM invocation for the layout. Choose the backing
+height and any rows the game needs to retain in RAM. The remaining rows
+are split equally across four upload phases. For example, 108 backed rows
+and no RAM rows produce four 4×27 latch copies per incoming column.
+Reserving four rows gives four 4×26 copies plus a planar RAM upload.
+
+1. Pass consecutive chunks of chunky pixel rows, the backed height, the
+   RAM row indices in pointer order, the cache base, the maximum block size
+   and the page height to `pack_strips`. Write `result.assembly("sky")` to an
+   assembly file and assemble it with `engine/asm/modex` on the include path.
+2. Upload `result.blocks` once at the cache base. Each block contains four
+   equal planes in order. Advance by one plane's length per block. Leave
+   space for one extra strip. Use `row_ids` to index the unique `ram` rows
+   after converting them to planar pixels. `offsets` is a table of 16-bit
+   VGA addresses relative to the cache base.
+3. Include [ring_strips.h](../engine/include/retro/ring_strips.h) and use
+   `RETRO_RING_DEFINE_STRIPS(sky, width / 4, ram_count, step, map, rows, offsets)`
+   at file scope. Use compile-time dimensions and the packer's `step`.
+   The map selects a chunk for each place. Use a null row table for all VGA.
+4. Call `RETRO_RING_STRIPS_RESET(sky, base, span)` with the loaded address
+   span excluding the spare. Supply `sky_stream` to `retro_ring_init_stream`.
+   Call `RETRO_RING_STRIPS_ADVANCE(sky, x)` immediately before scrolling.
+   With at most one pixel of forward motion per frame, use
+   `RETRO_RING_STRIPS_STEP(sky, x)` for a single comparison.
+
+See [Skipstone's packer](../games/skipstone/make_pack.py) and the
+[all-VGA and mixed test layouts](../demos/benchmark/src/test_ring_strips.asm).
+
+### Bounded vertical panning
+
+The default ring supports 200 page rows. To use taller pages, set
+`RETRO_RING_MAX_ROWS` to a multiple of four up to 252 for the game, the
+ring C and assembly objects and any generated strip assembly. The definition
+changes the ring structure size. Use a matching `page_rows` when packing strips.
+Check the cache budget again because both pages grow.
+
+For each hidden page, set `clip_top` to the first visible row and
+`clip_bottom` to that row plus the visible height. Use page Y coordinates
+for cover and drawing, adding the first visible row to HUD positions.
+After drawing, use `RETRO_RING_QUEUE_VIEW(&ring, top)` to queue the CRTC
+start, wait for retrace, then call `retro_ring_finish_flip(&ring)`.
+`bash build.sh bench` builds `ringpan.exe` with a separate 252-row ring
+and the ordinary library keeps its default configuration.

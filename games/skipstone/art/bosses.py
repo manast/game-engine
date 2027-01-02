@@ -56,7 +56,54 @@ def crab(i,claw):
     m=half([(33,66),(33,57),(26,50),(16,47),(7,50),(2,56),(10,56),(17,58),(22,62),(25,66)],o*.8,[(28,56),(22,51),(14,49),(6,52)],0)
     for x,y in((12,57),(17,58.6)): q=r([(x,y)],o*.8)[0]; c.put(c.ellm(q[0],q[1],1.4,1.3),'ivory',9)
     for x,y in((27,55),(20,51.4)): q=r([(x,y)],o*.8)[0]; knob(c,q[0],q[1],1.5)
-    knob(c,28,65,3.2); c.outline(lit=3.5,dark=1,skip=('gold','ivory')); return c.p
+    for x in (55,64,81,90):
+        c.line(x-2,24,x+2,24,'crimson',6)
+        c.line(x-2,25,x+2,25,'gold',8)
+    c.path([(52,43),(58,45),(89,45),(96,43)],'teal',5)
+    for x in (62,73,84):
+        c.crest(x,45,2)
+    knob(c,28,65,3.2)
+    # Fired tiles, tied rafters and pierced stone screens. Keep the
+    # column shafts pale so the dark openings still read at a distance.
+    solid = c.p != 0
+    for k in range(-5, 6):
+        x = 73 + k*4
+        for y in (12, 16):
+            u = x + (k if y == 16 else 0)
+            c.line(u-1,y,u+1,y,'teal',3)
+            c.dot(u-1,y+1,'teal',7)
+        c.dot(x,20,'gold',9)
+        c.dot(x,21,'gold',3)
+    for x in (59,72,86):
+        if x != 72:
+            for y in (27,32,37):
+                c.path([(x-2,y),(x,y-2),(x+2,y),(x,y+2),(x-2,y)],'stone',3)
+                c.dot(x,y,'fire2',10)
+        for u in (-3,1):
+            c.line(x+u,46,x+u+1,46,'stone',8)
+            c.line(x+u+1,47,x+u+2,47,'stone',2)
+    # The captive idol has a furrowed brow and a little beaten gold mask.
+    c.path([(69,31),(73,33),(77,31)],'crimson',3)
+    c.line(70,32,72,33,'gold',9)
+    c.line(72,34,73,36,'gold',4)
+    c.dot(75,33,'ivory',11)
+    c.crest(73,14,5,'crimson')
+    # The enamel edge turns with the claw about the wrist pin.
+    c.path(r([(6,54),(13,50),(20,50),(24,52)],o*.8),'ivory',10,m)
+    c.path(r([(9,55),(17,54),(23,57),(26,61)],o*.8),'crimson',4,m)
+    for x,y in ((15,52),(18,52),(23,55),(28,58)):
+        u,v = r([(x,y)],o*.8)[0]
+        c.dot(u,v,'crimson',6)
+        c.dot(u,v+1,'crimson',10)
+    for x,y in ((43,43),(36,46)):
+        c.line(x-2,y-2,x-1,y-2,'ivory',11)
+        c.dot(x+1,y+1,'crimson',5)
+        c.line(x,y+3,x+2,y+2,'gold',7)
+    for x in (48,56):
+        c.path([(x,60),(x+1,62),(x+5,63)],'crimson',4)
+        c.line(x+1,63,x+3,64,'crimson',9)
+    c.p[~solid] = 0
+    c.outline(lit=3.5,dark=1,skip=('gold','ivory')); return c.p
 def angler(i,tail):
     """An angler fish built as an airship. i opens the mouth, tail turns the fin."""
     c=Canvas(132,96); J=[2,7,13][i]
@@ -103,4 +150,43 @@ def angler(i,tail):
     # lure
     c.path([(46,24),(42,14),(33,7),(22,7),(16,14),(15,22)],'steel',2); c.path([(45,24),(41,14),(33,6),(22,6),(15,14),(14,22)],'steel',6)
     c.put(c.ellm(15,31,7.4,7.4),'gold',1); ball(c,15,31,6.4,6.4,'fire2',[(.22,15),(.45,14),(.7,12),(.9,10),(1,8)]); c.poly([(11,24),(19,24),(18,27),(12,27)],'gold',5); c.line(11,24,18,24,'gold',9); c.poly([(13,37),(17,37),(15,41)],'gold',6)
+    # Gilded gills and the three lights of its pressure vessel.
+    for x,y in ((62,35),(77,43),(89,49)):
+        c.crest(x,y,4 if x==62 else 3)
+    c.path([(27,43),(33,46),(46,48),(54,45)],'violet',2)
+    c.path([(27,44),(33,47),(46,49),(54,46)],'gold',8)
+    # Punched gill slits, nail heads in the gold ribs and tiny
+    # iridescent scales on the air bladder.
+    solid = c.p != 0
+    for x,y in ((54,34),(58,37),(62,41)):
+        c.path([(x,y),(x+2,y+3),(x+1,y+6)],'violet',3)
+        c.path([(x+1,y),(x+3,y+3),(x+2,y+6)],'violet',10)
+        c.dot(x+1,y+1,'ivory',11)
+    for j in range(4):
+        for k in range(5):
+            x,y = 74+5*k+(j&1)*2, 39+5*j
+            if hull[y,x] and FIRST['violet'] < c.p[y,x] < FIRST['violet']+11:
+                c.dot(x,y,'violet',9-j)
+                c.dot(x+1,y+1,'violet',7-j)
+    for x,y in ((68,30),(71,38),(72,47),(71,54),(82,36),(84,49),(94,45)):
+        c.dot(x,y,'gold',2)
+        c.dot(x-1,y-1,'gold',9)
+    # Whalebone spars and the lens in the fishing light.
+    for x,y in ((55,17),(68,14),(81,16),(92,25)):
+        c.line(x,y+2,x+4,y+7,'pink',2)
+        c.line(x+1,y+2,x+4,y+5,'pink',6)
+    c.path([(10,30),(12,27),(17,27),(19,29)],'gold',6)
+    c.line(11,30,13,28,'ivory',11)
+    c.path([(12,34),(15,35),(18,33)],'fire2',8)
+    c.dot(16,31,'ivory',11)
+    c.line(38,42,42,44,'gold',4)
+    c.path([(48,37),(46,41),(43,42)],'fire2',6)
+    c.path([(28,39),(33,35),(34,33)],'violet',6)
+    c.line(30,39,33,37,'violet',10)
+    c.line(34,30,40,28,'violet',11)
+    c.line(53,80,74,80,'steel',1)
+    for x in range(54,74,5):
+        c.dot(x+2,82,'fire2',8)
+        c.dot(x+3,81,'steel',0)
+    c.p[~solid] = 0
     c.outline(lit=4,dark=1,skip=('gold','ivory','fire2')); return c.p

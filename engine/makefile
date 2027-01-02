@@ -58,7 +58,7 @@ $(OBJDIR_ENGINE)/debug_visual.obj: engine/src/debug/debug_visual.c
 $(OBJDIR_ENGINE)/ring_scroll.obj: engine/src/modex/ring_scroll.c engine/include/retro/ring_scroll.h
 	$(CC) $(CFLAGS_386) -fo=$@ engine/src/modex/ring_scroll.c
 
-$(OBJDIR_ENGINE)/ring_scroll_asm.obj: engine/asm/modex/ring_scroll.asm engine/asm/modex/draw_list.inc
+$(OBJDIR_ENGINE)/ring_scroll_asm.obj: engine/asm/modex/ring_scroll.asm engine/asm/modex/ring_layout.inc engine/asm/modex/draw_list.inc
 	$(NASM) $(ASMFLAGS) -o $@ engine/asm/modex/ring_scroll.asm
 
 $(OBJDIR_ENGINE)/line_scroll_asm.obj: engine/asm/modex/line_scroll.asm
@@ -263,6 +263,7 @@ $(LIB_NAME): $(OBJS)
 	$(LIBTOOL) -q -n -b $@ $(OBJS)
 
 clean: .SYMBOLIC
+	$(RM) $(OBJDIR)/engine/pan_ring.obj $(OBJDIR)/engine/pan_asm.obj
 	$(RM) $(OBJS)
 	$(RM) $(LIB_NAME)
 

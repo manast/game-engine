@@ -15,7 +15,7 @@
 #define LETTERS    3
 #define NIGHT      2                    /* the dark light behind the table */
 
-enum { GAME, TITLE, TEACH, DEMO, SCORES, NAME };
+enum { GAME, TITLE, TEACH, DEMO, SCORES, NAME, HOME };
 
 typedef struct { char name[LETTERS + 1]; uint32_t score; } line_t;
 
@@ -27,11 +27,15 @@ static struct { uint16_t magic; line_t lines[LINES]; uint16_t sum; } g_table = {
 };
 
 static uint8_t g_screen;
+static uint32_t g_final_score;
 static uint16_t g_since;                /* frames that it has been up */
 static uint8_t g_line = LINES;          /* the player's place in the table */
 static uint8_t g_letter;                /* being chosen */
 static uint8_t g_held;                  /* frames that up or down is down */
 static uint8_t g_demos;
+static uint8_t g_reel;                  /* one-based, zero for full play */
+#define REEL_HALF 490                   /* seven seconds, 61 pixels of pan */
+static uint8_t g_practice;             /* a direct start does not rank */
 
 /*--- texts ----------------------------------------------------------------*/
 
@@ -119,13 +123,21 @@ static void save_scores(void)
 
 static void show(uint8_t screen)
 {
-    static const uint16_t demos[] = { 0, 4900, 2400, 10560 };
+    static const uint32_t demos[] = { 0, 24600UL, 42600UL, 82800UL };
     uint8_t before = g_screen;
 
     g_screen = screen;
     g_since = 0;
+    g_reel = 0;
     if (screen == DEMO) {
-        game_start(1, demos[g_demos++ & 3]);
+        uint8_t index = g_demos;
+        g_demos = (index + 1) % (DEMO_REELS + sizeof(demos) / sizeof(demos[0]));
+        if (index < DEMO_REELS) {
+            g_reel = index + 1;
+            reel_enter(index, 0);
+        } else {
+            game_start(1, demos[index - DEMO_REELS]);
+        }
         return;
     }
     game_front(screen < SCORES);
@@ -134,7 +146,7 @@ static void show(uint8_t screen)
     g_script.fire = 0;
     if (screen >= SCORES) g_script.x = F(380);
     if (screen == NAME) music(TUNE_WIN);
-    else if (before == DEMO || before == GAME) music(TUNE_TITLE);
+    else if (before == DEMO || before == GAME || before == HOME) music(TUNE_TITLE);
     blackout(screen == TITLE ? 0 : screen == TEACH ? 1 : NIGHT,
              screen >= SCORES);
 }
@@ -142,6 +154,14 @@ static void show(uint8_t screen)
 void front_start(uint8_t demo)
 {
     load_scores();
+    if (demo == ENDING_SCENE - FRONT_SCENE) {
+        game_start(1, LAST_SCENE);
+        music(TUNE_WIN);
+        front_victory(0);
+        return;
+    }
+    /* The title track is already running under the opening picture. */
+    g_screen = TITLE;
     if (demo) g_demos = demo - 1;
     show(demo ? DEMO : TITLE);
 }
@@ -151,10 +171,21 @@ uint8_t front_game(void)
     return g_screen == GAME;
 }
 
+void front_victory(uint32_t score)
+{
+    g_screen = HOME;
+    g_since = 0;
+    g_final_score = score;
+}
+
 void front_over(uint32_t score)
 {
     line_t *l = g_table.lines;
 
+    if (g_practice) {
+        show(SCORES);
+        return;
+    }
     for (g_line = 0; g_line < LINES && l[g_line].score >= score; g_line++) {}
     if (g_line == LINES) {
         show(SCORES);
@@ -211,7 +242,7 @@ static void step_teach(void)
         { 1040, 0, G_LANCE }, { 1050, 3, 100 }, { 1074, 3, 100 },
         { 1180, 0, G_HOMING }, { 1190, 3, 80 }, { 1214, 3, 80 },
         { 1360, 20 + G_SHIELD, 90 }, { 1500, 20 + G_POD, 120 },
-        { 1640, 20 + G_HOMING, 96 }
+        { 1640, 20 + G_SPEED, 96 }
     };
     uint8_t i;
 
@@ -237,11 +268,23 @@ static void step_teach(void)
 /* Goes on by one frame. Returns 0 to end the program. */
 uint8_t front_step(void)
 {
+    uint8_t key;
+    uint32_t practice = 0;
     static const uint16_t lengths[] = { 0, 640, 1800, 2000, 640, 0 };
 
     g_since++;
+    if (g_screen == HOME) {
+        /* Only a fresh press skips the fly-past. Leave the score intact. */
+        if (g_since >= 70 * 14 || retro_key_pressed(KEY_ESC) ||
+            (g_since > 70 && fire_pressed())) {
+            front_over(g_final_score);
+            return FRONT_PLAY;
+        }
+        ending_draw(g_since, g_final_score);
+        return FRONT_ENDING;
+    }
     if (retro_key_pressed(KEY_ESC)) {
-        if (g_screen != GAME && g_screen != NAME) return 0;
+        if (g_screen != GAME && g_screen != NAME && g_screen != DEMO) return 0;
         if (g_screen == NAME) save_scores();
         show(TITLE);
         return 1;
@@ -251,15 +294,31 @@ uint8_t front_step(void)
         step_name();
         return 1;
     }
-    if (fire_pressed()) {
+    if (g_screen == TITLE) {
+        if (retro_key_pressed(KEY_D)) {
+            g_demos %= DEMO_REELS;
+            show(DEMO);
+            return FRONT_REEL;
+        }
+        for (key = KEY_2; key <= KEY_8; key++) {
+            if (retro_key_pressed(key))
+                practice = (key - KEY_2 + 1 + (key >= KEY_4)) * STAGE_SCENE;
+        }
+        if (retro_key_pressed(KEY_V)) practice = 5 * STAGE_SCENE + LIFT_START;
+    }
+    if (fire_pressed() || practice) {
+        g_reel = 0;
+        g_practice = practice != 0;
         g_screen = GAME;
         g_line = LINES;
-        game_start(0, 0);
+        game_start(0, practice);
         return 1;
     }
-    if (g_since >= lengths[g_screen]) {
+    if (g_reel && g_since == REEL_HALF) reel_enter(g_reel - 1, 1);
+    if (g_since >= (g_reel ? 2 * REEL_HALF : lengths[g_screen])) {
         show(g_screen == SCORES ? TITLE : g_screen + 1);
     }
+    if (g_reel) return FRONT_REEL;
     if (g_screen == TITLE) {
         g_script.fire = g_since > 150 && (g_since & 127) < 60;
         g_script.y = F(100) + SIN(g_since) * 2;
@@ -275,12 +334,21 @@ static void draw_teach(void)
 {
     static const struct { uint16_t until; const char *text; } parts[] = {
         { 290, "FLY" }, { 560, "FIRE" }, { 880, "SHOTS SKIP OFF THE LAKE" },
-        { 1340, "NEXT WEAPON" }, { 1800, "CATCH THE GEMS" }
+        { 1340, "NEXT WEAPON" }, { 1800, "GEMS ARM AND UPGRADE" }
     };
     uint8_t i = 0;
 
     put_text(TEXT_HOW_TO_PLAY, 160, 18);
     if (g_since < 40) return;
+    if (g_since >= 1420 && g_since < 1590) {
+        put(SPR_BOMB_ICON, 81, 48);
+        put_string("C  THROW A BOMB", 160, 48, 1);
+        return;
+    }
+    if (g_since >= 1590) {
+        put_string("1UP AT 2500 THEN EVERY 5000", 160, 48, 1);
+        return;
+    }
     while (i < 4 && g_since >= parts[i].until) i++;
     if (i == 2 || i == 4) {
         put_string(parts[i].text, 160, 48, 1);
@@ -332,27 +400,50 @@ static void draw_table(void)
 void front_draw(void)
 {
     switch (g_screen) {
+    case HOME:
+        break;
     case GAME:
         if (game_scene() > 150 && game_scene() < 520) {      /* a reminder */
             int16_t x;
-            put(SPR_KEYS + 2, 84, 18);
-            x = put_string("FLY", 104, 18, 0);
+            put(SPR_KEYS + 2, 48, 18);
+            x = put_string("FLY", 68, 18, 0);
             put(SPR_KEYS, x + 20, 18);
             x = put_string("FIRE", x + 31, 18, 0);
             put(SPR_KEYS + 1, x + 20, 18);
-            put_string("WEAPON", x + 31, 18, 0);
+            x = put_string("WEAPON", x + 31, 18, 0);
+            put_string("C BOMB", x + 12, 18, 0);
         }
         break;
     case TITLE:
         put(SPR_LOGO, 160, g_since < 50 ? (int16_t)g_since * 2 - 50 : 50);
         if (g_since > 90 && g_since % 64 < 44) put_text(TEXT_PRESS_FIRE, 160, 150);
-        put_string("HIGH SCORE", 104, 187, 0);
-        put_number(g_table.lines[0].score / 10, 206, 183);
+        if (g_since & 128) {
+            put_string("2-8 PRACTICE    V LIFT    D DEMO", 160, 187, 1);
+        } else {
+            put_string("HIGH SCORE", 104, 187, 0);
+            put_number(g_table.lines[0].score / 10, 206, 183);
+        }
         break;
     case TEACH:
         draw_teach();
         break;
     case DEMO:
+        if (g_reel) {
+            static const char *const foes[] = {
+                "THE CANTOR", "THE DROWNED BELL", "THE HARVESTER", "THE QUEEN",
+                "THE COUPLER", "EXPRESS NO. 7", "THE OTHER PILOT", "THE WARDEN"
+            };
+            static const char *const hints[] = {
+                "FIND THE QUIET LANE", "SKIP INTO THE CLAPPER",
+                "CLIMB BEFORE THE STOMP", "BAIT THE STING INTO WAX",
+                "FLY BETWEEN THE CARS", "WATCH THE PISTONS",
+                "MOVE AFTER THE FLASH", "SKIP INTO THE PRISM"
+            };
+            uint8_t shot = (g_reel - 1) * 2 + (g_since >= REEL_HALF);
+            put_string(foes[shot], 160, 10, 1);
+            put_string(g_since & 128 ? "PRESS FIRE" : hints[shot], 160, 190, 1);
+            break;
+        }
         /* Only where nothing else is, and if there is time for it. */
         if (!g_full && !game_boss() && g_since & 32) {
             put_string(g_since & 64 ? "PRESS FIRE" : "DEMO", 212, 187, 1);

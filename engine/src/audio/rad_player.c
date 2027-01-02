@@ -1070,6 +1070,17 @@ static void rad_update(void)
 
     if (!g_playing || g_paused) return;
 
+    /* RAD 1.0 has neither channel nor instrument riffs. Check only the
+     * nine track effects, even on an OPL3 card playing a 1.0 module. */
+    if (g_version == 1) {
+        rad_play_line();
+        for (i = 0, chan = g_channels; i < RAD_CHANNELS; i++, chan++) {
+            if (RAD_HAS_FX(&chan->fx)) rad_continue_fx(i, &chan->fx);
+        }
+        g_play_time++;
+        return;
+    }
+
     /* Tick riffs — skip inactive ones (speed_cnt == 0 means dormant). */
     for (i = 0; i < RAD_CHANNELS; i++) {
         chan = &g_channels[i];

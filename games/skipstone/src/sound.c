@@ -68,7 +68,7 @@ void sound_tick(void)
 void effect(uint8_t number)
 {
     static const uint8_t priority[FX_COUNT] = {
-        1, 1, 1, 2, 2, 4, 7, 6, 2, 5, 8, 6
+        1, 1, 1, 2, 2, 4, 7, 6, 2, 5, 8, 6, 5
     };
 
     retro_pcm_play(g_effects + effect_table[number].offset,
