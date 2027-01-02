@@ -12,11 +12,14 @@ enum { S_NONE, S_BOLT, S_SKIP, S_MISSILE };
 enum { K_NONE, K_BEETLE, K_JELLY, K_DRAGONFLY, K_LEAPER, K_MASK,
        K_PETREL, K_RAY, K_BUOY, K_SQUALL, K_ANCHOR,             /* stage 2 */
        K_FIREBAT, K_SKULL, K_BELLOWS, K_WORM,                   /* stage 3 */
+       K_MOTH, K_PRISM, K_GEODE, K_NEEDLE, K_OLM, K_ECHO,       /* stage 4 */
        K_TORTOISE, K_COBRA, K_LION, K_HARPOONER, K_GOLEM,       /* on the ground */
-       K_CRAB, K_ANGLER, K_EEL, K_GALLEON, K_LADLE, K_FOUNDER, KINDS };             /* bosses */
+       K_CRAB, K_ANGLER, K_EEL, K_GALLEON, K_LADLE, K_FOUNDER,  /* bosses */
+       K_SPIDER, K_REFLECTION, KINDS };
 #define ON_GROUND(kind) ((kind) >= K_TORTOISE && (kind) <= K_GOLEM)
 #define IS_BOSS(kind)   ((kind) >= K_CRAB)
 #define GROUND   180        /* the terrace, where feet stand */
+#define OLM_LINE 164        /* where an olm leaves the water */
 #define DECK     170        /* the same on a raft */
 #define WALK     26         /* its speed, less 1/2: see step_ground */
 enum { B_STAY, B_DRIFT, B_FOLLOW };     /* how a blast moves */
@@ -187,6 +190,31 @@ static const wave_t furnace_waves[] = {
     {  9280, K_FIREBAT,   8, 11,  96 }, {  9800, K_FOUNDER,   1,  1,  98 }
 };
 
+static const wave_t cave_waves[] = {
+    {   160, K_NEEDLE,    6, 14,  70 }, {   360, K_MOTH,      2, 60,  60 },
+    {   560, K_PRISM,     1,  1,  90 }, {   740, K_OLM,       1,  1, 210 },
+    {   960, K_NEEDLE,    7, 13, 100 }, {  1120, K_GEODE,     1,  1,  70 },
+    {  1360, K_MOTH,      3, 50,  84 }, {  1560, K_OLM,       2, 90, 180 },
+    {  1800, K_PRISM,     2, 80,  60 }, {  2040, K_NEEDLE,    8, 12,  56 },
+    {  2220, K_ECHO,      1,  1,  80 }, {  2600, K_GEODE,     2, 80,  90 },
+    {  2820, K_MOTH,      4, 44,  56 }, {  3040, K_OLM,       2, 70, 220 },
+    {  3260, K_NEEDLE,    8, 12,  90 }, {  3420, K_PRISM,     3, 70,  70 },
+    {  3700, K_GEODE,     2, 70,  60 }, {  3900, K_MOTH,      4, 40, 100 },
+    {  4120, K_NEEDLE,    9, 11,  70 }, {  4280, K_OLM,       2, 60, 200 },
+    {  4700, K_SPIDER,    1,  1,  54 },
+    {  4900, K_NEEDLE,    8, 12,  84 }, {  5060, K_ECHO,      1,  1,  60 },
+    {  5400, K_MOTH,      4, 40,  60 }, {  5600, K_OLM,       3, 70, 180 },
+    {  5860, K_GEODE,     3, 70,  80 }, {  6120, K_NEEDLE,    9, 11,  60 },
+    {  6280, K_PRISM,     3, 60, 100 }, {  6520, K_MOTH,      5, 36,  80 },
+    {  6740, K_OLM,       3, 60, 210 }, {  6980, K_ECHO,      1,  1, 110 },
+    {  7300, K_NEEDLE,   10, 10,  96 }, {  7460, K_GEODE,     3, 60,  60 },
+    {  7700, K_MOTH,      5, 34,  96 }, {  7920, K_PRISM,     4, 56,  80 },
+    {  8180, K_OLM,       3, 56, 190 }, {  8420, K_NEEDLE,   10, 10,  64 },
+    {  8580, K_GEODE,     3, 56,  90 }, {  8820, K_MOTH,      6, 32,  70 },
+    {  9060, K_ECHO,      1,  1,  80 }, {  9400, K_NEEDLE,   10, 10,  84 },
+    {  9900, K_REFLECTION, 1, 1,  76 }
+};
+
 /* `light` says when the second to the fourth palette come. */
 static const struct {
     const wave_t *waves;
@@ -200,7 +228,9 @@ static const struct {
     { storm_waves, sizeof(storm_waves) / sizeof(wave_t), { 2600, 4860, 9900 },
       HIGH_SEA, "THE STORM FLEET" },
     { furnace_waves, sizeof(furnace_waves) / sizeof(wave_t),
-      { 2400, 4660, 9500 }, LAVA, "THE FURNACE" }
+      { 2400, 4660, 9500 }, LAVA, "THE FURNACE" },
+    { cave_waves, sizeof(cave_waves) / sizeof(wave_t),
+      { 2300, 4660, 8000 }, MIRROR, "THE CRYSTAL CAVES" }
 };
 static uint8_t g_stage;
 #define WAVES (stages[g_stage].count)
@@ -486,16 +516,19 @@ static uint8_t worm_part(const foe_t *f, uint8_t part, int16_t *x, int16_t *y)
 static foe_t *spawn(uint8_t kind, uint8_t place)
 {
     static const uint16_t hp[KINDS] = {
-        0, 4, 6, 2, 3, 14, 2, 7, 10, 10, 12, 3, 6, 18, 14, 14, 9, 8, 12, 16,
-        420, 560, 480, 640, 620, 760
+        0, 4, 6, 2, 3, 14, 2, 7, 10, 10, 12, 3, 6, 18, 14,
+        5, 9, 10, 2, 12, 24, 14, 9, 8, 12, 16,
+        420, 560, 480, 640, 620, 760, 700, 900
     };
     static const uint8_t half_w[KINDS] = {
-        0, 17, 12, 20, 18, 14, 18, 19, 14, 11, 14, 18, 13, 18, 16, 18, 11, 18,
-        19, 14, 48, 46, 17, 54, 50, 40
+        0, 17, 12, 20, 18, 14, 18, 19, 14, 11, 14, 18, 13, 18, 16,
+        16, 10, 15, 14, 16, 20, 18, 11, 18, 19, 14,
+        48, 46, 17, 54, 50, 40, 44, 48
     };
     static const uint8_t half_h[KINDS] = {
-        0, 13, 17, 9, 9, 17, 8, 10, 16, 13, 17, 10, 13, 15, 14, 15, 17, 14,
-        15, 18, 40, 32, 13, 40, 38, 44
+        0, 13, 17, 9, 9, 17, 8, 10, 16, 13, 17, 10, 13, 15, 14,
+        13, 17, 15, 8, 20, 11, 15, 17, 14, 15, 18,
+        40, 32, 13, 40, 38, 44, 34, 36
     };
     foe_t *f = g_foes;
     uint8_t i;
@@ -524,6 +557,11 @@ static foe_t *spawn(uint8_t kind, uint8_t place)
             f->y = F(SURFACE + 12);
             f->vx = -20;
             f->vy = -84;
+        } else if (kind == K_OLM) {     /* f->y is its middle */
+            f->x = F(place) + (random16() & 0x3FF);
+            f->y = F(OLM_LINE - 22);
+            splash(f->x);
+            effect(FX_SPLASH);
         } else if (kind == K_WORM) {    /* f->home is the middle of its arc */
             f->home = F(place);
             f->x = f->home + F(63);
@@ -561,9 +599,17 @@ static void drop_gift(int16_t x, int16_t y)
     g_gift.y = y < F(24) ? F(24) : y > F(136) ? F(136) : y;
 }
 
+/* A geode rolls through the air, shut most of the time: 0 shut, 2 open. */
+static uint8_t geode_pose(const foe_t *f)
+{
+    uint8_t t = (uint8_t)(f->age % 130);
+    return t < 44 ? 0 : t < 54 || t > 118 ? 1 : 2;
+}
+
 static void hurt(foe_t *f, uint8_t amount, int16_t x, int16_t y)
 {
     if (f->dying) return;
+    if (f->kind == K_GEODE && !geode_pose(f)) amount = 0;
     if (f->hp > amount) {
         f->hp -= amount;
         SPARK(x, y);
@@ -577,9 +623,10 @@ static void hurt(foe_t *f, uint8_t amount, int16_t x, int16_t y)
         memset(g_orbs, 0, sizeof(g_orbs));
         return;
     }
-    g_score += f->kind == K_MASK || f->kind == K_SQUALL ? 400 : ON_GROUND(f->kind) ? 250 : 150;
+    g_score += f->kind == K_MASK || f->kind == K_SQUALL || f->kind == K_ECHO ? 400 : ON_GROUND(f->kind) ? 250 : 150;
     if (f->kind == K_DRAGONFLY || f->kind == K_LEAPER ||
-        f->kind == K_PETREL || f->kind == K_FIREBAT || f->kind == K_SKULL) {
+        f->kind == K_PETREL || f->kind == K_FIREBAT || f->kind == K_SKULL ||
+        f->kind == K_NEEDLE || f->kind == K_MOTH) {
         SMALL_BLAST(f->x, f->y);
     } else {
         BIG_BLAST(f->x, f->y);
@@ -690,6 +737,50 @@ static void step_founder(foe_t *f, uint8_t t)
     }
 }
 
+/* It swings on its thread. When it strikes, the caves ring, and splinters come
+ * down from the ceiling. */
+static void step_spider(foe_t *f, uint8_t t)
+{
+    f->x = F(232) + SIN((f->age >> 1) + 64) * 2;
+    if (t == 84) lightning();
+    if (t >= 88 && t < 140 && t % 13 == 0) {
+        lava(g_x - F(24) + (random16() & 0x3FF), F(14), 2, 6);
+        effect(FX_SKIP);
+    }
+    if (t == 100 || t == 126) {         /* a net */
+        orb(f->x - F(30), f->y + F(12), -36, -14);
+        orb(f->x - F(30), f->y + F(12), -40, 0);
+        orb(f->x - F(30), f->y + F(12), -36, 14);
+        effect(FX_MISSILE);
+    }
+    if (t == 24 || t == 44) orb_at_player(f->x - F(34), f->y + F(6));
+}
+
+/* It does what the ship does, a little later, and it knows how to skip shots
+ * off the water. */
+static void step_reflection(foe_t *f, uint8_t t)
+{
+    int16_t goal = g_y < F(58) ? F(58) : g_y > F(104) ? F(104) : g_y;
+
+    if (f->y < goal - 10) f->y += 10;
+    else if (f->y > goal + 10) f->y -= 10;
+    if (t == 84) lightning();
+    if (t >= 88 && t < 144) {
+        if (t % 14 == 4) {
+            orb(f->x - F(60), f->y, -46, ((int16_t)(t - 88) >> 1) - 14);
+            effect(FX_MISSILE);
+        }
+        if (t == 104 || t == 132) {     /* from the lake, as our own shots */
+            int16_t x = f->x - F(70);
+            splash(x);
+            effect(FX_SKIP);
+            orb(x, F(SURFACE), -40, -22);
+            orb(x, F(SURFACE), -34, -38);
+        }
+    }
+    if (t == 16 || t == 32 || t == 48) orb_at_player(f->x - F(60), f->y);
+}
+
 static void step_boss(foe_t *f)
 {
     uint8_t t = (uint8_t)(f->age % 160);
@@ -698,7 +789,8 @@ static void step_boss(foe_t *f)
 
     if (f->dying) {
         if (f->kind != K_EEL) f->x -= 4;
-        if (f->kind != K_ANGLER && f->kind != K_LADLE && f->kind != K_EEL) f->y += 2;
+        if (f->kind != K_ANGLER && f->kind != K_LADLE && f->kind != K_EEL &&
+            f->y < F(150)) f->y += 2;
         if (f->dying % 9 == 0) {
             SMALL_BLAST(f->x + F((int16_t)(random16() & 63) - 32),
                         f->y + F((int16_t)(random16() & 47) - 24));
@@ -721,15 +813,16 @@ static void step_boss(foe_t *f)
         if (f->vx % 9 == 4) {
             int16_t x = f->x + F(f->vx * 2 - ENTER_FRAMES);
             SMALL_BLAST(x, f->y + F((int16_t)(random16() & 31) - 16));
-            if (f->kind != K_ANGLER && f->kind != K_LADLE) splash(x);
+            if (f->kind != K_ANGLER && f->kind != K_LADLE &&
+                f->kind != K_SPIDER) splash(x);
             effect(f->vx % 2 ? FX_MISSILE : FX_SPLASH);
         }
         if (!f->vx) effect(FX_ROAR);
         return;
     }
-    f->y = f->home + (SIN(f->age) >> 1) *
+    if (f->kind != K_REFLECTION) f->y = f->home + (SIN(f->age) >> 1) *
                      (f->kind == K_ANGLER ? 6 : f->kind == K_LADLE ? 3 :
-                      f->kind == K_GALLEON ? 1 : 0);
+                      f->kind == K_GALLEON || f->kind == K_SPIDER ? 1 : 0);
     if (f->kind == K_CRAB) f->x = F(230) + SIN((f->age >> 1) + 64) * 2;
     if (t == 84) effect(FX_ROAR);
     if (f->kind == K_GALLEON) {
@@ -742,6 +835,14 @@ static void step_boss(foe_t *f)
     }
     if (f->kind == K_FOUNDER) {
         step_founder(f, t);
+        return;
+    }
+    if (f->kind == K_SPIDER) {
+        step_spider(f, t);
+        return;
+    }
+    if (f->kind == K_REFLECTION) {
+        step_reflection(f, t);
         return;
     }
     if (f->kind == K_CRAB) {
@@ -956,6 +1057,62 @@ static void step_foes(void)
             if (f->age == 32) orb_at_player(f->x - F(14), f->y);
             if (f->age * 2 > 122 + WORM_PARTS * WORM_STEP) f->kind = K_NONE;
             break;
+        case K_MOTH:                    /* flutters, and drops its dust */
+            f->x -= 22;
+            f->y = f->home + SIN(f->age * 2) * 2 + SIN(f->age * 7) / 2;
+            if (f->age % 80 == 50) lava(f->x, f->y + F(8), -10, 0);
+            break;
+        case K_PRISM:                   /* splits the light into three rays */
+            f->x -= f->age < 60 ? 26 : 10;
+            f->y = f->home + SIN(f->age * 2);
+            if (f->age % 84 == 74) {
+                orb(f->x - F(8), f->y, -44, -16);
+                orb(f->x - F(8), f->y, -48, 0);
+                orb(f->x - F(8), f->y, -44, 16);
+                effect(FX_SKIP);
+            }
+            break;
+        case K_GEODE:                   /* only soft while it is open */
+            f->x -= 16;
+            f->y = f->home + SIN(f->age * 2) * 2;
+            if (f->age % 130 == 70 || f->age % 130 == 100) {
+                orb_at_player(f->x - F(6), f->y);
+            }
+            break;
+        case K_NEEDLE:                  /* a flock that turns as one */
+            f->x -= 46;
+            f->y = f->home + SIN(f->age * 3) * 3;
+            break;
+        case K_OLM:                     /* rises, listens, aims and spits */
+            f->x -= 16;
+            if (f->age % 90 == 62) {
+                orb_at_player(f->x - F(16), f->y - F(8));
+                orb(f->x - F(16), f->y - F(8), -34, -20);
+                effect(FX_SPLASH);
+            }
+            if (f->age == 236) {
+                splash(f->x);
+                effect(FX_SPLASH);
+                f->kind = K_NONE;
+            }
+            break;
+        case K_ECHO: {                  /* does what the ship does */
+            int16_t x = F(326) - g_x;
+            if (f->age > 480) x = F(380);
+            if (x < g_x + F(80)) x = g_x + F(80);
+            if (f->x > x + 24) f->x -= 24;
+            else if (f->x < x - 24) f->x += 24;
+            f->vx = f->age > 480;       /* it leaves */
+            f->vy = 0;
+            if (f->y < g_y - 18) f->vy = 18;
+            else if (f->y > g_y + 18) f->vy = -18;
+            f->y += f->vy;
+            if (f->age > 60 && f->age % 50 == 0) {
+                orb(f->x - F(22), f->y + F(3), -50, 0);
+                effect(FX_SHOT);
+            }
+            break;
+        }
         case K_SQUALL:                  /* dances in circles */
             f->x += SIN(f->age * 3 + 64) / 4 - 13;
             f->y = f->home + SIN(f->age * 3) * 3;
@@ -1523,7 +1680,9 @@ static void draw_boss(const foe_t *f, draw_t draw)
         static const struct { uint16_t first, front, end; } parts[] = {
             { SPR_GALLEON, SPR_GALLEON_FRONT, SPR_GALLEON_END },
             { SPR_LADLE, SPR_LADLE_FRONT, SPR_LADLE_END },
-            { SPR_FOUNDER, SPR_FOUNDER_FRONT, SPR_FOUNDER_END }
+            { SPR_FOUNDER, SPR_FOUNDER_FRONT, SPR_FOUNDER_END },
+            { SPR_SPIDER, SPR_SPIDER_FRONT, SPR_SPIDER_END },
+            { SPR_REFLECTION, SPR_REFLECTION_FRONT, SPR_REFLECTION_END }
         };
         uint8_t k = f->kind - K_GALLEON;
         for (part = parts[k].first; part < parts[k].front; part++) {
@@ -1668,6 +1827,26 @@ static void draw_foe(const foe_t *f, uint8_t i)
     case K_WORM:
         draw_worm(f);
         break;
+    case K_MOTH:
+        put(SPR_MOTH + step % 3, x, y);
+        break;
+    case K_PRISM:
+        put(SPR_PRISM + (((g_time >> 3) + i) % 3), x, y);
+        break;
+    case K_GEODE:
+        put(SPR_GEODE + geode_pose(f), x, y);
+        break;
+    case K_NEEDLE:
+        put(SPR_NEEDLE + (step & 1), x, y);
+        break;
+    case K_OLM:                         /* the splash hides how it comes out */
+        if (f->age < 9) break;
+        turn = (uint8_t)(f->age % 90);
+        put(SPR_OLM + (turn < 40 ? 0 : turn < 60 || turn > 76 ? 1 : 2), x, OLM_LINE);
+        break;
+    case K_ECHO:
+        put(SPR_ECHO + (f->vy < 0 ? 0 : f->vy > 0 ? 2 : 1), x, y);
+        break;
     case K_GOLEM:
         turn = (uint8_t)(f->age % 110);
         turn = turn >= 70 && turn < 86 ? 2 : turn >= 50 && turn < 70;
@@ -1684,6 +1863,8 @@ static void draw_foe(const foe_t *f, uint8_t i)
     case K_GALLEON:
     case K_LADLE:
     case K_FOUNDER:
+    case K_SPIDER:
+    case K_REFLECTION:
         draw_boss(f, put);
         break;
     }
@@ -1764,7 +1945,7 @@ static void draw_status(void)
     for (i = 0; i < g_lives; i++) put(SPR_LIFE, 122 + i * 26, 187);
     put_number(g_score / 10, 306, 183);
     if (g_boss && !g_boss->dying && g_boss->x < F(300)) {
-        static const uint8_t segments[] = { 36, 48, 41, 54, 53, 65 };
+        static const uint8_t segments[] = { 36, 48, 41, 54, 53, 65, 60, 76 };
         uint8_t segment = segments[g_boss->kind - K_CRAB];
         draw_bar(164, 185, (uint8_t)(g_boss->hp / segment) + 1, 12);
     }

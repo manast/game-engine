@@ -12,7 +12,7 @@
  *   SKIP                    play
  *   SKIP /N                 play without sound
  *   SKIP /T [first [n]]     time n frames from frame `first`, write SKIP.LOG
- *                           60000 is the title, 60001 to 60004 are the demos
+ *                           64000 is the title, 64001 to 64004 are the demos
  *   SKIP /P [first [n]]     the same, but music runs in the main loop, for the
  *                           timing model in tools
  */
@@ -20,6 +20,7 @@
 #include <conio.h>
 #include <dos.h>
 #include <i86.h>
+#include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -40,7 +41,7 @@
 #define HEAVY_CLOCKS  14700U        /* 12.3 ms: the ship's mirror goes away */
 #define FRONT_SPEED   (4 * 256)
 #define SKY_SHIFT     10
-#define FRONT_SCENE   60000U        /* for /T and /P: the title screens */
+#define FRONT_SCENE   64000U        /* for /T and /P: the title screens */
 #define PLACES        16            /* of the chunk map: a power of 2 */
 
 uint16_t g_time;
@@ -294,7 +295,7 @@ static void update_lake(uint16_t sky_x)
     uint8_t phase, r;
 
     frame++;
-    waves += calm || g_sea == LAVA ? 1 : 2 + g_sea;
+    waves += calm || g_sea >= LAVA ? 1 : 2 + g_sea;
     phase = (uint8_t)(waves >> 1);
     still_lines(g_lines, g_cells,
                 g_ring.stale + WATER_TOP / RETRO_RING_CELL_ROWS, drawn, start,
@@ -311,6 +312,7 @@ static void update_lake(uint16_t sky_x)
         int16_t swell = SIN(phase + g_ripple[r]) * (int16_t)((r >> 1) + 8) +
                         SIN(phase + r * 9) * (int16_t)((r >> 1) + 3);
         int8_t wave = (int8_t)((g_sea == HIGH_SEA ? swell + (swell >> 1) : swell) >> 10);
+        if (g_sea == MIRROR) wave = (int8_t)((swell + 4096) >> 13);
         if (wave != drawn[r]) {
             drawn[r] = wave;
             g_cells[r] = RETRO_RING_ALL_CELLS;
@@ -620,6 +622,7 @@ int main(int argc, char **argv)
         if (argc > 2) first = (uint16_t)strtoul(argv[2], 0, 10);
         limit = argc > 3 ? (uint16_t)strtoul(argv[3], 0, 10) : 2400;
     }
+    _nheapshrink();         /* the C library takes 48 KB that nobody uses */
     if (!pack_open(argv[0])) {
         cputs("Not enough memory, or SKIP.EXE is incomplete.\r\n");
         return 1;

@@ -124,7 +124,25 @@ def forge():
     br=add(P().chords('Cm Db Cm Db','drive',False,'up').drums('x..x..x.x..x..x.',anvil,chain,crash=True).tune('-:64'))
     x0=add(P().chords('Cm Db Cm G','drive',True,None).drums('x.x...x.x.x...x.','....x.......x..x',chain,crash=True).tune(FX1).echo(FX1,2)); x1=add(P().chords('Ab Cm Db G','drive',True,'up').drums('x.x.x.x.x.x.x.x.',anvil,'x.x.x.x.x.x.x.x.',fill=True).tune(FX2).echo(FX2,2))
     parts([intro,a0,a1,b0,b1,br,c0,c1,a0,a1,b0,b1,c0,c1,br],[x0,x1,x0,x1])
-TUNES=[city,storm,forge]
+KA1='E6:2 C6:2 A5:4 E6:2 D6:2 B5:4 | F6:2 E6:2 C6:4 A5:8 | G6:2 E6:2 C6:4 G6:2 F6:2 E6:4 | D6:4 B5:4 G5:8'
+KA2='E6:2 C6:2 A5:4 E6:2 D6:2 B5:4 | F6:2 E6:2 C6:4 A6:8 | F6:4 D6:4 A5:4 D6:4 | E6:4 G#5:4 B5:6 -:2'
+KB1='A5:6 B5:2 C6:4 E6:4 | D6:6 C6:2 B5:4 G5:4 | A5:6 C6:2 F6:4 E6:4 | E6:12 -:4'
+KB2='A5:6 B5:2 C6:4 E6:4 | G6:6 F6:2 E6:4 D6:4 | F6:6 E6:2 D6:4 A5:4 | B5:4 E6:4 G#6:8'
+KC1='A5:12 E6:4 | C6:12 A5:4 | D6:8 F6:4 E6:4 | B5:12 -:4'
+KC2='C6:3 E6:3 A6:2 G6:4 E6:4 | F6:3 C6:3 A5:2 C6:4 F6:4 | D6:3 F6:3 A6:2 G6:4 F6:4 | E6:4 B5:4 G#5:6 -:2'
+KX1='A5:2 E5:2 A5:1 B5:1 C6:2 E6:4 D6:4 | Bb5:2 F5:2 Bb5:1 C6:1 D6:2 F6:4 D6:4 | A5:2 E5:2 A5:1 B5:1 C6:2 A6:4 G6:4 | F6:4 E6:4 B5:4 G#5:4'
+KX2='F6:6 E6:2 C6:4 A5:4 | G6:6 F6:2 D6:4 B5:4 | Bb5:4 D6:4 F6:4 Bb6:4 | G#6:4 E6:4 B6:6 -:2'
+def caves():
+    """Bells in A minor that fall like drops, first with almost no drums; the bass wakes up later."""
+    drop='x.......x.......'; clap='............x...'; shine='x.x.x.x.x.x.x.x.'; beat='x...x...x...x...'
+    intro=add(P().chords('Am FM C G','none',True,'fall').drums('x...............','','x.......x.......',crash=True))
+    a0=add(P().chords('Am FM C G','long',True,'fall').drums(drop,clap,'..x...x...x...x.',crash=True).tune(KA1).echo(KA1)); a1=add(P().chords('Am FM Dm E','long',True,'fall').drums(drop,clap,'..x...x...x...x.',fill=True).tune(KA2).echo(KA2))
+    b0=add(P().chords('FM G FM Am','gallop',True,'wide').drums(beat,'....x.......x...',shine,crash=True).tune(KB1).echo(KB1)); b1=add(P().chords('FM C Dm E','gallop',True,'wide').drums(beat,'....x.......x...',shine,fill=True).tune(KB2).echo(KB2))
+    c0=add(P().chords('Am FM Dm E','none',True,'up').drums('x...............','','').tune(KC1).echo(KC1,4)); c1=add(P().chords('Am FM Dm E','drive',True,'up').drums(beat,'....x.......x...','x.xxx.xxx.xxx.xx',fill=True,crash=True).tune(KC2).echo(KC2))
+    br=add(P().chords('Am Am FM G','riff',False,'fall').drums('x..x..x.x..x..x.','....x.......x..x',shine,crash=True).tune('-:64'))
+    x0=add(P().chords('Am Bb Am E','riff',True,None).drums('x.x...x.x.x...x.','....x.......x...',shine,crash=True).tune(KX1).echo(KX1,2)); x1=add(P().chords('FM G Bb E','drive',True,'fall').drums(shine,'....x.......x...',shine,fill=True).tune(KX2).echo(KX2,2))
+    parts([intro,a0,a1,b0,b1,br,c0,c1,a0,a1,b0,b1,c0,c1,br],[x0,x1,x0,x1])
+TUNES=[city,storm,forge,caves]
 def module():
     out=bytearray(b'RAD by REALiTY!!\x10'); out.append(5)
     for i,n in enumerate(NAMES): out.append(i+1); out+=bytes(INST[n])

@@ -7,7 +7,7 @@ import glob, multiprocessing as mp, os, pickle, struct, sys
 os.environ.setdefault('OMP_NUM_THREADS','1')
 import numpy as np
 from PIL import Image
-import scenery as S, scenery2, scenery3, storm, furnace
+import scenery as S, scenery2, scenery3, scenery4, storm, furnace, caves
 from fx import *
 import ship, foes, ground, bosses, sparks, label
 from letters import SMALL, SMALL_WIDTHS, small, logo, key
@@ -33,7 +33,7 @@ def rgba(p):
     """A picture made of palette steps as colors, for the mirrors."""
     o=np.zeros(p.shape+(4,),np.uint8); o[...,:3]=RGB[p]; o[...,3]=(p>0)*255; return o
 # Texts are put together from letters: whole pictures took 20 KB more.
-TITLES=('STAGE 1','STAGE 2','STAGE 3','WARNING','STAGE CLEAR','GAME OVER','PRESS FIRE','HOW TO PLAY','HIGH SCORES','NEW HIGH SCORE')
+TITLES=('STAGE 1','STAGE 2','STAGE 3','STAGE 4','WARNING','STAGE CLEAR','GAME OVER','PRESS FIRE','HOW TO PLAY','HIGH SCORES','NEW HIGH SCORE')
 BIG=sorted(set(''.join(TITLES))-{' '})
 def layout(text,first,L,size,serif=True):
     """The sprite and the place of each letter, from the middle of the text on."""
@@ -57,14 +57,15 @@ def strips(f,n):
     def one(i): p=f().copy(); e=np.linspace(0,p.shape[1],n+1).astype(int); p[:,:e[i]]=0; p[:,e[i+1]:]=0; return p
     return [lambda i=i:one(i) for i in range(n)]
 WIDE=dict(RAFT=4,HARPOONER=3,SLAB=4,GOLEM=3)
-L+=[(n,[g for q in f for g in strips(q,WIDE[n])],o) if n in WIDE else (n,f,o) for n,f,o in storm.SPRITES+furnace.SPRITES]
+L+=[(n,[g for q in f for g in strips(q,WIDE[n])],o) if n in WIDE else (n,f,o) for n,f,o in storm.SPRITES+furnace.SPRITES+caves.SPRITES]
 def molten(p):
     """A splash of lava: the picture p with fire in place of water."""
     g,f=RM['glass'],RM['fire2']; q=index(p) if p.ndim==3 else p.copy(); m=q>0; b=np.zeros(q.shape); c=RGB[q].sum(-1); b[m]=np.clip((c[m]-c[m].min())/max(1,np.ptp(c[m])),0,1); q[m]=(f[0]+8+np.round(b[m]*(f[1]-9))).astype(np.uint8); return q
 L=[(n,[f[1],f[3],f[2]],o) if n=='WORM_HEAD' else (n,f[3:],o) if n=='GOLEM' else (n,f,o) for n,f,o in L]       # up, level with an open mouth, down; and one golem that waits
 L.append(('EMBER',[lambda i=i:molten(splash(i)) for i in range(4)],(None,21)))
 BOSSES=dict(CRAB=(bosses.crab,46),ANGLER=(bosses.angler,70),GALLEON=(lambda i,_:storm.GALLEON[0](i),storm.GALLEON[1]),
- LADLE=(lambda i,_:furnace.LADLE[0](i),furnace.LADLE[1]),FOUNDER=(lambda i,_:furnace.FOUNDER[0](i),furnace.FOUNDER[1]))        # the picture of a pose, and the column between the front and the back
+ LADLE=(lambda i,_:furnace.LADLE[0](i),furnace.LADLE[1]),FOUNDER=(lambda i,_:furnace.FOUNDER[0](i),furnace.FOUNDER[1]),
+ SPIDER=(lambda i,_:caves.SPIDER[0](i),caves.SPIDER[1]),REFLECTION=(lambda i,_:caves.REFLECTION[0](i),caves.REFLECTION[1]))        # the picture of a pose, and the column between the front and the back
 def moving(P,split):
     """Two masks, front and back, of what is not the same in all the poses P. Only that is stored once per pose. Gaps of a few pixels are filled, for longer runs."""
     d=(P[0]!=P[1])|(P[0]!=P[2]); g=d.copy()
@@ -77,7 +78,8 @@ def moving(P,split):
 # The titles run on stage 1, so it has their pictures.
 STAGES=[(S,'BEETLE JELLY JELLY_MIRROR DRAGONFLY LEAPER MASK TORTOISE COBRA LION SHELL LOGO KEYS CRAB ANGLER'.split()),
  (scenery2,'PETREL RAY BUOY SQUALL HARPOONER RAFT ANCHOR EEL_HEAD EEL_BODY EEL_TAIL GALLEON'.split()),
- (scenery3,'FIREBAT SKULL GOLEM SLAB BELLOWS WORM_HEAD WORM_BODY WORM_TAIL EMBER LADLE FOUNDER'.split())]
+ (scenery3,'FIREBAT SKULL GOLEM SLAB BELLOWS WORM_HEAD WORM_BODY WORM_TAIL EMBER LADLE FOUNDER'.split()),
+ (scenery4,'MOTH PRISM GEODE NEEDLE OLM ECHO SPIDER REFLECTION'.split())]
 FOES=sorted({n for _,g in STAGES for n in g}); L.sort(key=lambda e:e[0] in FOES)      # what all stages share comes first
 SHAPED=dict(HERO=len(ship.BANKS),FRONT=4)       # sprites with a shape, beside the bosses
 SHEET=20600                                     # bytes; see stage.c

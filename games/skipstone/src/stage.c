@@ -85,7 +85,7 @@ static int load_sheet(retro_sprite_pool_t *pool, uint16_t entry)
         /* Near the end of the memory only a smaller block may fit. */
         while (!(s->code = retro_sprite_pool_compile(pool, at, p->width,
                                                      p->height, RETRO_RING_STRIDE))) {
-            if (pool->block_size <= 0x1000) return 0;
+            if (pool->block_size <= 0x200) return 0;
             pool->block_size >>= 1;
         }
         s->code->pixels = 0;        /* clipped drawing reads the code too */
